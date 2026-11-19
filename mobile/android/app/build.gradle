@@ -123,10 +123,17 @@ android {
             v2SigningEnabled true
         }
         release {
-            storeFile file('debug.keystore')
-            storePassword 'android'
-            keyAlias 'androiddebugkey'
-            keyPassword 'android'
+            if (project.hasProperty('KWICKLY_RELEASE_STORE_FILE') && file(KWICKLY_RELEASE_STORE_FILE).exists()) {
+                storeFile file(KWICKLY_RELEASE_STORE_FILE)
+                storePassword KWICKLY_RELEASE_STORE_PASSWORD
+                keyAlias KWICKLY_RELEASE_KEY_ALIAS
+                keyPassword KWICKLY_RELEASE_KEY_PASSWORD
+            } else {
+                storeFile file('debug.keystore')
+                storePassword 'android'
+                keyAlias 'androiddebugkey'
+                keyPassword 'android'
+            }
             v1SigningEnabled true
             v2SigningEnabled true
         }
