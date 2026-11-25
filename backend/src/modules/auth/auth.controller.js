@@ -40,6 +40,20 @@ const resetOtpAttempts = async (phone) => {
     await delCache(`otp_attempts:${phone}`);
 };
 
+const getVerifyAttempts = async (scopeKey) => {
+    const val = await getCache(`otp_verify_attempts:${scopeKey}`);
+    return (val && typeof val === 'object' && typeof val.verifyCount === 'number') ? val.verifyCount : 0;
+};
+
+const recordVerifyFailure = async (scopeKey) => {
+    const prev = await getVerifyAttempts(scopeKey);
+    await setCache(`otp_verify_attempts:${scopeKey}`, { verifyCount: prev + 1 }, OTP_BLOCK_TTL);
+};
+
+const clearVerifyAttempts = async (scopeKey) => {
+    await delCache(`otp_verify_attempts:${scopeKey}`);
+};
+
 // ─── Controllers ─────────────────────────────────────────────────────────────
 
 exports.checkStatus = catchAsync(async (req, res) => {
@@ -125,16 +139,23 @@ exports.sendOTP = catchAsync(async (req, res) => {
 
 exports.verifyOTP = catchAsync(async (req, res) => {
     const { phone, code, role, fcmToken } = req.body;
+
+    const verifyAttempts = await getVerifyAttempts(`otp_${phone}`);
+    if (verifyAttempts >= 15) {
+        return errorResponse(res, 'Too many invalid OTP attempts. Please try again in 1 hour.', StatusCodes.TOO_MANY_REQUESTS);
+    }
+
     const cached = await getCache(`otp:${phone}`);
 
     if (!cached || String(cached) !== String(code)) {
-        await incrementOtpAttempts(phone);
+        await recordVerifyFailure(`otp_${phone}`);
         return errorResponse(res, AUTH.OTP_INVALID, StatusCodes.BAD_REQUEST);
     }
 
     // OTP is valid — clean up
     await delCache(`otp:${phone}`);
     await resetOtpAttempts(phone);
+    await clearVerifyAttempts(`otp_${phone}`);
 
     // P0 FIX: Do NOT silently change user role. Each {phone, role} pair is a separate account.
     let user = await Customer.findOne({ phone, role });
@@ -184,7 +205,7 @@ exports.verifyOTP = catchAsync(async (req, res) => {
         delete safeUser.wallet.bankDetails;
         delete safeUser.wallet.upiId;
     }
-    await setCache(`session:${user._id}`, JSON.stringify(safeUser), SESSION_TTL);
+    await setCache(`session:${user._id}`, safeUser, SESSION_TTL);
 
     return successResponse(res, {
         token,
@@ -284,40 +305,49 @@ exports.getMe = catchAsync(async (req, res) => {
 
 exports.forgotPassword = catchAsync(async (req, res) => {
     const { phone, role } = req.body;
+    const roleScope = (role || 'CUSTOMER').toUpperCase();
 
-    const user = await Customer.findOne({ phone, role: role || 'CUSTOMER' }).lean();
+    const user = await Customer.findOne({ phone, role: roleScope }).lean();
     if (!user) {
         return errorResponse(res, 'No account found with this phone number', StatusCodes.NOT_FOUND);
     }
 
     // Rate limit OTP sends
-    const attempts = await checkOtpAttempts(`reset_${phone}`);
+    const attempts = await checkOtpAttempts(`reset_${roleScope}_${phone}`);
     if (attempts >= OTP_MAX_ATTEMPTS) {
         return errorResponse(res, 'Too many reset requests. Please try again later.', StatusCodes.TOO_MANY_REQUESTS);
     }
-    await incrementOtpAttempts(`reset_${phone}`);
+    await incrementOtpAttempts(`reset_${roleScope}_${phone}`);
 
     const otp = await smsService.sendOTP(phone);
-    await setCache(`reset_otp:${phone}`, otp, 300);
+    await setCache(`reset_otp:${roleScope}:${phone}`, otp, 300);
 
     return successResponse(res, null, 'Reset OTP sent successfully');
 });
 
 exports.resetPassword = catchAsync(async (req, res) => {
     const { phone, code, newPassword, newMpin, role } = req.body;
+    const roleScope = (role || 'CUSTOMER').toUpperCase();
     const secret = newPassword || newMpin;
 
-    const cached = await getCache(`reset_otp:${phone}`);
+    const verifyAttempts = await getVerifyAttempts(`reset_${roleScope}_${phone}`);
+    if (verifyAttempts >= 15) {
+        return errorResponse(res, 'Too many invalid reset attempts. Please try again later.', StatusCodes.TOO_MANY_REQUESTS);
+    }
+
+    const cached = await getCache(`reset_otp:${roleScope}:${phone}`);
     if (!cached || String(cached) !== String(code)) {
+        await recordVerifyFailure(`reset_${roleScope}_${phone}`);
         return errorResponse(res, 'Invalid or expired reset code', StatusCodes.BAD_REQUEST);
     }
 
-    await delCache(`reset_otp:${phone}`);
-    await resetOtpAttempts(`reset_${phone}`);
+    await delCache(`reset_otp:${roleScope}:${phone}`);
+    await resetOtpAttempts(`reset_${roleScope}_${phone}`);
+    await clearVerifyAttempts(`reset_${roleScope}_${phone}`);
 
     const hashedPassword = await bcrypt.hash(secret, 12);
     const user = await Customer.findOneAndUpdate(
-        { phone, role: role || 'CUSTOMER' },
+        { phone, role: roleScope },
         { password: hashedPassword },
         { returnDocument: 'after' }
     );
@@ -335,7 +365,7 @@ exports.resetPassword = catchAsync(async (req, res) => {
         delete safeUser.wallet.bankDetails;
         delete safeUser.wallet.upiId;
     }
-    await setCache(`session:${user._id}`, JSON.stringify(safeUser), SESSION_TTL);
+    await setCache(`session:${user._id}`, safeUser, SESSION_TTL);
 
     return successResponse(res, {
         token,

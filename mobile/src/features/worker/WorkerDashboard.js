@@ -23,7 +23,7 @@ import { jobService } from '../../services/jobService';
 import { authService } from '../../services/authService';
 import WorkerHeroHeader from '../../components/WorkerHeroHeader';
 import WorkerBalanceCard from '../../components/WorkerBalanceCard';
-import { getImageUrl } from '../../utils/helpers';
+import { getImageUrl, formatJobDay } from '../../utils/helpers';
 import { 
   Briefcase, 
   CheckCircle, 

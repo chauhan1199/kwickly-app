@@ -19,7 +19,7 @@ exports.getTopPros = catchAsync(async (req, res) => {
     }
 
     // Public endpoint: never expose phone, live location or KYC documents
-    const pros = await Customer.find({ role: 'WORKER', isVerified: true })
+    const pros = await Customer.find({ role: 'WORKER', isVerified: true, isDeleted: { $ne: true } })
         .select('name profileImage rating jobs services bio kyc.status isVerified serviceRadius isOnline city createdAt')
         .populate('services.category', 'name icon basePrice description imageUrl subcategories')
         .sort('-rating.average -rating.count -jobs')
@@ -129,6 +129,9 @@ exports.deleteAccount = catchAsync(async (req, res) => {
     if (!user) return errorResponse(res, 'User not found', StatusCodes.NOT_FOUND);
 
     if (user.password) {
+        if (!password || typeof password !== 'string') {
+            return errorResponse(res, 'Password / MPIN is required to delete account', StatusCodes.BAD_REQUEST);
+        }
         const isMatch = await bcrypt.compare(password, user.password);
         if (!isMatch) return errorResponse(res, 'Invalid password', StatusCodes.UNAUTHORIZED);
     }
@@ -166,6 +169,11 @@ exports.getActiveJob = catchAsync(async (req, res) => {
     .populate('workerId', 'name phone profileImage rating activeLocation')
     .sort('-createdAt')
     .lean();
+
+    // Customer must never receive the worker's completionOtp (prevents self-completing payment without worker)
+    if (job?.security) {
+        delete job.security.completionOtp;
+    }
 
     return successResponse(res, job, 'Active job fetched');
 });

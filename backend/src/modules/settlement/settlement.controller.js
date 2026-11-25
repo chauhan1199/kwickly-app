@@ -27,18 +27,40 @@ exports.getSettlements = catchAsync(async (req, res) => {
 
 exports.settle = catchAsync(async (req, res) => {
     const { shopAmount, commissionAmount, note } = req.body;
-    const settlement = await Settlement.findById(req.params.id);
-    if (!settlement) return errorResponse(res, 'Settlement not found', StatusCodes.NOT_FOUND);
-    if (settlement.status !== 'PENDING') {
+    const existing = await Settlement.findById(req.params.id).lean();
+    if (!existing) return errorResponse(res, 'Settlement not found', StatusCodes.NOT_FOUND);
+    if (existing.status !== 'PENDING') {
         return errorResponse(res, 'Settlement already processed', StatusCodes.BAD_REQUEST);
     }
 
-    settlement.shopEarning = shopAmount || settlement.shopEarning;
-    settlement.platformCommission = commissionAmount || settlement.platformCommission;
+    const nextShopEarning = shopAmount !== undefined ? Number(shopAmount) : existing.shopEarning;
+    const nextPlatformCommission = commissionAmount !== undefined ? Number(commissionAmount) : existing.platformCommission;
+    if (!Number.isFinite(nextShopEarning) || !Number.isFinite(nextPlatformCommission) || nextShopEarning < 0 || nextPlatformCommission < 0) {
+        return errorResponse(res, 'Invalid settlement amounts', StatusCodes.BAD_REQUEST);
+    }
 
     // H12: Validate that shop earning + commission equals total amount
-    if (Math.abs((settlement.shopEarning + settlement.platformCommission) - settlement.totalAmount) > 0.01) {
+    if (Math.abs((nextShopEarning + nextPlatformCommission) - existing.totalAmount) > 0.01) {
         return errorResponse(res, 'shopEarning + platformCommission must equal totalAmount', StatusCodes.BAD_REQUEST);
+    }
+
+    // Atomic claim prevents concurrent requests from settling & crediting the same record twice
+    const settlement = await Settlement.findOneAndUpdate(
+        { _id: req.params.id, status: 'PENDING' },
+        {
+            $set: {
+                shopEarning: nextShopEarning,
+                platformCommission: nextPlatformCommission,
+                status: 'SETTLED',
+                settledAt: new Date(),
+                settledBy: req.user._id,
+                note
+            }
+        },
+        { returnDocument: 'after' }
+    );
+    if (!settlement) {
+        return errorResponse(res, 'Settlement already processed', StatusCodes.BAD_REQUEST);
     }
 
     // H13: Track commission collection status
@@ -58,7 +80,6 @@ exports.settle = catchAsync(async (req, res) => {
         }
     }
 
-    // H11: Credit shop wallet FIRST, then mark SETTLED
     const shop = await Shop.findOneAndUpdate(
         { _id: settlement.shopId },
         { $inc: { 'wallet.balance': settlement.shopEarning } },
@@ -75,13 +96,6 @@ exports.settle = catchAsync(async (req, res) => {
             description: `Settlement payout for order #${String(settlement.orderId).slice(-6)}`
         });
     }
-
-    // H13: Mark PARTIAL if commission collection failed, otherwise SETTLED
-    settlement.status = commissionStatus === 'FAILED' ? 'PARTIAL' : 'SETTLED';
-    settlement.settledAt = new Date();
-    settlement.settledBy = req.user._id;
-    settlement.note = note;
-    await settlement.save();
 
     logAdminActivity('SETTLE', 'SHOP', settlement.shopId,
         'Settlement Processed',
@@ -111,10 +125,13 @@ exports.bulkSettle = catchAsync(async (req, res) => {
     const results = [];
 
     for (const id of settlementIds) {
-        const settlement = await Settlement.findById(id);
-        if (settlement && settlement.status === 'PENDING') {
+        const settlement = await Settlement.findOneAndUpdate(
+            { _id: id, status: 'PENDING' },
+            { $set: { status: 'SETTLED', settledAt: new Date(), settledBy: req.user._id } },
+            { returnDocument: 'after' }
+        );
+        if (settlement) {
             // H13: Track commission status per settlement
-            let commissionStatus = 'OK';
             if (settlement.platformCommission > 0) {
                 try {
                     await collectCommission(
@@ -126,11 +143,9 @@ exports.bulkSettle = catchAsync(async (req, res) => {
                     );
                 } catch (e) {
                     logger.error(`Bulk commission collection failed for settlement #${settlement._id}: ${e.message}`, { settlementId: settlement._id, amount: settlement.platformCommission, error: e });
-                    commissionStatus = 'FAILED';
                 }
             }
 
-            // H11: Credit shop wallet FIRST
             const shop = await Shop.findOneAndUpdate(
                 { _id: settlement.shopId },
                 { $inc: { 'wallet.balance': settlement.shopEarning } },
@@ -147,12 +162,6 @@ exports.bulkSettle = catchAsync(async (req, res) => {
                     description: `Bulk settlement payout for order #${String(settlement.orderId).slice(-6)}`
                 });
             }
-
-            // H11: THEN mark status (PARTIAL if commission failed)
-            settlement.status = commissionStatus === 'FAILED' ? 'PARTIAL' : 'SETTLED';
-            settlement.settledAt = new Date();
-            settlement.settledBy = req.user._id;
-            await settlement.save();
 
             results.push(id);
 

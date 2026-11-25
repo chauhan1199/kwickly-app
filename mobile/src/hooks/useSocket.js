@@ -89,7 +89,9 @@ const useSocket = (options = {}) => {
       'FORCED_OFFLINE', 'JOB_RADIUS_EXPANDED',
       'JOB_DISPUTED', 'DISPUTE_RESOLVED',
       'JOB_STATUS_CHANGED',
-      'WALLET_UPDATE', 'WALLET_TOPUP_APPROVED', 'SUBSCRIPTION_ACTIVATED'
+      'CASH_PAYMENT_PENDING', 'JOB_UPDATED',
+      'WALLET_UPDATE', 'WALLET_TOPUP_APPROVED', 'WALLET_CREDITED', 'WALLET_DEBITED', 'WALLET_UPDATED',
+      'SUBSCRIPTION_ACTIVATED'
     ];
 
     EVENTS.forEach(ev => {
@@ -106,7 +108,8 @@ const useSocket = (options = {}) => {
     setSocketInstance(socket);
     setIsConnected(socket.connected);
     return socket;
-  }, [role, userId, shopId, onEventRef]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- Reconnect socket when auth identity/role changes
+  }, [role, userId, shopId]);
 
   useEffect(() => {
     getOrCreate();

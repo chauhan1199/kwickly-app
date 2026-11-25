@@ -498,23 +498,33 @@ exports.approvePendingSubscription = catchAsync(async (req, res, next) => {
     try {
         const sessOpts = useTransaction ? { session } : {};
 
-        // Try worker subscription first, then shop subscription
-        let sub = await WorkerSubscription.findById(id).session(session);
+        // Atomically claim PENDING status to prevent concurrent admin double-approval
+        let sub = await WorkerSubscription.findOneAndUpdate(
+            { _id: id, 'payment.status': 'PENDING' },
+            { $set: { 'payment.status': 'PAID' } },
+            { returnDocument: 'after', ...sessOpts }
+        );
         let isShop = false;
         if (!sub) {
-            sub = await ShopSubscription.findById(id).session(session);
-            isShop = true;
+            sub = await ShopSubscription.findOneAndUpdate(
+                { _id: id, 'payment.status': 'PENDING' },
+                { $set: { 'payment.status': 'PAID' } },
+                { returnDocument: 'after', ...sessOpts }
+            );
+            if (sub) isShop = true;
         }
         if (!sub) {
+            if (useTransaction && session) await session.abortTransaction();
             if (session) session.endSession();
+            const already = (await WorkerSubscription.findById(id).select('payment.status').lean())
+                || (await ShopSubscription.findById(id).select('payment.status').lean());
+            if (already) {
+                return errorResponse(res, `Subscription payment is already ${already.payment?.status}`, StatusCodes.BAD_REQUEST);
+            }
             // A queued Direct-UPI plan purchase (PENDING TOPUP WalletTxn with planId)
             const planTxn = mongoose.isValidObjectId(id) ? await WalletTxn.exists({ _id: id, planId: { $exists: true } }) : null;
             if (planTxn) return require('../wallet/wallet.controller').approvePendingTopup(req, res, next);
             return errorResponse(res, 'Subscription not found', StatusCodes.NOT_FOUND);
-        }
-        if (sub.payment?.status !== 'PENDING') {
-            if (session) session.endSession();
-            return errorResponse(res, `Subscription payment is already ${sub.payment?.status}`, StatusCodes.BAD_REQUEST);
         }
 
         const activePlan = (settings?.subscriptionPlans || []).find(p => p.id === sub.planId) ||
@@ -594,23 +604,30 @@ exports.rejectPendingSubscription = catchAsync(async (req, res, next) => {
     const { id } = req.params;
     const { reason = 'Payment not found / invalid UTR in admin bank account' } = req.body;
 
-    let sub = await WorkerSubscription.findById(id);
+    let sub = await WorkerSubscription.findOneAndUpdate(
+        { _id: id, 'payment.status': 'PENDING' },
+        { $set: { 'payment.status': 'FAILED' } },
+        { returnDocument: 'after' }
+    );
     let isShop = false;
     if (!sub) {
-        sub = await ShopSubscription.findById(id);
-        isShop = true;
+        sub = await ShopSubscription.findOneAndUpdate(
+            { _id: id, 'payment.status': 'PENDING' },
+            { $set: { 'payment.status': 'FAILED' } },
+            { returnDocument: 'after' }
+        );
+        if (sub) isShop = true;
     }
     if (!sub) {
+        const already = (await WorkerSubscription.findById(id).select('payment.status').lean())
+            || (await ShopSubscription.findById(id).select('payment.status').lean());
+        if (already) {
+            return errorResponse(res, `Subscription payment is already ${already.payment?.status}`, StatusCodes.BAD_REQUEST);
+        }
         const planTxn = mongoose.isValidObjectId(id) ? await WalletTxn.exists({ _id: id, planId: { $exists: true } }) : null;
         if (planTxn) return require('../wallet/wallet.controller').rejectPendingTopup(req, res, next);
         return errorResponse(res, 'Subscription not found', StatusCodes.NOT_FOUND);
     }
-    if (sub.payment?.status !== 'PENDING') {
-        return errorResponse(res, `Subscription payment is already ${sub.payment?.status}`, StatusCodes.BAD_REQUEST);
-    }
-
-    sub.payment.status = 'FAILED';
-    await sub.save();
 
     let userId;
     if (isShop) {

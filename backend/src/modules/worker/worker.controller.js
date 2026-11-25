@@ -685,11 +685,18 @@ exports.requestEarningsWithdrawal = catchAsync(async (req, res) => {
     const { amount, payoutMethod } = req.body;
     const WalletTxn = require('../wallet/wallet.model');
     const Payout = require('../payout/payout.model');
-    const { delCache } = require('../../helpers/redis.helper');
+    const SettingsService = require('../settings/settings.service');
+    const { delCache, delCacheByPattern } = require('../../helpers/redis.helper');
+    const { emitToAll } = require('../../helpers/socket.helper');
 
-    if (!amount || amount <= 0) return errorResponse(res, 'Invalid amount', StatusCodes.BAD_REQUEST);
-    if (amount > 100000) return errorResponse(res, 'Maximum withdrawal amount is ₹1,00,000', StatusCodes.BAD_REQUEST);
+    const amountNum = Math.round(Number(amount) * 100) / 100;
+    if (!Number.isFinite(amountNum) || amountNum <= 0) return errorResponse(res, 'Invalid amount', StatusCodes.BAD_REQUEST);
+    if (amountNum > 100000) return errorResponse(res, 'Maximum withdrawal amount is ₹1,00,000', StatusCodes.BAD_REQUEST);
     if (!payoutMethod) return errorResponse(res, 'Payout method required', StatusCodes.BAD_REQUEST);
+
+    const settings = await SettingsService.getAppSettings();
+    const minBalance = Number(settings?.wallet?.minimumBalance !== undefined ? settings.wallet.minimumBalance : 100);
+    const requiredTotal = amountNum + minBalance;
 
     let session = null;
     let useTransaction = false;
@@ -705,34 +712,38 @@ exports.requestEarningsWithdrawal = catchAsync(async (req, res) => {
     }
 
     try {
+        const sessOpts = useTransaction ? { session } : {};
         const updated = await Customer.findOneAndUpdate(
-            { _id: req.user._id, 'wallet.balance': { $gte: amount } },
-            { $inc: { 'wallet.balance': -amount } },
-            { returnDocument: 'after', session }
+            { _id: req.user._id, 'wallet.balance': { $gte: requiredTotal } },
+            { $inc: { 'wallet.balance': -amountNum } },
+            { returnDocument: 'after', ...sessOpts }
         );
 
         if (!updated) {
             if (useTransaction && session) await session.abortTransaction();
             if (session) session.endSession();
-            return errorResponse(res, 'Insufficient wallet balance', StatusCodes.PAYMENT_REQUIRED);
+            return errorResponse(res, `Insufficient withdrawable balance. A minimum safety balance of ₹${minBalance} must remain in your wallet.`, StatusCodes.PAYMENT_REQUIRED);
         }
 
         const [txn] = await WalletTxn.create([{
-            userId: req.user._id, type: 'WITHDRAWAL', amount,
+            userId: req.user._id, type: 'WITHDRAWAL', amount: amountNum,
             balance: updated.wallet.balance, status: 'PENDING',
             description: `Withdrawal to ${payoutMethod}`
-        }], { session });
+        }], sessOpts);
 
-        const paymentMethodType = payoutMethod.toLowerCase().includes('upi') ? 'UPI' : 'BANK';
-        await Payout.create([{
-            workerId: req.user._id, amount, paymentMethod: paymentMethodType,
+        const paymentMethodType = String(payoutMethod).toLowerCase().includes('upi') ? 'UPI' : 'BANK';
+        const [payout] = await Payout.create([{
+            workerId: req.user._id, amount: amountNum, paymentMethod: paymentMethodType,
             paymentDetails: payoutMethod, walletTxnId: txn._id
-        }], { session });
+        }], sessOpts);
 
         if (useTransaction) await session.commitTransaction();
-        if (useTransaction) session.endSession();
+        if (session) session.endSession();
 
         await delCache(`session:${req.user._id}`);
+        await delCacheByPattern('admin_payouts*');
+        await delCache('admin_badge_counts');
+        emitToAll('DASHBOARD_UPDATE', { type: 'NEW_PAYOUT', id: payout._id });
         return successResponse(res, txn, 'Withdrawal initiated');
     } catch (error) {
         if (useTransaction && session) await session.abortTransaction();

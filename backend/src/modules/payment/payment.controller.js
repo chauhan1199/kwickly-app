@@ -672,7 +672,7 @@ exports.handleWebhook = async (req, res) => {
     const WEBHOOK_SECRET = process.env.UPI_PROVIDER_WEBHOOK_SECRET;
 
     // ── Step 1: Authentication & Signature Verification ──────────────────────────────
-    const rawBody = req.body; // Buffer from express.raw() or object
+    const rawBody = Buffer.isBuffer(req.rawBody) ? req.rawBody : req.body; // Preserve pre-JSON raw buffer for HMAC
     const dataToHash = Buffer.isBuffer(rawBody) ? rawBody : (typeof rawBody === 'string' ? rawBody : JSON.stringify(rawBody || {}));
     const receivedSig = (
         req.headers['x-upi-signature'] ||
@@ -845,6 +845,9 @@ exports.getPaymentById = catchAsync(async (req, res) => {
         payment = await Payment.findOne({ orderId: ref }).lean();
     }
     if (!payment) return errorResponse(res, 'Payment not found', StatusCodes.NOT_FOUND);
+    if (req.user?.role !== 'ADMIN' && payment.userId && String(payment.userId) !== String(req.user._id)) {
+        return errorResponse(res, 'Not authorized to view this payment', StatusCodes.FORBIDDEN);
+    }
     return successResponse(res, payment, 'Payment fetched');
 });
 exports.getPaymentByOrder = exports.getPaymentById;
@@ -857,40 +860,58 @@ exports.getPaymentByOrder = exports.getPaymentById;
 exports.refundPayment = catchAsync(async (req, res) => {
     const { orderId, amount, reason } = req.body;
 
-    let payment;
-    if (orderId) {
-        payment = await Payment.findOne({ orderId });
-    } else {
-        payment = await Payment.findById(req.params.id);
-    }
-    if (!payment) return errorResponse(res, 'Payment not found for this order', StatusCodes.NOT_FOUND);
+    const lookupFilter = orderId ? { orderId } : { _id: req.params.id };
+    const existing = await Payment.findOne(lookupFilter).lean();
+    if (!existing) return errorResponse(res, 'Payment not found for this order', StatusCodes.NOT_FOUND);
 
-    if (payment.status === 'REFUNDED') {
+    if (existing.status === 'REFUNDED') {
         return errorResponse(res, 'Payment has already been refunded', StatusCodes.BAD_REQUEST);
     }
 
-    const refundAmount = Number(amount) || payment.amount;
+    const refundAmount = amount !== undefined ? Number(amount) : existing.amount;
+    if (!Number.isFinite(refundAmount) || refundAmount <= 0 || refundAmount > existing.amount) {
+        return errorResponse(res, `Refund amount must be between ₹1 and ₹${existing.amount}`, StatusCodes.BAD_REQUEST);
+    }
 
-    // Credit refund back to customer wallet
-    const customer = await Customer.findByIdAndUpdate(
-        payment.userId,
-        { $inc: { 'wallet.balance': refundAmount } },
+    // Atomic claim prevents concurrent double-refund race condition
+    const payment = await Payment.findOneAndUpdate(
+        { _id: existing._id, status: { $ne: 'REFUNDED' } },
+        { $set: { status: 'REFUNDED' } },
         { returnDocument: 'after' }
     );
+    if (!payment) {
+        return errorResponse(res, 'Payment has already been refunded', StatusCodes.BAD_REQUEST);
+    }
+
+    // Credit refund back to the payer's role-appropriate wallet
+    const payer = await Customer.findById(payment.userId).select('role').lean();
+    let newBalance = 0;
+    if (payer && (payer.role === 'SHOP' || payer.role === 'SHOP_OWNER')) {
+        const shop = await Shop.findOneAndUpdate(
+            { ownerId: payment.userId },
+            { $inc: { 'wallet.balance': refundAmount } },
+            { returnDocument: 'after' }
+        );
+        newBalance = shop?.wallet?.balance || refundAmount;
+    } else {
+        const customer = await Customer.findByIdAndUpdate(
+            payment.userId,
+            { $inc: { 'wallet.balance': refundAmount } },
+            { returnDocument: 'after' }
+        );
+        newBalance = customer?.wallet?.balance || refundAmount;
+    }
 
     await WalletTxn.create({
         userId: payment.userId,
         type: 'REFUND',
         amount: refundAmount,
-        balance: (customer?.wallet?.balance || 0) - refundAmount,
-        balanceAfter: customer?.wallet?.balance || 0,
+        balance: newBalance,
         status: 'COMPLETED',
         description: `Refund for Payment #${payment._id.toString().slice(-6)}: ${reason || 'Customer Refund'}`
     });
 
-    payment.status = 'REFUNDED';
-    await payment.save();
-
+    await delCache(`session:${payment.userId}`);
     return successResponse(res, payment, `Refund of ₹${refundAmount} credited to customer wallet`);
 });
 
@@ -916,6 +937,10 @@ exports.checkPaymentStatus = catchAsync(async (req, res) => {
                 ...(mongoose.isValidObjectId(orderRef) ? [{ orderId: orderRef }] : [])
             ]
         }).lean();
+    }
+
+    if (payment && req.user?.role !== 'ADMIN' && payment.userId && String(payment.userId) !== String(req.user?._id)) {
+        return errorResponse(res, 'Not authorized to view this payment status', StatusCodes.FORBIDDEN);
     }
 
     // Check linked WalletTxn if available

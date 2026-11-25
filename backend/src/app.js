@@ -74,8 +74,15 @@ if (process.env.NODE_ENV === 'development') {
     }));
 }
 
-// Body parser with size limits
-app.use(express.json({ limit: '10mb' }));
+// Body parser with size limits (preserve unmodified raw buffer for payment webhook HMAC checks)
+app.use(express.json({
+    limit: '10mb',
+    verify: (req, _res, buf) => {
+        if (req.originalUrl && req.originalUrl.startsWith('/api/v1/payments/')) {
+            req.rawBody = buf;
+        }
+    }
+}));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 // Express 5 leaves req.body undefined when a request carries no body; handlers
 // destructure it, so give every request an empty object instead.

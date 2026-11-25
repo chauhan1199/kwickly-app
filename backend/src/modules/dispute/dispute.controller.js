@@ -88,24 +88,44 @@ exports.updateDisputeStatus = catchAsync(async (req, res) => {
 
     const finalResolution = resolution || resolutionNotes;
 
-    const dispute = await Dispute.findById(id).populate('jobId').populate('shopOrderId');
-    if (!dispute) return errorResponse(res, 'Dispute not found', StatusCodes.NOT_FOUND);
+    const existingDispute = await Dispute.findById(id).populate('jobId').populate('shopOrderId').lean();
+    if (!existingDispute) return errorResponse(res, 'Dispute not found', StatusCodes.NOT_FOUND);
 
     // Idempotency guard ─ prevent double refund
-    if (status === 'REFUNDED' && dispute.status === 'REFUNDED') {
+    if (status === 'REFUNDED' && existingDispute.status === 'REFUNDED') {
+        return errorResponse(res, 'This dispute has already been refunded', StatusCodes.CONFLICT);
+    }
+
+    // Validate refund amount BEFORE mutating status
+    let actualRefundAmount = 0;
+    if (status === 'REFUNDED') {
+        const originalAmount = existingDispute.jobId?.payment?.amount || existingDispute.shopOrderId?.total || 0;
+        actualRefundAmount = refundAmount !== undefined ? Number(refundAmount) : originalAmount;
+
+        if (!Number.isFinite(actualRefundAmount) || actualRefundAmount < 0 || (originalAmount > 0 && actualRefundAmount === 0 && refundAmount !== undefined)) {
+            return errorResponse(res, 'Invalid refund amount', StatusCodes.BAD_REQUEST);
+        }
+        if (actualRefundAmount > originalAmount) {
+            return errorResponse(res, `Refund amount (₹${actualRefundAmount}) cannot exceed the original payment amount (₹${originalAmount})`, StatusCodes.BAD_REQUEST);
+        }
+    }
+
+    // Atomic state update (prevents concurrent REFUNDED calls from double-crediting)
+    const claimFilter = status === 'REFUNDED' ? { _id: id, status: { $ne: 'REFUNDED' } } : { _id: id };
+    const claimUpdate = {
+        status,
+        resolutionNotes: finalResolution,
+        ...(['RESOLVED', 'REFUNDED', 'DISMISSED'].includes(status) ? { resolvedAt: new Date() } : {})
+    };
+    const dispute = await Dispute.findOneAndUpdate(claimFilter, { $set: claimUpdate }, { returnDocument: 'after' })
+        .populate('jobId')
+        .populate('shopOrderId');
+    if (!dispute) {
         return errorResponse(res, 'This dispute has already been refunded', StatusCodes.CONFLICT);
     }
 
     // Wallet execution for REFUND
-    let actualRefundAmount = 0;
     if (status === 'REFUNDED') {
-        const originalAmount = dispute.jobId?.payment?.amount || dispute.shopOrderId?.total || 0;
-        actualRefundAmount = refundAmount !== undefined ? Number(refundAmount) : originalAmount;
-
-        if (actualRefundAmount > originalAmount) {
-            return errorResponse(res, `Refund amount (₹${actualRefundAmount}) cannot exceed the original payment amount (₹${originalAmount})`, StatusCodes.BAD_REQUEST);
-        }
-
         if (actualRefundAmount > 0) {
             const Customer = require('../customer/customer.model');
             const Shop = require('../shop/shop.model');
@@ -130,6 +150,7 @@ exports.updateDisputeStatus = catchAsync(async (req, res) => {
                     message: `Your dispute has been resolved. ₹${actualRefundAmount} has been refunded to your wallet.`,
                     type: 'DIRECT', action: 'WALLET_CREDIT', entityType: 'DISPUTE', entityId: dispute._id
                 });
+                await delCache(`session:${customer._id}`);
                 emitToUser(customer._id.toString(), 'NEW_NOTIFICATION', { message: `₹${actualRefundAmount} refunded for dispute.` });
             }
 
@@ -196,6 +217,7 @@ exports.updateDisputeStatus = catchAsync(async (req, res) => {
                         });
                     }
 
+                    await delCache(`session:${dispute.workerId}`);
                     await Notification.create({
                         userId: dispute.workerId, title: 'Dispute Adjustment',
                         message: `A dispute was resolved against you. ₹${actualRefundAmount} has been deducted from your wallet.`,
@@ -206,11 +228,6 @@ exports.updateDisputeStatus = catchAsync(async (req, res) => {
             }
         }
     }
-
-    dispute.status = status;
-    dispute.resolutionNotes = finalResolution;
-    if (['RESOLVED', 'REFUNDED', 'DISMISSED'].includes(status)) dispute.resolvedAt = new Date();
-    await dispute.save();
 
     logAdminActivity('UPDATE', 'DISPUTE', dispute._id, 
         `Dispute marked as ${status.toUpperCase()}`, 

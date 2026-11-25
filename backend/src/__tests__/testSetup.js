@@ -74,6 +74,14 @@ const clearCollections = async () => {
     for (const key in collections) {
         await collections[key].deleteMany({});
     }
+    try {
+        const redisHelper = typeof jest !== 'undefined' && typeof jest.requireActual === 'function'
+            ? jest.requireActual('../helpers/redis.helper')
+            : require('../helpers/redis.helper');
+        if (typeof redisHelper.resetRedisTestState === 'function') {
+            redisHelper.resetRedisTestState();
+        }
+    } catch (_) {}
 };
 
 const generateToken = (user) => {

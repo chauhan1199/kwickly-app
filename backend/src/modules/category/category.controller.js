@@ -6,7 +6,7 @@ const { uploadImage, cleanupImage } = require('../../services/cloudinary.service
 
 // Helper to escape regex special characters
 const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const { getCache, setCache, delCache } = require('../../helpers/redis.helper');
+const { getCache, setCache, delCache, fetchWithCache } = require('../../helpers/redis.helper');
 const { triggerDashboardUpdate } = require('../../helpers/socket.helper');
 const { logAdminActivity } = require('../../helpers/adminActivity.helper');
 const logger = require('../../helpers/logger.helper');
@@ -120,12 +120,7 @@ exports.getCategories = catchAsync(async (req, res) => {
     const isAdmin = req.originalUrl.includes('/admin');
     const forceRefresh = req.query.refresh === 'true' || req.headers['cache-control'] === 'no-cache';
 
-    let categories;
-    const cachedData = forceRefresh ? null : await getCache(CACHE_KEY);
-
-    if (cachedData) {
-        categories = cachedData;
-    } else {
+    const computeCategories = async () => {
         const rawCategories = await Category.find().lean();
         let jobCountsMap = {};
         let subCountsMap = {};
@@ -169,7 +164,7 @@ exports.getCategories = catchAsync(async (req, res) => {
             });
         } catch (_) {}
 
-        categories = rawCategories.map(c => {
+        const computed = rawCategories.map(c => {
             const bookingCount = Object.entries(jobCountsMap).reduce((acc, [k, v]) => {
                 return matchesCategory(c.name, k) ? acc + v : acc;
             }, c.bookingCount || 0);
@@ -216,7 +211,7 @@ exports.getCategories = catchAsync(async (req, res) => {
         });
 
         // Sort descending by frequencyScore / bookingCount, then alphabetical
-        categories.sort((a, b) => {
+        computed.sort((a, b) => {
             if ((b.frequencyScore || 0) !== (a.frequencyScore || 0)) {
                 return (b.frequencyScore || 0) - (a.frequencyScore || 0);
             }
@@ -226,7 +221,16 @@ exports.getCategories = catchAsync(async (req, res) => {
             return (a.name || '').localeCompare(b.name || '');
         });
 
+        return computed;
+    };
+
+    let categories;
+    if (forceRefresh) {
+        categories = await computeCategories();
         await setCache(CACHE_KEY, categories, 86400); // 24-hour cache
+    } else {
+        categories = await fetchWithCache(CACHE_KEY, 86400, computeCategories);
+        if (!categories) categories = await computeCategories();
     }
 
     if (!isAdmin) {

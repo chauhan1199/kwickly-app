@@ -32,11 +32,13 @@ const {
     delCacheByPattern,
     fetchWithCache,
     acquireLock,
-    releaseLock
+    releaseLock,
+    resetRedisTestState
 } = require('../helpers/redis.helper');
 
 afterEach(() => {
-    // Reset both call history AND implementations to prevent bleed
+    // Reset both call history, implementations, and circuit-breaker/fallback state to prevent bleed
+    resetRedisTestState();
     mockRedisInstance.set.mockReset();
     mockRedisInstance.get.mockReset();
     mockRedisInstance.del.mockReset();
@@ -297,6 +299,22 @@ describe('Redis Helper Functions', () => {
 
             expect(result).toEqual({ filled: true });
             expect(fetcher).not.toHaveBeenCalled();
+        });
+
+        it('should coalesce concurrent cache-miss calls via single-flight in-process deduplication', async () => {
+            mockRedisInstance.get.mockResolvedValue(null);
+            mockRedisInstance.set.mockResolvedValue('OK');
+
+            let resolveFetch;
+            const fetcher = jest.fn(() => new Promise(res => { resolveFetch = res; }));
+
+            const callers = Array.from({ length: 10 }, () => fetchWithCache('stampede:key', 60, fetcher));
+            await new Promise(r => setTimeout(r, 15));
+            resolveFetch({ coalesced: 42 });
+
+            const results = await Promise.all(callers);
+            expect(fetcher).toHaveBeenCalledTimes(1);
+            results.forEach(r => expect(r).toEqual({ coalesced: 42 }));
         });
     });
 

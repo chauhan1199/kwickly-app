@@ -1,4 +1,5 @@
 import { isWorkerCurrentJob, workerCurrentJobHint, activeJobPillLabel } from '../src/utils/jobStatus';
+import { formatJobDay } from '../src/utils/helpers';
 
 describe('jobStatus display rules', () => {
   it('drops a paid job from the worker current-job card', () => {
@@ -20,5 +21,14 @@ describe('jobStatus display rules', () => {
     expect(activeJobPillLabel({ status: 'IN_PROGRESS' })).toMatch(/IN PROGRESS/);
     expect(activeJobPillLabel({ status: 'COMPLETED', payment: { status: 'PENDING' } })).toBe('PAY NOW');
     expect(activeJobPillLabel({ status: 'COMPLETED', payment: { status: 'PENDING_VERIFICATION' } })).toBe('VERIFYING');
+  });
+
+  it('formats job preferred dates as Today, Tomorrow, or short date', () => {
+    const now = new Date(2026, 10, 25, 10, 30, 0);
+    expect(formatJobDay(null, now)).toBe('Today');
+    expect(formatJobDay('invalid-date', now)).toBe('Today');
+    expect(formatJobDay(new Date(2026, 10, 25, 18, 0, 0), now)).toBe('Today');
+    expect(formatJobDay(new Date(2026, 10, 26, 9, 0, 0), now)).toBe('Tomorrow');
+    expect(formatJobDay(new Date(2026, 10, 28, 9, 0, 0), now)).toBe('28 Nov');
   });
 });

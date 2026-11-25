@@ -88,17 +88,21 @@ const startSubscriptionCron = () => {
                 user.isOnline = false;
                 await user.save();
 
+                const reason = `Your subscription has expired. Please top-up to continue receiving ${serviceLabel}.`;
+                const payload = {
+                    reason,
+                    walletBalance: user.wallet?.balance || 0
+                };
+
                 if (user.role === 'SHOP') {
                     await Shop.updateMany({ ownerId: user._id }, { isOnline: false });
+                    const shop = await Shop.findOne({ ownerId: user._id }).select('_id').lean();
+                    if (shop) emitToRoom(`shop_${shop._id}`, 'FORCED_OFFLINE', payload);
                 }
 
                 const room = user.role === 'SHOP' ? `shop_${user._id}` : `worker_${user._id}`;
-                const serviceLabel = user.role === 'SHOP' ? 'orders' : 'jobs';
-
-                emitToRoom(room, 'FORCED_OFFLINE', {
-                    reason: `Your subscription has expired. Please top-up to continue receiving ${serviceLabel}.`,
-                    walletBalance: user.wallet?.balance || 0
-                });
+                emitToRoom(room, 'FORCED_OFFLINE', payload);
+                emitToRoom(`user_${user._id}`, 'FORCED_OFFLINE', payload);
 
                 notifyUser({
                     userId: user._id,

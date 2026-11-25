@@ -15,7 +15,7 @@ const catchAsync = require('../../helpers/async.helper');
 const { ADMIN, AUTH } = require('../../constants/messages');
 const { successResponse, errorResponse } = require('../../helpers/response.helper');
 const { uploadImage, cleanupImage } = require('../../services/cloudinary.service');
-const { getCache, setCache, delCache } = require('../../helpers/redis.helper');
+const { getCache, setCache, delCache, fetchWithCache } = require('../../helpers/redis.helper');
 const { triggerDashboardUpdate, getIO, emitToAll, emitToRoom } = require('../../helpers/socket.helper');
 const bcrypt = require('bcryptjs');
 const logger = require('../../helpers/logger.helper');
@@ -52,147 +52,157 @@ exports.getBadgeCounts = catchAsync(async (req, res) => {
 
 exports.getStats = catchAsync(async (req, res) => {
     const range = req.query.range || 'week';
-
     const cacheKey = `admin_dashboard_stats_${range}`;
-    const cached = await getCache(cacheKey);
-    if (cached) return successResponse(res, cached, ADMIN.STATS_FETCHED);
 
-    const rangeStart = () => {
-        const d = new Date();
-        if (range === 'today') { d.setHours(0,0,0,0); }
-        else if (range === 'week') { d.setDate(d.getDate() - 6); d.setHours(0,0,0,0); }
-        else if (range === 'month') { d.setMonth(d.getMonth() - 1); d.setHours(0,0,0,0); }
-        else if (range === 'quarter') { d.setMonth(d.getMonth() - 3); d.setHours(0,0,0,0); }
-        else if (range === 'year') { d.setFullYear(d.getFullYear() - 1); d.setHours(0,0,0,0); }
-        else { d.setFullYear(2000); }
-        return d;
+    const computeStats = async () => {
+        const rangeStart = () => {
+            const d = new Date();
+            if (range === 'today') { d.setHours(0,0,0,0); }
+            else if (range === 'week') { d.setDate(d.getDate() - 6); d.setHours(0,0,0,0); }
+            else if (range === 'month') { d.setMonth(d.getMonth() - 1); d.setHours(0,0,0,0); }
+            else if (range === 'quarter') { d.setMonth(d.getMonth() - 3); d.setHours(0,0,0,0); }
+            else if (range === 'year') { d.setFullYear(d.getFullYear() - 1); d.setHours(0,0,0,0); }
+            else { d.setFullYear(2000); }
+            return d;
+        };
+
+        const matchDate = rangeStart();
+
+        // Platform revenue = what the platform keeps (fee + GST) on settled money only.
+        const JOB_PLATFORM_CUT = { $add: [{ $ifNull: ['$payment.platformFee', 0] }, { $ifNull: ['$payment.gst', { $ifNull: ['$payment.gstAmount', 0] }] }] };
+        const ORDER_PLATFORM_CUT = { $add: [{ $ifNull: ['$platformFee', 0] }, { $ifNull: ['$gstAmount', 0] }] };
+        const paidOrderMatch = (from) => ({
+            createdAt: { $gte: from },
+            status: { $ne: 'CANCELLED' },
+            'payment.status': { $ne: 'REFUNDED' },
+            $or: [{ status: 'DELIVERED' }, { 'payment.status': 'PAID' }]
+        });
+
+        // Chart buckets follow the selected range: daily for today/week/month, monthly otherwise
+        // ('all' shows the last 12 months).
+        const monthly = ['quarter', 'year', 'all'].includes(range);
+        const now = new Date();
+        let chartStart;
+        if (range === 'all') { chartStart = new Date(now.getFullYear(), now.getMonth() - 11, 1); }
+        else if (monthly) { chartStart = new Date(matchDate.getFullYear(), matchDate.getMonth(), 1); }
+        else { chartStart = new Date(matchDate); }
+        const buckets = [];
+        for (const d = new Date(chartStart); d <= now; monthly ? d.setMonth(d.getMonth() + 1) : d.setDate(d.getDate() + 1)) {
+            buckets.push(new Date(d));
+        }
+        const pad = (n) => String(n).padStart(2, '0');
+        const bucketKey = (d) => monthly ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}` : `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+        const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+        const groupId = { $dateToString: { format: monthly ? '%Y-%m' : '%Y-%m-%d', date: '$createdAt', timezone } };
+
+        const [
+            totalCustomers,
+            totalWorkers,
+            totalShops,
+            activeJobsCount,
+            revenueData,
+            jobPlatformData,
+            orderPlatformData,
+            chartJobsRaw,
+            chartOrdersRaw,
+            recentJobs,
+            topWorkersRaw
+        ] = await Promise.all([
+            Customer.countDocuments({ role: 'CUSTOMER' }),
+            Customer.countDocuments({ role: 'WORKER' }),
+            Shop.countDocuments(),
+            Job.countDocuments({ status: { $in: ['BROADCASTING', 'QUOTES_RECEIVED', 'ALLOCATED', 'ARRIVING', 'IN_PROGRESS', 'DISPUTED'] } }),
+            // Gross booked value (customer payable on all non-cancelled jobs) — kept as totalRevenue for compatibility
+            Job.aggregate([
+                { $match: { createdAt: { $gte: matchDate }, status: { $ne: 'CANCELLED' } } },
+                { $group: { _id: null, total: { $sum: '$payment.amount' } } }
+            ]),
+            Job.aggregate([
+                { $match: { createdAt: { $gte: matchDate }, 'payment.status': 'PAID' } },
+                { $group: { _id: null, total: { $sum: JOB_PLATFORM_CUT } } }
+            ]),
+            ShopOrder.aggregate([
+                { $match: paidOrderMatch(matchDate) },
+                { $group: { _id: null, total: { $sum: ORDER_PLATFORM_CUT } } }
+            ]),
+            Job.aggregate([
+                { $match: { createdAt: { $gte: chartStart } } },
+                { $group: {
+                    _id: groupId,
+                    jobs: { $sum: { $cond: [{ $ne: ['$status', 'CANCELLED'] }, 1, 0] } },
+                    revenue: { $sum: { $cond: [{ $eq: ['$payment.status', 'PAID'] }, JOB_PLATFORM_CUT, 0] } }
+                }}
+            ]),
+            ShopOrder.aggregate([
+                { $match: paidOrderMatch(chartStart) },
+                { $group: { _id: groupId, revenue: { $sum: ORDER_PLATFORM_CUT } } }
+            ]),
+            Job.find()
+                .select('category status customerId createdAt')
+                .populate('customerId', 'name')
+                .sort('-createdAt')
+                .limit(10)
+                .lean(),
+            Job.aggregate([
+                { $match: { status: { $in: ['COMPLETED', 'PAID', 'CLOSED'] }, workerId: { $ne: null } } },
+                { $group: { _id: '$workerId', totalJobs: { $sum: 1 }, totalEarnings: { $sum: '$payment.workerPayout' }, jobCategory: { $first: '$category' } } },
+                { $sort: { totalJobs: -1 } },
+                { $limit: 5 },
+                { $lookup: { from: 'customers', localField: '_id', foreignField: '_id', as: 'worker' } },
+                { $unwind: '$worker' }
+            ])
+        ]);
+
+        const totalRevenue = revenueData[0]?.total || 0;
+        const jobPlatformRevenue = jobPlatformData[0]?.total || 0;
+        const shopPlatformRevenue = orderPlatformData[0]?.total || 0;
+        const platformRevenue = jobPlatformRevenue + shopPlatformRevenue;
+
+        const chartData = buckets.map(date => {
+            const key = bucketKey(date);
+            const jobRec = chartJobsRaw.find(r => r._id === key);
+            const orderRec = chartOrdersRaw.find(r => r._id === key);
+            const day = monthly
+                ? date.toLocaleDateString('en-US', { month: 'short', year: '2-digit' })
+                : buckets.length <= 7 ? date.toLocaleDateString('en-US', { weekday: 'short' }) : date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            return { day, date: key, jobs: jobRec?.jobs || 0, revenue: (jobRec?.revenue || 0) + (orderRec?.revenue || 0) };
+        });
+        const chartRangeLabel = range === 'all' ? 'Last 12 months' : null;
+
+        const activities = recentJobs.map(job => ({
+            color: ['COMPLETED', 'PAID', 'CLOSED'].includes(job.status) ? 'green' : job.status === 'CANCELLED' ? 'red' : 'blue',
+            text: `Job #${job._id.toString().slice(-6)} — ${job.category} [${job.status}]${job.customerId?.name ? ' by ' + job.customerId.name : ''}`,
+            time: job.createdAt
+        }));
+
+        const topWorkers = topWorkersRaw.map(row => ({
+            name:     row.worker.name || 'Unknown',
+            category: row.worker.services?.[0]?.categoryName || row.jobCategory || 'Service',
+            jobs:     row.totalJobs,
+            rating:   row.worker.rating?.average?.toFixed(1) || '0.0',
+            earned:   `₹${(row.totalEarnings || 0).toFixed(0)}`,
+            status:   row.worker.isOnline ? 'online' : 'offline'
+        }));
+
+        return {
+            totalCustomers, totalWorkers, totalShops,
+            activeJobs: activeJobsCount, totalRevenue, grossValue: totalRevenue,
+            platformRevenue, jobPlatformRevenue, shopPlatformRevenue,
+            connectedClients: 0, activities, topWorkers, chartData, chartRangeLabel
+        };
     };
 
-    const matchDate = rangeStart();
-
-    // Platform revenue = what the platform keeps (fee + GST) on settled money only.
-    const JOB_PLATFORM_CUT = { $add: [{ $ifNull: ['$payment.platformFee', 0] }, { $ifNull: ['$payment.gst', { $ifNull: ['$payment.gstAmount', 0] }] }] };
-    const ORDER_PLATFORM_CUT = { $add: [{ $ifNull: ['$platformFee', 0] }, { $ifNull: ['$gstAmount', 0] }] };
-    const paidOrderMatch = (from) => ({
-        createdAt: { $gte: from },
-        status: { $ne: 'CANCELLED' },
-        'payment.status': { $ne: 'REFUNDED' },
-        $or: [{ status: 'DELIVERED' }, { 'payment.status': 'PAID' }]
-    });
-
-    const [totalCustomers, totalWorkers, totalShops, activeJobsCount, revenueData, jobPlatformData, orderPlatformData] = await Promise.all([
-        Customer.countDocuments({ role: 'CUSTOMER' }),
-        Customer.countDocuments({ role: 'WORKER' }),
-        Shop.countDocuments(),
-        Job.countDocuments({ status: { $in: ['BROADCASTING', 'QUOTES_RECEIVED', 'ALLOCATED', 'ARRIVING', 'IN_PROGRESS', 'DISPUTED'] } }),
-        // Gross booked value (customer payable on all non-cancelled jobs) — kept as totalRevenue for compatibility
-        Job.aggregate([
-            { $match: { createdAt: { $gte: matchDate }, status: { $ne: 'CANCELLED' } } },
-            { $group: { _id: null, total: { $sum: '$payment.amount' } } }
-        ]),
-        Job.aggregate([
-            { $match: { createdAt: { $gte: matchDate }, 'payment.status': 'PAID' } },
-            { $group: { _id: null, total: { $sum: JOB_PLATFORM_CUT } } }
-        ]),
-        ShopOrder.aggregate([
-            { $match: paidOrderMatch(matchDate) },
-            { $group: { _id: null, total: { $sum: ORDER_PLATFORM_CUT } } }
-        ])
-    ]);
-
-    const totalRevenue = revenueData[0]?.total || 0;
-    const jobPlatformRevenue = jobPlatformData[0]?.total || 0;
-    const shopPlatformRevenue = orderPlatformData[0]?.total || 0;
-    const platformRevenue = jobPlatformRevenue + shopPlatformRevenue;
-
-    // Chart buckets follow the selected range: daily for today/week/month, monthly otherwise
-    // ('all' shows the last 12 months).
-    const monthly = ['quarter', 'year', 'all'].includes(range);
-    const now = new Date();
-    let chartStart;
-    if (range === 'all') { chartStart = new Date(now.getFullYear(), now.getMonth() - 11, 1); }
-    else if (monthly) { chartStart = new Date(matchDate.getFullYear(), matchDate.getMonth(), 1); }
-    else { chartStart = new Date(matchDate); }
-    const buckets = [];
-    for (const d = new Date(chartStart); d <= now; monthly ? d.setMonth(d.getMonth() + 1) : d.setDate(d.getDate() + 1)) {
-        buckets.push(new Date(d));
-    }
-    const pad = (n) => String(n).padStart(2, '0');
-    const bucketKey = (d) => monthly ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}` : `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-    const groupId = { $dateToString: { format: monthly ? '%Y-%m' : '%Y-%m-%d', date: '$createdAt', timezone } };
-
-    const [chartJobsRaw, chartOrdersRaw] = await Promise.all([
-        Job.aggregate([
-            { $match: { createdAt: { $gte: chartStart } } },
-            { $group: {
-                _id: groupId,
-                jobs: { $sum: { $cond: [{ $ne: ['$status', 'CANCELLED'] }, 1, 0] } },
-                revenue: { $sum: { $cond: [{ $eq: ['$payment.status', 'PAID'] }, JOB_PLATFORM_CUT, 0] } }
-            }}
-        ]),
-        ShopOrder.aggregate([
-            { $match: paidOrderMatch(chartStart) },
-            { $group: { _id: groupId, revenue: { $sum: ORDER_PLATFORM_CUT } } }
-        ])
-    ]);
-
-    const chartData = buckets.map(date => {
-        const key = bucketKey(date);
-        const jobRec = chartJobsRaw.find(r => r._id === key);
-        const orderRec = chartOrdersRaw.find(r => r._id === key);
-        const day = monthly
-            ? date.toLocaleDateString('en-US', { month: 'short', year: '2-digit' })
-            : buckets.length <= 7 ? date.toLocaleDateString('en-US', { weekday: 'short' }) : date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-        return { day, date: key, jobs: jobRec?.jobs || 0, revenue: (jobRec?.revenue || 0) + (orderRec?.revenue || 0) };
-    });
-    const chartRangeLabel = range === 'all' ? 'Last 12 months' : null;
-
-    const recentJobs = await Job.find()
-        .populate('customerId', 'name')
-        .sort('-createdAt')
-        .limit(10)
-        .lean();
-
-    const activities = recentJobs.map(job => ({
-        color: ['COMPLETED', 'PAID', 'CLOSED'].includes(job.status) ? 'green' : job.status === 'CANCELLED' ? 'red' : 'blue',
-        text: `Job #${job._id.toString().slice(-6)} — ${job.category} [${job.status}]${job.customerId?.name ? ' by ' + job.customerId.name : ''}`,
-        time: job.createdAt
-    }));
-
-    const topWorkersRaw = await Job.aggregate([
-        { $match: { status: { $in: ['COMPLETED', 'PAID', 'CLOSED'] }, workerId: { $ne: null } } },
-        { $group: { _id: '$workerId', totalJobs: { $sum: 1 }, totalEarnings: { $sum: '$payment.workerPayout' }, jobCategory: { $first: '$category' } } },
-        { $sort: { totalJobs: -1 } },
-        { $limit: 5 },
-        { $lookup: { from: 'customers', localField: '_id', foreignField: '_id', as: 'worker' } },
-        { $unwind: '$worker' }
-    ]);
-
-    const topWorkers = topWorkersRaw.map(row => ({
-        name:     row.worker.name || 'Unknown',
-        category: row.worker.services?.[0]?.categoryName || row.jobCategory || 'Service',
-        jobs:     row.totalJobs,
-        rating:   row.worker.rating?.average?.toFixed(1) || '0.0',
-        earned:   `₹${(row.totalEarnings || 0).toFixed(0)}`,
-        status:   row.worker.isOnline ? 'online' : 'offline'
-    }));
+    let statsData = await fetchWithCache(cacheKey, DASHBOARD_STATS_TTL, computeStats);
+    // Fallback for test mocks where fetchWithCache is stubbed with jest.fn()
+    if (!statsData) statsData = await computeStats();
 
     let connectedClients = 0;
     try {
         const io = getIO();
-        connectedClients = io.engine.clientsCount;
+        connectedClients = io?.engine?.clientsCount || 0;
     } catch (e) { /* Socket not ready */ }
 
-    const responseData = {
-        totalCustomers, totalWorkers, totalShops,
-        activeJobs: activeJobsCount, totalRevenue, grossValue: totalRevenue,
-        platformRevenue, jobPlatformRevenue, shopPlatformRevenue,
-        connectedClients, activities, topWorkers, chartData, chartRangeLabel
-    };
-
-    await setCache(cacheKey, responseData, DASHBOARD_STATS_TTL);
-    return successResponse(res, responseData, ADMIN.STATS_FETCHED);
+    return successResponse(res, { ...statsData, connectedClients }, ADMIN.STATS_FETCHED);
 });
 
 // ─── User Management ──────────────────────────────────────────────────────────
@@ -1429,18 +1439,39 @@ exports.adminCreateOrder = catchAsync(async (req, res) => {
     }
 
     try {
+        // Resolve verified DB prices before decrementing stock
+        const productIds = items.filter(i => i.productId).map(i => i.productId);
+        const dbProducts = await Product.find({ _id: { $in: productIds }, shopId, isActive: true }).lean();
+        const productMap = new Map(dbProducts.map(p => [String(p._id), p]));
+
+        for (const item of items) {
+            if (!item.productId) continue;
+            const dbProduct = productMap.get(String(item.productId));
+            if (!dbProduct || dbProduct.stock < item.qty) {
+                if (useTransaction && session) await session.abortTransaction();
+                if (session) session.endSession();
+                return errorResponse(res, `Product "${item.name}" is out of stock or unavailable`, StatusCodes.CONFLICT);
+            }
+            item.price = dbProduct.price;
+        }
+
+        const decremented = [];
         for (const item of items) {
             if (!item.productId) continue;
             const updated = await Product.findOneAndUpdate(
                 { _id: item.productId, shopId, stock: { $gte: item.qty }, isActive: true },
                 { $inc: { stock: -item.qty } },
-                { returnDocument: 'after', session }
+                { returnDocument: 'after', ...(useTransaction ? { session } : {}) }
             );
             if (!updated) {
                 if (useTransaction && session) await session.abortTransaction();
+                else if (decremented.length) {
+                    await Promise.all(decremented.map(d => Product.findByIdAndUpdate(d.id, { $inc: { stock: d.qty } }).catch(() => {})));
+                }
                 if (session) session.endSession();
                 return errorResponse(res, `Product "${item.name}" is out of stock or unavailable`, StatusCodes.CONFLICT);
             }
+            decremented.push({ id: item.productId, qty: item.qty });
         }
 
         const subtotal = items.reduce((sum, i) => sum + i.price * i.qty, 0);
@@ -1452,10 +1483,13 @@ exports.adminCreateOrder = catchAsync(async (req, res) => {
             const cust = await Customer.findOneAndUpdate(
                 { _id: customerId, 'wallet.balance': { $gte: total } },
                 { $inc: { 'wallet.balance': -total } },
-                { returnDocument: 'after', session }
+                { returnDocument: 'after', ...(useTransaction ? { session } : {}) }
             );
             if (!cust) {
                 if (useTransaction && session) await session.abortTransaction();
+                else if (decremented.length) {
+                    await Promise.all(decremented.map(d => Product.findByIdAndUpdate(d.id, { $inc: { stock: d.qty } }).catch(() => {})));
+                }
                 if (session) session.endSession();
                 return errorResponse(res, 'Customer has insufficient wallet balance', StatusCodes.PAYMENT_REQUIRED);
             }
@@ -1466,12 +1500,12 @@ exports.adminCreateOrder = catchAsync(async (req, res) => {
                 balance: cust.wallet.balance,
                 status: 'COMPLETED',
                 description: `Order payment to ${shop.name} (placed by admin)`
-            }], { session });
+            }], useTransaction ? { session } : {});
             paymentStatus = 'PAID';
             await delCache(`session:${customerId}`);
         }
 
-        const deliveryOtp = Math.floor(1000 + Math.random() * 9000).toString();
+        const deliveryOtp = crypto.randomInt(1000, 10000).toString();
         const orderCount = await ShopOrder.countDocuments();
         const orderNumber = `ORD-${new Date().getFullYear()}-${String(orderCount + 1).padStart(4, '0')}`;
 

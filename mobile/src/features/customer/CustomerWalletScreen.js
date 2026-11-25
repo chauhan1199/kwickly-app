@@ -108,7 +108,7 @@ const CustomerWalletScreen = ({ navigation }) => {
     role: 'CUSTOMER',
     userId: user?._id || user?.id,
     onEvent: (event) => {
-      if (event === 'WALLET_UPDATE' || event === 'WALLET_TOPUP_APPROVED') {
+      if (['WALLET_UPDATE', 'WALLET_TOPUP_APPROVED', 'WALLET_CREDITED', 'WALLET_DEBITED', 'WALLET_UPDATED'].includes(event)) {
         fetchWallet();
       }
     }

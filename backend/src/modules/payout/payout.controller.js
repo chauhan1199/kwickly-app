@@ -3,7 +3,7 @@ const Payout = require('./payout.model');
 const Customer = require('../customer/customer.model');
 const catchAsync = require('../../helpers/async.helper');
 const { successResponse, errorResponse } = require('../../helpers/response.helper');
-const { getCache, setCache, delCache } = require('../../helpers/redis.helper');
+const { getCache, setCache, delCache, delCacheByPattern } = require('../../helpers/redis.helper');
 const { notifyUser } = require('../../helpers/notifyUser.helper');
 const mongoose = require('mongoose');
 const { supportsTransactions } = require('../../helpers/transaction.helper');
@@ -35,9 +35,13 @@ exports.updatePayoutStatus = catchAsync(async (req, res) => {
     const { status: rawStatus, txnId, rejectReason } = req.body;
 
     const status = String(rawStatus || '').toUpperCase();
-    const VALID_STATUSES = ['PENDING', 'APPROVED', 'TRANSFERRED', 'REJECTED'];
-    if (!VALID_STATUSES.includes(status)) {
-        return errorResponse(res, `Invalid payout status. Allowed: ${VALID_STATUSES.join(', ')}`, StatusCodes.BAD_REQUEST);
+    const ALLOWED_FROM = {
+        APPROVED: ['PENDING'],
+        TRANSFERRED: ['PENDING', 'APPROVED'],
+        REJECTED: ['PENDING', 'APPROVED']
+    };
+    if (!ALLOWED_FROM[status]) {
+        return errorResponse(res, `Invalid payout status transition target: ${status}. Allowed: APPROVED, TRANSFERRED, REJECTED`, StatusCodes.BAD_REQUEST);
     }
 
     let session = null;
@@ -53,23 +57,32 @@ exports.updatePayoutStatus = catchAsync(async (req, res) => {
         }
     }
     try {
-        const payout = await Payout.findById(id).session(session);
-        if (!payout) {
+        const sessOpts = useTransaction ? { session } : {};
+        const existing = await Payout.findById(id).select('status').session(session).lean();
+        if (!existing) {
             if (useTransaction && session) await session.abortTransaction();
             if (session) session.endSession();
             return errorResponse(res, 'Payout request not found', StatusCodes.NOT_FOUND);
         }
 
-        // Idempotency guard — only refund when transitioning INTO REJECTED
-        const isRejecting = payout.status !== 'REJECTED' && status === 'REJECTED';
-        const isTransferring = payout.status !== 'TRANSFERRED' && status === 'TRANSFERRED';
+        const updateFields = { status, processedAt: Date.now() };
+        if (txnId) updateFields.txnId = txnId;
+        if (rejectReason) updateFields.rejectReason = rejectReason;
 
-        payout.status = status;
-        if (txnId) payout.txnId = txnId;
-        if (rejectReason) payout.rejectReason = rejectReason;
-        payout.processedAt = Date.now();
+        // Atomic status claim enforces forward transitions and prevents double-refund / double-debit races
+        const payout = await Payout.findOneAndUpdate(
+            { _id: id, status: { $in: ALLOWED_FROM[status] } },
+            { $set: updateFields },
+            { returnDocument: 'after', ...sessOpts }
+        );
+        if (!payout) {
+            if (useTransaction && session) await session.abortTransaction();
+            if (session) session.endSession();
+            return errorResponse(res, `Payout is already ${existing.status} and cannot be changed to ${status}`, StatusCodes.CONFLICT);
+        }
 
-        await payout.save({ session });
+        const isRejecting = status === 'REJECTED';
+        const isTransferring = status === 'TRANSFERRED';
 
         const WalletTxn = require('../wallet/wallet.model');
         const isWorker = !!payout.workerId;
@@ -176,7 +189,7 @@ exports.updatePayoutStatus = catchAsync(async (req, res) => {
         if (useTransaction) await session.commitTransaction();
         if (useTransaction) session.endSession();
 
-        await delCache(CACHE_KEY);
+        await delCacheByPattern(`${CACHE_KEY}*`);
         await delCache(`session:${actualUserId}`);
         await delCache('admin_dashboard_stats');
         await delCache('admin_wallet_summary');

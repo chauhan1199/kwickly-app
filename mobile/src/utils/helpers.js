@@ -48,3 +48,15 @@ export const formatStatus = (status) => {
   const s = String(status).replace(/_/g, ' ').toLowerCase();
   return s.charAt(0).toUpperCase() + s.slice(1);
 };
+
+// Formats job.preferredDate as 'Today', 'Tomorrow', or a short date (e.g. '27 Nov')
+export const formatJobDay = (dateInput, now = new Date()) => {
+  if (!dateInput) return 'Today';
+  const target = new Date(dateInput);
+  if (Number.isNaN(target.getTime())) return 'Today';
+  const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const diffDays = Math.round((startOfDay(target) - startOfDay(now)) / 86400000);
+  if (diffDays === 0) return 'Today';
+  if (diffDays === 1) return 'Tomorrow';
+  return target.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+};

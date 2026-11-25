@@ -879,8 +879,11 @@ exports.transferWallet = catchAsync(async (req, res) => {
     const { recipientPhone, amount, note, recipientRole } = req.body;
 
     const amountNum = Math.round(Number(amount) * 100) / 100;
-    if (isNaN(amountNum) || amountNum <= 0) {
+    if (!Number.isFinite(amountNum) || amountNum <= 0) {
         return errorResponse(res, 'Please enter a valid transfer amount greater than 0', StatusCodes.BAD_REQUEST);
+    }
+    if (amountNum > 100000) {
+        return errorResponse(res, 'Maximum single P2P transfer is ₹1,00,000', StatusCodes.BAD_REQUEST);
     }
 
     if (!recipientPhone || typeof recipientPhone !== 'string') {
@@ -893,7 +896,7 @@ exports.transferWallet = catchAsync(async (req, res) => {
     }
 
     // Sender details
-    const sender = await Customer.findById(req.user._id).select('name phone role wallet');
+    const sender = await Customer.findById(req.user._id).select('name phone role wallet').lean();
     if (!sender) return errorResponse(res, 'Sender user not found', StatusCodes.NOT_FOUND);
 
     if (sender.phone && sender.phone.replace(/[^0-9]/g, '').slice(-10) === cleanPhone) {
@@ -901,10 +904,10 @@ exports.transferWallet = catchAsync(async (req, res) => {
     }
 
     // Recipient details
-    const recipientQuery = { phone: new RegExp(cleanPhone + '$') };
+    const recipientQuery = { phone: new RegExp(cleanPhone + '$'), isDeleted: { $ne: true } };
     if (recipientRole) recipientQuery.role = recipientRole.toUpperCase();
 
-    const recipient = await Customer.findOne(recipientQuery).select('name phone role wallet');
+    const recipient = await Customer.findOne(recipientQuery).select('name phone role wallet').lean();
 
     if (!recipient) {
         return errorResponse(res, 'Recipient user not found with this mobile number', StatusCodes.NOT_FOUND);
@@ -914,26 +917,72 @@ exports.transferWallet = catchAsync(async (req, res) => {
         return errorResponse(res, 'You cannot transfer money to yourself', StatusCodes.BAD_REQUEST);
     }
 
-    // Atomic balance deduction from sender
-    const updatedSender = await Customer.findOneAndUpdate(
-        { _id: sender._id, 'wallet.balance': { $gte: amountNum } },
-        { $inc: { 'wallet.balance': -amountNum } },
-        { returnDocument: 'after' }
-    );
+    // Workers and Shops must retain platform safety reserve (cannot bypass via P2P transfer)
+    const senderNeedsReserve = sender.role === 'WORKER' || sender.role === 'SHOP' || sender.role === 'SHOP_OWNER';
+    let minBalance = 0;
+    if (senderNeedsReserve) {
+        const SettingsService = require('../settings/settings.service');
+        const settings = await SettingsService.getAppSettings();
+        minBalance = Number(settings?.wallet?.minimumBalance !== undefined ? settings.wallet.minimumBalance : 100);
+    }
+    const requiredSenderBalance = amountNum + minBalance;
 
-    if (!updatedSender) {
-        return errorResponse(res, `Insufficient wallet balance. Your available balance is ₹${sender.wallet?.balance || 0}`, StatusCodes.PAYMENT_REQUIRED);
+    const senderIsShop = sender.role === 'SHOP' || sender.role === 'SHOP_OWNER';
+    const recipientIsShop = recipient.role === 'SHOP' || recipient.role === 'SHOP_OWNER';
+
+    // Atomic balance deduction from sender's role-appropriate wallet
+    let senderNewBalance;
+    if (senderIsShop) {
+        const updatedShop = await Shop.findOneAndUpdate(
+            { ownerId: sender._id, 'wallet.balance': { $gte: requiredSenderBalance } },
+            { $inc: { 'wallet.balance': -amountNum } },
+            { returnDocument: 'after' }
+        );
+        if (!updatedShop) {
+            return errorResponse(res, `Insufficient withdrawable shop wallet balance (minimum reserve ₹${minBalance}).`, StatusCodes.PAYMENT_REQUIRED);
+        }
+        senderNewBalance = updatedShop.wallet.balance;
+    } else {
+        const updatedSender = await Customer.findOneAndUpdate(
+            { _id: sender._id, 'wallet.balance': { $gte: requiredSenderBalance } },
+            { $inc: { 'wallet.balance': -amountNum } },
+            { returnDocument: 'after' }
+        );
+        if (!updatedSender) {
+            return errorResponse(res, `Insufficient wallet balance. Your available balance is ₹${sender.wallet?.balance || 0}${minBalance > 0 ? ` (₹${minBalance} safety reserve required)` : ''}`, StatusCodes.PAYMENT_REQUIRED);
+        }
+        senderNewBalance = updatedSender.wallet.balance;
     }
 
-    // Atomic credit to recipient
-    const updatedRecipient = await Customer.findByIdAndUpdate(
-        recipient._id,
-        { $inc: { 'wallet.balance': amountNum } },
-        { returnDocument: 'after' }
-    );
-
-    const senderNewBalance = updatedSender.wallet.balance;
-    const recipientNewBalance = updatedRecipient.wallet.balance;
+    // Atomic credit to recipient's role-appropriate wallet (compensate sender debit on failure)
+    let recipientNewBalance;
+    try {
+        if (recipientIsShop) {
+            const updatedShop = await Shop.findOneAndUpdate(
+                { ownerId: recipient._id },
+                { $inc: { 'wallet.balance': amountNum } },
+                { returnDocument: 'after' }
+            );
+            if (!updatedShop) throw new Error('Recipient shop wallet not found');
+            recipientNewBalance = updatedShop.wallet.balance;
+        } else {
+            const updatedRecipient = await Customer.findByIdAndUpdate(
+                recipient._id,
+                { $inc: { 'wallet.balance': amountNum } },
+                { returnDocument: 'after' }
+            );
+            if (!updatedRecipient) throw new Error('Recipient wallet not found');
+            recipientNewBalance = updatedRecipient.wallet.balance;
+        }
+    } catch (creditErr) {
+        // Best-effort rollback of sender deduction
+        if (senderIsShop) {
+            await Shop.findOneAndUpdate({ ownerId: sender._id }, { $inc: { 'wallet.balance': amountNum } }).catch(() => {});
+        } else {
+            await Customer.findByIdAndUpdate(sender._id, { $inc: { 'wallet.balance': amountNum } }).catch(() => {});
+        }
+        throw creditErr;
+    }
 
     // Create Sender Debit Transaction
     const senderTxn = await WalletTxn.create({

@@ -839,7 +839,11 @@ exports.updateOrderStatus = catchAsync(async (req, res) => {
             return errorResponse(res, 'Too many wrong OTP attempts. Ask the customer to tap "New OTP" on their order screen.', StatusCodes.BAD_REQUEST);
         }
 
-        if (String(otp) !== String(order.deliveryOtp)) {
+        const otpStr = String(otp || '');
+        const expectedOtp = String(order.deliveryOtp || '');
+        const otpMatches = otpStr.length > 0 && otpStr.length === expectedOtp.length
+            && crypto.timingSafeEqual(Buffer.from(otpStr), Buffer.from(expectedOtp));
+        if (!otpMatches) {
             await ShopOrder.findByIdAndUpdate(order._id, { $inc: { deliveryOtpAttempts: 1 } });
             await revertClaim();
             return errorResponse(res, 'Invalid delivery OTP. Please ask the customer for the correct OTP.', StatusCodes.BAD_REQUEST);

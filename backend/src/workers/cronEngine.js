@@ -391,10 +391,11 @@ const sweepExpiredSubscriptions = async () => {
         emitToRoom(`${user.role.toLowerCase()}_${user._id}`, 'FORCED_OFFLINE', { reason });
         emitToRoom(`user_${user._id}`, 'FORCED_OFFLINE', { reason });
 
-        // B5 FIX: For SHOP users, also emit to the shop_{shopId} room
+        // B5 FIX: For SHOP users, also mark Shop offline and emit to shop_{shopId}
         if (user.role === 'SHOP') {
             try {
                 const Shop = require('../modules/shop/shop.model');
+                await Shop.updateMany({ ownerId: user._id }, { isOnline: false });
                 const shop = await Shop.findOne({ ownerId: user._id }).select('_id').lean();
                 if (shop) {
                     emitToRoom(`shop_${shop._id}`, 'FORCED_OFFLINE', { reason });
@@ -511,4 +512,11 @@ const reconcilePendingUpiPayments = async () => {
     }
 };
 
-module.exports = { startCronEngine, sweepBroadcastingJobs, reconcilePendingUpiPayments };
+module.exports = {
+    startCronEngine,
+    sweepBroadcastingJobs,
+    sweepGhostQuotes,
+    sweepGhostOrders,
+    sweepExpiredSubscriptions,
+    reconcilePendingUpiPayments
+};

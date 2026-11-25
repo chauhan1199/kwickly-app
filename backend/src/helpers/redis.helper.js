@@ -188,12 +188,15 @@ const incrCache = async (key, ttlInSeconds = 3600) => {
  * @desc Delete data from cache
  */
 const delCache = async (key) => {
-    // Delete from memoryCache fallback
+    // Delete from memoryCache fallback and any active single-flight fetch
     memoryCache.delete(key);
+    inFlightFetches.delete(key);
     if (key === 'admin_dashboard_stats') {
         const ranges = ['today', 'week', 'month', 'quarter', 'year', 'all'];
         for (const r of ranges) {
-            memoryCache.delete(`admin_dashboard_stats_${r}`);
+            const rangedKey = `admin_dashboard_stats_${r}`;
+            memoryCache.delete(rangedKey);
+            inFlightFetches.delete(rangedKey);
         }
     }
 
@@ -217,10 +220,13 @@ const delCache = async (key) => {
  * @desc Delete keys matching pattern without blocking using SCAN
  */
 const delCacheByPattern = async (pattern) => {
-    // Also clear matching keys from memoryCache
+    // Also clear matching keys from memoryCache and active single-flight fetches
     const regex = new RegExp('^' + pattern.replace(/\*/g, '.*') + '$');
     for (const k of memoryCache.keys()) {
         if (regex.test(k)) memoryCache.delete(k);
+    }
+    for (const k of inFlightFetches.keys()) {
+        if (regex.test(k)) inFlightFetches.delete(k);
     }
 
     const client = getRedis();
@@ -240,41 +246,56 @@ const delCacheByPattern = async (pattern) => {
     }
 };
 
+// Single-flight promise map to coalesce concurrent cache-miss fetches per process
+const inFlightFetches = new Map();
+
 /**
  * @desc Fetch data with Cache Stampede prevention
  */
 const fetchWithCache = async (key, ttlInSeconds, fetcher) => {
-    let data = await getCache(key);
-    if (data !== null) return data;
-    
-    const lockKey = `lock:${key}`;
-    const client = getRedis();
-    if (isClientReady(client)) {
-        try {
-            const acquired = await client.set(lockKey, '1', 'NX', 'EX', 10);
-            if (!acquired) {
-                const delays = [200, 500, 1000];
-                for (const delay of delays) {
-                    await new Promise(r => setTimeout(r, delay));
-                    data = await getCache(key);
-                    if (data !== null) return data;
+    const cached = await getCache(key);
+    if (cached !== null) return cached;
+
+    if (inFlightFetches.has(key)) {
+        return inFlightFetches.get(key);
+    }
+
+    const runFetch = async () => {
+        const lockKey = `lock:${key}`;
+        const client = getRedis();
+        if (isClientReady(client)) {
+            try {
+                const acquired = await client.set(lockKey, '1', 'NX', 'EX', 10);
+                if (!acquired) {
+                    const delays = [200, 500, 1000];
+                    for (const delay of delays) {
+                        await new Promise(r => setTimeout(r, delay));
+                        const retryData = await getCache(key);
+                        if (retryData !== null) return retryData;
+                    }
                 }
+            } catch (e) {
+                handleRedisError(e);
+                // Skip locking and fetch directly
             }
-        } catch (e) {
-            handleRedisError(e);
-            // Skip locking and fetch directly
         }
-    }
-    
-    data = await fetcher();
-    if (data !== null && data !== undefined) {
-        await setCache(key, data, ttlInSeconds);
-    }
-    
-    if (isClientReady(client)) {
-        try { await client.del(lockKey); } catch (e) {}
-    }
-    return data;
+
+        const data = await fetcher();
+        if (data !== null && data !== undefined) {
+            await setCache(key, data, ttlInSeconds);
+        }
+
+        if (isClientReady(client)) {
+            try { await client.del(lockKey); } catch (e) {}
+        }
+        return data;
+    };
+
+    const promise = runFetch().finally(() => {
+        inFlightFetches.delete(key);
+    });
+    inFlightFetches.set(key, promise);
+    return promise;
 };
 
 // In-memory locks fallback when Redis is unavailable
@@ -333,6 +354,19 @@ const releaseLock = async (lockKey, holderId) => {
     }
 };
 
+/**
+ * @desc Reset in-memory circuit breaker, cache, and locks (intended for test isolation)
+ */
+const resetRedisTestState = () => {
+    isCircuitOpen = false;
+    circuitResetAt = 0;
+    circuitReason = '';
+    connectionAttempts = 0;
+    memoryCache.clear();
+    memoryLocks.clear();
+    inFlightFetches.clear();
+};
+
 module.exports = {
     initRedis,
     getRedis,
@@ -343,5 +377,6 @@ module.exports = {
     delCacheByPattern,
     fetchWithCache,
     acquireLock,
-    releaseLock
+    releaseLock,
+    resetRedisTestState
 };
