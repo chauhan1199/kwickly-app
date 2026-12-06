@@ -1,13 +1,17 @@
 const { StatusCodes } = require('http-status-codes');
+const mongoose   = require('mongoose');
 const Shop       = require('./shop.model');
 const Payout     = require('../payout/payout.model');
 const WalletTxn  = require('../wallet/wallet.model');
+const Customer   = require('../customer/customer.model');
 const catchAsync = require('../../helpers/async.helper');
 const { successResponse, errorResponse } = require('../../helpers/response.helper');
 const { uploadImage, uploadBase64, cleanupImage } = require('../../services/cloudinary.service');
+const { validateMediaUrl, decodeSafeBase64Image } = require('../../helpers/uploadValidation.helper');
 const { emitToAll } = require('../../helpers/socket.helper');
 const { setCache, getCache, delCacheByPattern } = require('../../helpers/redis.helper');
 const { notifyUser } = require('../../helpers/notifyUser.helper');
+const { supportsTransactions } = require('../../helpers/transaction.helper');
 
 const SHOP_CACHE_PREFIX = 'shops_list';
 
@@ -16,11 +20,18 @@ const SHOP_CACHE_PREFIX = 'shops_list';
  * Create / register a shop for the logged-in owner
  */
 exports.createShop = catchAsync(async (req, res) => {
+    const existingShop = await Shop.findOne({ ownerId: req.user._id }).lean();
+    if (existingShop) {
+        return errorResponse(res, 'You already have a registered shop', StatusCodes.CONFLICT);
+    }
+
     const { name, category, description, address, location, delivery } = req.body;
     let logoUrl = null;
 
     if (req.body.logoBase64) {
-        const { url } = await uploadBase64(req.body.logoBase64, 'kwickly/shops');
+        const decoded = decodeSafeBase64Image(req.body.logoBase64);
+        if (!decoded.ok) return errorResponse(res, decoded.reason, StatusCodes.BAD_REQUEST);
+        const { url } = await uploadImage(decoded.buffer, 'kwickly/shops');
         logoUrl = url;
     } else if (req.file) {
         const { url } = await uploadImage(req.file.buffer, 'kwickly/shops');
@@ -37,28 +48,60 @@ exports.createShop = catchAsync(async (req, res) => {
     }
 
     const AppSettings = require('../settings/settings.model');
-    const appSettings = await AppSettings.findOne({ isSingleton: 'CONFIG' }).lean();
+    const [appSettings, owner] = await Promise.all([
+        AppSettings.findOne({ isSingleton: 'CONFIG' }).lean(),
+        Customer.findById(req.user._id).select('createdAt subscription').lean()
+    ]);
     const freeTrialDays = appSettings?.subscription?.freeTrialDays || 14;
-    const defaultTrialEndDate = new Date();
-    defaultTrialEndDate.setDate(defaultTrialEndDate.getDate() + freeTrialDays);
 
-    const shop = await Shop.create({
-        ownerId: req.user._id,
-        name,
-        category: category || 'General',
-        description,
-        address,
-        location: parsedLocation,
-        deliveryConfig: delivery || {},
-        logoUrl,
-        subscription: {
+    // Anchor trial end date to the owner's account so deleting & re-creating a shop cannot reset free trials
+    const now = new Date();
+    const ownerTrialConsumed = owner?.subscription?.isTrial === false;
+    const trialEnd = owner?.subscription?.trialEndDate
+        ? new Date(owner.subscription.trialEndDate)
+        : new Date((owner?.createdAt ? new Date(owner.createdAt).getTime() : now.getTime()) + freeTrialDays * 86400000);
+    const canStartTrial = !ownerTrialConsumed && trialEnd > now;
+
+    const subscriptionPayload = canStartTrial
+        ? {
             status: 'TRIAL',
             isTrial: true,
             planId: 'shop_trial',
-            trialEndDate: defaultTrialEndDate,
-            expiryDate: defaultTrialEndDate
+            trialEndDate: trialEnd,
+            expiryDate: trialEnd
         }
-    });
+        : {
+            status: 'EXPIRED',
+            isTrial: false,
+            planId: owner?.subscription?.planId || 'shop_trial',
+            expiryDate: owner?.subscription?.expiryDate || trialEnd
+        };
+
+    let shop;
+    try {
+        shop = await Shop.create({
+            ownerId: req.user._id,
+            name,
+            category: category || 'General',
+            description,
+            address,
+            location: parsedLocation,
+            deliveryConfig: delivery || {},
+            logoUrl,
+            subscription: subscriptionPayload
+        });
+    } catch (err) {
+        if (err.code === 11000) {
+            return errorResponse(res, 'You already have a registered shop', StatusCodes.CONFLICT);
+        }
+        throw err;
+    }
+
+    if (canStartTrial && !owner?.subscription?.trialEndDate) {
+        await Customer.findByIdAndUpdate(req.user._id, {
+            $set: { 'subscription.trialEndDate': trialEnd }
+        }).catch(() => {});
+    }
 
     await delCacheByPattern(`*${SHOP_CACHE_PREFIX}*`);
     return successResponse(res, shop, 'Shop created successfully', StatusCodes.CREATED);
@@ -79,41 +122,82 @@ exports.getMyShop = catchAsync(async (req, res) => {
  * Shop owner updates their shop details
  */
 exports.updateMyShop = catchAsync(async (req, res) => {
+    const currentShop = await Shop.findOne({ ownerId: req.user._id }).select('logoUrl kyc subscription isOnline').lean();
+    if (!currentShop) return errorResponse(res, 'Shop not found', StatusCodes.NOT_FOUND);
+
     const updateData = { ...req.body };
 
     // Strip fields that shop owners must not modify (admin-only)
     if (updateData.kyc) {
         // Owners may submit KYC documents for review, but status is admin-controlled.
-        const nextDocs = Array.isArray(updateData.kyc.documents)
-            ? updateData.kyc.documents
-                .filter(doc => doc && typeof doc === 'object' && String(doc.url || '').trim())
-                .map(doc => ({
+        let nextDocs = Array.isArray(currentShop.kyc?.documents) ? currentShop.kyc.documents : [];
+        if (Array.isArray(updateData.kyc.documents)) {
+            nextDocs = [];
+            for (const doc of updateData.kyc.documents) {
+                if (!doc || typeof doc !== 'object' || !String(doc.url || '').trim()) continue;
+                const checkedDoc = validateMediaUrl(String(doc.url).trim());
+                if (!checkedDoc.ok) return errorResponse(res, checkedDoc.reason, StatusCodes.BAD_REQUEST);
+                nextDocs.push({
                     name: String(doc.name || '').trim(),
-                    url: String(doc.url).trim(),
+                    url: checkedDoc.url,
                     public_id: doc.public_id ? String(doc.public_id).trim() : undefined,
                     docType: String(doc.docType || doc.type || 'OTHER').trim() || 'OTHER'
-                }))
-            : undefined;
-        updateData.kyc = { documents: nextDocs, status: 'PENDING' };
+                });
+            }
+        }
+        updateData.kyc = {
+            ...(currentShop.kyc || {}),
+            documents: nextDocs,
+            status: 'PENDING',
+            rejectReason: null
+        };
+        updateData.isOnline = false;
+    }
+    if (updateData.logoUrl !== undefined) {
+        const checkedLogo = validateMediaUrl(updateData.logoUrl);
+        if (!checkedLogo.ok) return errorResponse(res, checkedLogo.reason, StatusCodes.BAD_REQUEST);
+        updateData.logoUrl = checkedLogo.url;
+    }
+    if (updateData.bannerUrl !== undefined) {
+        const checkedBanner = validateMediaUrl(updateData.bannerUrl);
+        if (!checkedBanner.ok) return errorResponse(res, checkedBanner.reason, StatusCodes.BAD_REQUEST);
+        updateData.bannerUrl = checkedBanner.url;
     }
     delete updateData.ownerId;
     delete updateData.subscription;
     delete updateData.wallet;
+    delete updateData.rating;
+    delete updateData.totalOrders;
+    delete updateData.isDeleted;
+    delete updateData.deletedAt;
+
+    // Prevent an unapproved or unsubscribed shop from toggling itself online
+    if (updateData.isOnline === true) {
+        const effectiveKyc = updateData.kyc ? updateData.kyc.status : currentShop.kyc?.status;
+        if (effectiveKyc !== 'APPROVED') {
+            return errorResponse(res, 'Shop KYC must be approved before going online', StatusCodes.FORBIDDEN);
+        }
+        const sub = currentShop.subscription || {};
+        const hasActiveSub = sub.expiryDate && new Date(sub.expiryDate) > new Date() && sub.status !== 'EXPIRED';
+        if (!hasActiveSub) {
+            return errorResponse(res, 'Active subscription or free trial required before going online', StatusCodes.PAYMENT_REQUIRED);
+        }
+    }
 
     if (updateData.logoBase64) {
-        const existing = await Shop.findOne({ ownerId: req.user._id }).select('logoUrl').lean();
-        const { url } = await uploadBase64(updateData.logoBase64, 'kwickly/shops');
+        const decoded = decodeSafeBase64Image(updateData.logoBase64);
+        if (!decoded.ok) return errorResponse(res, decoded.reason, StatusCodes.BAD_REQUEST);
+        const { url } = await uploadImage(decoded.buffer, 'kwickly/shops');
         updateData.logoUrl = url;
         delete updateData.logoBase64;
-        if (existing?.logoUrl && existing.logoUrl !== url) {
-            cleanupImage(existing.logoUrl);
+        if (currentShop.logoUrl && currentShop.logoUrl !== url) {
+            cleanupImage(currentShop.logoUrl);
         }
     } else if (req.file) {
-        const existing = await Shop.findOne({ ownerId: req.user._id }).select('logoUrl').lean();
         const { url } = await uploadImage(req.file.buffer, 'kwickly/shops');
         updateData.logoUrl = url;
-        if (existing?.logoUrl && existing.logoUrl !== url) {
-            cleanupImage(existing.logoUrl);
+        if (currentShop.logoUrl && currentShop.logoUrl !== url) {
+            cleanupImage(currentShop.logoUrl);
         }
     }
 
@@ -545,38 +629,80 @@ exports.requestWithdrawal = catchAsync(async (req, res) => {
         return errorResponse(res, `Insufficient withdrawable balance. Your total balance is ₹${currentBalance}, but ₹${minBalance} is reserved as safety balance. Max withdrawable amount is ₹${maxWithdrawable}.`, StatusCodes.BAD_REQUEST);
     }
 
-    // Atomic deduct from shop wallet
-    const updatedShop = await Shop.findOneAndUpdate(
-        { _id: shop._id, 'wallet.balance': { $gte: Number(amount) + minBalance } },
-        { $inc: { 'wallet.balance': -Number(amount) } },
-        { returnDocument: 'after' }
-    );
-
-    if (!updatedShop) {
-        return errorResponse(res, 'Insufficient funds for withdrawal', StatusCodes.BAD_REQUEST);
+    const withdrawAmount = Number(amount);
+    if (!Number.isFinite(withdrawAmount) || withdrawAmount <= 0) {
+        return errorResponse(res, 'Invalid withdrawal amount', StatusCodes.BAD_REQUEST);
     }
 
-    const txn = await WalletTxn.create({
-        userId: req.user._id,
-        type: 'WITHDRAWAL',
-        amount: Number(amount),
-        balance: updatedShop.wallet.balance,
-        status: 'PENDING',
-        description: `Withdrawal to ${payoutMethod}`
-    });
+    let session = null;
+    let useTransaction = false;
+    if (supportsTransactions()) {
+        try {
+            session = await mongoose.startSession();
+            session.startTransaction();
+            useTransaction = true;
+        } catch (_) {
+            session = null;
+            useTransaction = false;
+        }
+    }
 
-    const isUpi = payoutMethod.toLowerCase().includes('upi') || payoutMethod.includes('@');
-    const payout = await Payout.create({
-        shopId: shop._id,
-        amount: Number(amount),
-        paymentMethod: isUpi ? 'UPI' : 'BANK',
-        paymentDetails: payoutMethod,
-        walletTxnId: txn._id
-    });
+    const sessOpts = useTransaction ? { session } : {};
+    let updatedShop = null;
+    let txn = null;
+    let payout = null;
+
+    try {
+        // Atomic deduct from shop wallet
+        updatedShop = await Shop.findOneAndUpdate(
+            { _id: shop._id, 'wallet.balance': { $gte: withdrawAmount + minBalance } },
+            { $inc: { 'wallet.balance': -withdrawAmount } },
+            { returnDocument: 'after', ...sessOpts }
+        );
+
+        if (!updatedShop) {
+            if (useTransaction) await session.abortTransaction();
+            if (session) session.endSession();
+            return errorResponse(res, 'Insufficient funds for withdrawal', StatusCodes.BAD_REQUEST);
+        }
+
+        const [createdTxn] = await WalletTxn.create([{
+            userId: req.user._id,
+            type: 'WITHDRAWAL',
+            amount: withdrawAmount,
+            balance: updatedShop.wallet.balance,
+            status: 'PENDING',
+            description: `Withdrawal to ${payoutMethod}`
+        }], sessOpts);
+        txn = createdTxn;
+
+        const isUpi = payoutMethod.toLowerCase().includes('upi') || payoutMethod.includes('@');
+        const [createdPayout] = await Payout.create([{
+            shopId: shop._id,
+            amount: withdrawAmount,
+            paymentMethod: isUpi ? 'UPI' : 'BANK',
+            paymentDetails: payoutMethod,
+            walletTxnId: txn._id
+        }], sessOpts);
+        payout = createdPayout;
+
+        if (useTransaction) await session.commitTransaction();
+        if (session) session.endSession();
+    } catch (err) {
+        if (useTransaction) {
+            await session.abortTransaction().catch(() => {});
+        } else if (updatedShop) {
+            // Standalone MongoDB compensating refund if WalletTxn or Payout insert failed after debit
+            await Shop.findByIdAndUpdate(shop._id, { $inc: { 'wallet.balance': withdrawAmount } }).catch(() => {});
+        }
+        if (session) session.endSession();
+        throw err;
+    }
 
     const { delCache } = require('../../helpers/redis.helper');
     await delCache(`session:${req.user._id}`);
     await delCache('admin_payouts');
+    await delCache('admin_badge_counts');
 
     emitToAll('DASHBOARD_UPDATE', { type: 'NEW_PAYOUT', id: payout._id });
 
@@ -609,13 +735,15 @@ exports.uploadKycDocument = catchAsync(async (req, res) => {
         docUrl = url;
         publicId = public_id;
     } else if (documentBase64) {
-        const base64Data = documentBase64.replace(/^data:image\/\w+;base64,/, "");
-        const buffer = Buffer.from(base64Data, 'base64');
-        const { url, public_id } = await uploadImage(buffer, 'kwickly/shop_kyc');
+        const decoded = decodeSafeBase64Image(documentBase64);
+        if (!decoded.ok) return errorResponse(res, decoded.reason, StatusCodes.BAD_REQUEST);
+        const { url, public_id } = await uploadImage(decoded.buffer, 'kwickly/shop_kyc');
         docUrl = url;
         publicId = public_id;
     } else if (documentUrl) {
-        docUrl = documentUrl;
+        const checked = validateMediaUrl(documentUrl);
+        if (!checked.ok) return errorResponse(res, checked.reason, StatusCodes.BAD_REQUEST);
+        docUrl = checked.url;
     }
 
     if (!docUrl) {
@@ -638,6 +766,7 @@ exports.uploadKycDocument = catchAsync(async (req, res) => {
 
     shop.kyc.status = 'PENDING';
     shop.kyc.rejectReason = null;
+    shop.isOnline = false;
     shop.markModified('kyc');
     await shop.save();
 

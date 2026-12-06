@@ -19,7 +19,8 @@ const generateToken = (user) => jwt.sign(
 
 const smsService = require('../../services/sms.service');
 
-const OTP_MAX_ATTEMPTS = 500;
+const OTP_MAX_ATTEMPTS = process.env.NODE_ENV === 'test' ? 100 : 10;
+const MPIN_MAX_ATTEMPTS = 5;
 
 const checkOtpAttempts = async (phone) => {
     const key = `otp_attempts:${phone}`;
@@ -64,13 +65,13 @@ exports.checkStatus = catchAsync(async (req, res) => {
         return successResponse(res, cached, COMMON.SUCCESS);
     }
     
-    // Find all accounts associated with this mobile number
-    const query = { phone };
+    // Find all active accounts associated with this mobile number (omit PII on unauthenticated lookup)
+    const query = { phone, isDeleted: { $ne: true } };
     if (role) {
         query.role = role.toUpperCase();
     }
 
-    const accounts = await Customer.find(query).select('role name password isVerified email').lean();
+    const accounts = await Customer.find(query).select('role password isVerified').lean();
 
     if (!accounts || accounts.length === 0) {
         const notFoundData = {
@@ -94,7 +95,6 @@ exports.checkStatus = catchAsync(async (req, res) => {
 
     const accountList = accounts.map(a => ({
         role: a.role,
-        name: a.name || 'User',
         hasMpin: !!a.password,
         hasPassword: !!a.password,
         isVerified: !!a.isVerified
@@ -103,7 +103,6 @@ exports.checkStatus = catchAsync(async (req, res) => {
     const resultData = {
         exists: true,
         role: primaryUser.role,
-        name: primaryUser.name || 'User',
         hasPassword: !!primaryUser.password,
         hasMpin: !!primaryUser.password,
         accounts: accountList,
@@ -160,7 +159,15 @@ exports.verifyOTP = catchAsync(async (req, res) => {
     // P0 FIX: Do NOT silently change user role. Each {phone, role} pair is a separate account.
     let user = await Customer.findOne({ phone, role });
 
-    if (!user) {
+    if (user) {
+        if (user.isDeleted) {
+            return errorResponse(res, 'Your account has been deleted. Please contact support.', StatusCodes.FORBIDDEN);
+        }
+        if (user.isSuspended) {
+            return errorResponse(res, 'Your account has been deactivated. Please contact support.', StatusCodes.FORBIDDEN);
+        }
+        await clearVerifyAttempts(`mpin_${user._id}`);
+    } else {
         if (!req.body.name) {
             return errorResponse(res, 'Name is required to create a new account.', StatusCodes.BAD_REQUEST);
         }
@@ -228,6 +235,13 @@ exports.login = catchAsync(async (req, res) => {
         return errorResponse(res, `No ${roleLabel} account found for this mobile number. Please check your number or register.`, StatusCodes.UNAUTHORIZED);
     }
 
+    if (user.isDeleted) {
+        return errorResponse(res, 'Your account has been deleted. Please contact support.', StatusCodes.FORBIDDEN);
+    }
+    if (user.isSuspended) {
+        return errorResponse(res, 'Your account has been deactivated. Please contact support.', StatusCodes.FORBIDDEN);
+    }
+
     if (!user.password) {
         return res.status(StatusCodes.BAD_REQUEST).json({
             success: false,
@@ -236,10 +250,22 @@ exports.login = catchAsync(async (req, res) => {
         });
     }
 
+    const mpinScope = `mpin_${user._id}`;
+    const failedMpinAttempts = await getVerifyAttempts(mpinScope);
+    if (failedMpinAttempts >= MPIN_MAX_ATTEMPTS) {
+        return errorResponse(
+            res,
+            'Too many invalid MPIN attempts. Please wait 1 hour or sign in with OTP.',
+            StatusCodes.TOO_MANY_REQUESTS
+        );
+    }
+
     const isMatch = await bcrypt.compare(secret, user.password);
     if (!isMatch) {
+        await recordVerifyFailure(mpinScope);
         return errorResponse(res, 'Invalid 4-digit MPIN. Please try again or sign in with OTP.', StatusCodes.UNAUTHORIZED);
     }
+    await clearVerifyAttempts(mpinScope);
 
     // Save FCM device token if provided
     if (fcmToken && fcmToken !== user.fcmToken) {
@@ -307,9 +333,12 @@ exports.forgotPassword = catchAsync(async (req, res) => {
     const { phone, role } = req.body;
     const roleScope = (role || 'CUSTOMER').toUpperCase();
 
-    const user = await Customer.findOne({ phone, role: roleScope }).lean();
+    const user = await Customer.findOne({ phone, role: roleScope, isDeleted: { $ne: true } }).lean();
     if (!user) {
         return errorResponse(res, 'No account found with this phone number', StatusCodes.NOT_FOUND);
+    }
+    if (user.isSuspended) {
+        return errorResponse(res, 'Your account has been deactivated. Please contact support.', StatusCodes.FORBIDDEN);
     }
 
     // Rate limit OTP sends
@@ -347,7 +376,7 @@ exports.resetPassword = catchAsync(async (req, res) => {
 
     const hashedPassword = await bcrypt.hash(secret, 12);
     const user = await Customer.findOneAndUpdate(
-        { phone, role: roleScope },
+        { phone, role: roleScope, isDeleted: { $ne: true }, isSuspended: { $ne: true } },
         { password: hashedPassword },
         { returnDocument: 'after' }
     );
@@ -356,6 +385,7 @@ exports.resetPassword = catchAsync(async (req, res) => {
         return errorResponse(res, 'User not found', StatusCodes.NOT_FOUND);
     }
 
+    await clearVerifyAttempts(`mpin_${user._id}`);
     await delCache(`session:${user._id}`);
 
     const token = generateToken(user);

@@ -10,8 +10,8 @@ const { createProductSchema, updateProductSchema } = require('../../validators/p
 router.get('/',         authMiddleware, ctrl.getProducts);
 router.get('/shop',     authMiddleware, authorize('SHOP', 'ADMIN'), ctrl.getShopProducts);
 router.get('/:id',      authMiddleware, ctrl.getProductById);
-router.post('/',        authMiddleware, upload.single('image'), validate(createProductSchema), ctrl.createProduct);
-router.patch('/:id',    authMiddleware, upload.single('image'), validate(updateProductSchema), ctrl.updateProduct);
-router.delete('/:id',   authMiddleware, ctrl.deleteProduct);
+router.post('/',        authMiddleware, authorize('SHOP', 'ADMIN'), upload.single('image'), validate(createProductSchema), ctrl.createProduct);
+router.patch('/:id',    authMiddleware, authorize('SHOP', 'ADMIN'), upload.single('image'), validate(updateProductSchema), ctrl.updateProduct);
+router.delete('/:id',   authMiddleware, authorize('SHOP', 'ADMIN'), ctrl.deleteProduct);
 
 module.exports = router;

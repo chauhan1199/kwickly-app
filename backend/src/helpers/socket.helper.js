@@ -84,13 +84,27 @@ const initSocket = (server) => {
             if (!token) return next(new Error('Authentication required'));
 
             try {
-                const decoded = jwt.verify(token, process.env.JWT_SECRET);
+                const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
 
                 // Check if token has been blacklisted (logged out)
-                const { getCache } = require('./redis.helper');
+                const { getCache, setCache } = require('./redis.helper');
                 const isBlacklisted = await getCache(`blacklist:${token}`);
                 if (isBlacklisted) {
                     return next(new Error('Token has been invalidated'));
+                }
+
+                // Enforce deleted/suspended account check on socket handshake too
+                let user = await getCache(`session:${decoded.id}`);
+                if (typeof user === 'string') {
+                    try { user = JSON.parse(user); } catch (_) { user = null; }
+                }
+                if (!user) {
+                    const Customer = require('../modules/customer/customer.model');
+                    user = await Customer.findById(decoded.id).select('role isDeleted isSuspended').lean();
+                    if (user) await setCache(`session:${decoded.id}`, user, 86400).catch(() => {});
+                }
+                if (!user || user.isDeleted || user.isSuspended) {
+                    return next(new Error('Account disabled or not found'));
                 }
 
                 socket.userId = decoded.id;

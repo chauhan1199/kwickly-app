@@ -127,7 +127,7 @@ const getStore = () => {
 const globalLimiter = rateLimit({
     store: getStore(),
     windowMs: 15 * 60 * 1000,
-    max: process.env.NODE_ENV === 'test' ? 1000 : 10000,
+    max: process.env.NODE_ENV === 'test' ? 1000 : 3000,
     standardHeaders: true,
     legacyHeaders: false,
     validate: { xForwardedForHeader: false, default: false },
@@ -136,12 +136,12 @@ const globalLimiter = rateLimit({
 
 /**
  * @desc Auth limiter — applies to auth routes (OTP send/verify, login)
- * 500 in test, 5000 in dev/prod to prevent false positive lockouts during mobile testing
+ * 500 in test (rateLimit.test.js), 120 per 15 min in production
  */
 const authLimiter = rateLimit({
     store: getStore(),
     windowMs: 15 * 60 * 1000,
-    max: process.env.NODE_ENV === 'test' ? 500 : 5000,
+    max: process.env.NODE_ENV === 'test' ? 500 : 120,
     standardHeaders: true,
     legacyHeaders: false,
     validate: { xForwardedForHeader: false, default: false },
@@ -150,12 +150,12 @@ const authLimiter = rateLimit({
 
 /**
  * @desc OTP send limiter
- * 200 OTP sends in test, 1000 in dev/prod per 10 minutes
+ * 200 OTP sends in test (rateLimit.test.js), 25 per 10 min in production
  */
 const otpSendLimiter = rateLimit({
     store: getStore(),
     windowMs: 10 * 60 * 1000,
-    max: process.env.NODE_ENV === 'test' ? 200 : 1000,
+    max: process.env.NODE_ENV === 'test' ? 200 : 25,
     standardHeaders: true,
     legacyHeaders: false,
     validate: { xForwardedForHeader: false, default: false },

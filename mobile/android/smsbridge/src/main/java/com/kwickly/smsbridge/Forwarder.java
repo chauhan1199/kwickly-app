@@ -9,6 +9,8 @@ import android.os.PersistableBundle;
 
 import org.json.JSONObject;
 
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
@@ -57,8 +59,16 @@ final class Forwarder {
         try {
             JSONObject json = new JSONObject();
             json.put("message", message);
-            json.put("secret", BuildConfig.WEBHOOK_SECRET);
+            json.put("timestamp", System.currentTimeMillis());
             byte[] bytes = json.toString().getBytes(StandardCharsets.UTF_8);
+
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(BuildConfig.WEBHOOK_SECRET.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            byte[] digest = mac.doFinal(bytes);
+            StringBuilder hexSig = new StringBuilder(digest.length * 2);
+            for (byte b : digest) {
+                hexSig.append(String.format(Locale.US, "%02x", b));
+            }
 
             conn = (HttpURLConnection) new URL(BuildConfig.WEBHOOK_URL).openConnection();
             conn.setRequestMethod("POST");
@@ -66,6 +76,7 @@ final class Forwarder {
             conn.setReadTimeout(timeoutMs);
             conn.setDoOutput(true);
             conn.setRequestProperty("Content-Type", "application/json");
+            conn.setRequestProperty("X-Upi-Signature", hexSig.toString());
             try (OutputStream out = conn.getOutputStream()) {
                 out.write(bytes);
             }

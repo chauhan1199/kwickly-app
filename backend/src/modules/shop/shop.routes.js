@@ -8,7 +8,7 @@ const validate           = require('../../middleware/validate.middleware');
 const { createShopSchema, updateShopSchema, updateShopAdminSchema, addPayoutMethodSchema, withdrawSchema, updateOwnerSchema } = require('../../validators/shop.validator');
 
 // Shop owner routes
-router.post('/',                                    authMiddleware, validate(createShopSchema), ctrl.createShop);
+router.post('/',                                    authMiddleware, authorize('SHOP', 'ADMIN'), validate(createShopSchema), ctrl.createShop);
 router.get('/my',                                   authMiddleware, authorize('SHOP'), ctrl.getMyShop);
 router.patch('/my',                                 authMiddleware, authorize('SHOP'), upload.single('logo'), validate(updateShopSchema), ctrl.updateMyShop);
 router.patch('/my/owner',                           authMiddleware, authorize('SHOP'), validate(updateOwnerSchema), ctrl.updateOwnerName);

@@ -51,10 +51,14 @@ const authMiddleware = catchAsync(async (req, res, next) => {
         if (user._id && mongoose.Types.ObjectId.isValid(user._id)) {
             user._id = new mongoose.Types.ObjectId(String(user._id));
         }
-        // Always check isDeleted even for cached sessions
+        // Always check isDeleted / isSuspended even for cached sessions
         if (user.isDeleted) {
             await delCache(SESSION_KEY);
             return errorResponse(res, 'Your account has been deleted. Please contact support.', StatusCodes.FORBIDDEN);
+        }
+        if (user.isSuspended) {
+            await delCache(SESSION_KEY);
+            return errorResponse(res, 'Your account has been deactivated. Please contact support.', StatusCodes.FORBIDDEN);
         }
     } else {
         // Cache miss — fetch from DB and repopulate cache
@@ -66,6 +70,10 @@ const authMiddleware = catchAsync(async (req, res, next) => {
 
         if (user.isDeleted) {
             return errorResponse(res, 'Your account has been deleted. Please contact support.', StatusCodes.FORBIDDEN);
+        }
+
+        if (user.isSuspended) {
+            return errorResponse(res, 'Your account has been deactivated. Please contact support.', StatusCodes.FORBIDDEN);
         }
 
         // Re-cache for 24 hours

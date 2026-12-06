@@ -15,8 +15,11 @@ const WalletTxn = require('../modules/wallet/wallet.model');
 let utrSeq = 0;
 const genUtr = () => {
     utrSeq++;
-    const suffix = String(Date.now()).slice(-6) + String(utrSeq).padStart(3, '0');
-    return ('4' + suffix + String(Math.floor(Math.random() * 90) + 10)).slice(0, 12).padEnd(12, '7');
+    const timePart = String(Date.now()).slice(-3);
+    const seqPart = String(utrSeq).padStart(3, '0');
+    const randPart = String(Math.floor(Math.random() * 90) + 10);
+    // Guarantee >= 4 distinct digits ('4','7','1','9') so isValidUtr entropy check never flakes on Date.now()
+    return ('4719' + timePart + seqPart + randPart).slice(0, 12);
 };
 
 beforeAll(async () => {

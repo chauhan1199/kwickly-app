@@ -33,7 +33,7 @@ const restorePromoUsage = async (order) => {
             { returnDocument: 'after' }
         );
         const promoId = promo?._id || (await Promotion.findOne({ code: order.promoCode }).select('_id').lean())?._id;
-        if (promoId) await UserPromoUsage.findOneAndDelete({ promoId, userId: order.customerId?._id || order.customerId });
+        if (promoId) await UserPromoUsage.findOneAndDelete({ promoId, userId: order.customerId?._id || order.customerId }, { sort: { useIndex: -1 } });
     } catch (err) {
         logger.error(`[restorePromoUsage] Failed for order ${order._id}: ${err.message}`);
     }
@@ -120,6 +120,31 @@ exports.placeOrder = catchAsync(async (req, res) => {
     let session = null, useTransaction = false;
     if (supportsTransactions()) { try { session = await mongoose.startSession(); session.startTransaction(); useTransaction = true; } catch (e) { session = null; useTransaction = false; } }
 
+    const reservedItems = [];
+    let promoClaimed = null;
+    let debitedWalletAmount = 0;
+
+    const rollbackOrAbort = async () => {
+        if (useTransaction && session) {
+            await session.abortTransaction().catch(() => {});
+        } else {
+            for (const r of reservedItems) {
+                await Product.findByIdAndUpdate(r.productId, { $inc: { stock: r.qty } }).catch(() => {});
+            }
+            if (promoClaimed) {
+                await Promotion.findOneAndUpdate(
+                    { _id: promoClaimed.promoId, usesCount: { $gt: 0 } },
+                    { $inc: { usesCount: -1 } }
+                ).catch(() => {});
+                await UserPromoUsage.deleteOne({ _id: promoClaimed.usageId }).catch(() => {});
+            }
+            if (debitedWalletAmount > 0) {
+                await Customer.findByIdAndUpdate(req.user._id, { $inc: { 'wallet.balance': debitedWalletAmount } }).catch(() => {});
+            }
+        }
+        if (session) session.endSession();
+    };
+
     try {
         const sessOpts = useTransaction ? { session } : {};
 
@@ -133,8 +158,7 @@ exports.placeOrder = catchAsync(async (req, res) => {
             if (!item.productId) continue;
             const dbProduct = productMap.get(item.productId.toString());
             if (!dbProduct || dbProduct.stock < item.qty) {
-                if (useTransaction && session) await session.abortTransaction();
-                if (session) session.endSession();
+                await rollbackOrAbort();
                 return errorResponse(
                     res,
                     `Product "${item.name}" is out of stock or unavailable. Please update your cart.`,
@@ -145,7 +169,7 @@ exports.placeOrder = catchAsync(async (req, res) => {
             item.price = dbProduct.price;
         }
 
-        // Atomically decrement stock for each item — if any item has insufficient stock, the whole operation fails
+        // Atomically decrement stock for each item — if any item has insufficient stock, restore & fail
         for (const item of items) {
             if (!item.productId) continue;
 
@@ -156,14 +180,14 @@ exports.placeOrder = catchAsync(async (req, res) => {
             );
 
             if (!updated) {
-                if (useTransaction && session) await session.abortTransaction();
-                if (session) session.endSession();
+                await rollbackOrAbort();
                 return errorResponse(
                     res,
                     `Product "${item.name}" is out of stock or unavailable. Please update your cart.`,
                     StatusCodes.CONFLICT
                 );
             }
+            reservedItems.push({ productId: item.productId, qty: item.qty });
         }
 
         // Calculate totals using verified database prices
@@ -176,8 +200,7 @@ exports.placeOrder = catchAsync(async (req, res) => {
         // Minimum order amount validation
         const minOrder = Number(cfg.minOrderAmount ?? cfg.minOrder ?? 0);
         if (minOrder > 0 && subtotal < minOrder) {
-            if (useTransaction && session) await session.abortTransaction();
-            if (session) session.endSession();
+            await rollbackOrAbort();
             return errorResponse(
                 res,
                 `Minimum order amount for ${shop.name} is ₹${minOrder}. Please add items worth ₹${minOrder - subtotal} more.`,
@@ -191,34 +214,21 @@ exports.placeOrder = catchAsync(async (req, res) => {
         if (promoCode) {
             const promo = await Promotion.findOne({ code: promoCode.toUpperCase(), isActive: true }).lean();
             if (!promo) {
-                if (useTransaction && session) await session.abortTransaction();
-                if (session) session.endSession();
+                await rollbackOrAbort();
                 return errorResponse(res, 'Invalid promo code', StatusCodes.BAD_REQUEST);
             }
             if (promo.endAt && promo.endAt < new Date()) {
-                if (useTransaction && session) await session.abortTransaction();
-                if (session) session.endSession();
+                await rollbackOrAbort();
                 return errorResponse(res, 'Promo code expired', StatusCodes.BAD_REQUEST);
             }
             if (promo.maxUsesTotal && promo.usesCount >= promo.maxUsesTotal) {
-                if (useTransaction && session) await session.abortTransaction();
-                if (session) session.endSession();
+                await rollbackOrAbort();
                 return errorResponse(res, 'Promo code usage limit reached', StatusCodes.BAD_REQUEST);
             }
             if (subtotal < promo.minOrderAmount) {
-                if (useTransaction && session) await session.abortTransaction();
-                if (session) session.endSession();
+                await rollbackOrAbort();
                 return errorResponse(res, `Minimum order ₹${promo.minOrderAmount} required for this promo`, StatusCodes.BAD_REQUEST);
             }
-            if (promo.maxUsesPerUser) {
-                const usedByMe = await UserPromoUsage.countDocuments({ promoId: promo._id, userId: req.user._id });
-                if (usedByMe >= promo.maxUsesPerUser) {
-                    if (useTransaction && session) await session.abortTransaction();
-                    if (session) session.endSession();
-                    return errorResponse(res, 'You have reached the usage limit for this promo code', StatusCodes.BAD_REQUEST);
-                }
-            }
-
             if (promo.type === 'FLAT_DISCOUNT') {
                 discount = promo.value;
             } else if (promo.type === 'PERCENTAGE_DISCOUNT') {
@@ -227,18 +237,17 @@ exports.placeOrder = catchAsync(async (req, res) => {
             }
             discount = Math.min(discount, subtotal); // Discount cannot exceed subtotal
 
-            // Increment promo usage atomically against the total cap, and record per-user usage
-            const incremented = await Promotion.findOneAndUpdate(
-                { _id: promo._id, $or: [{ maxUsesTotal: { $in: [null, 0] } }, { $expr: { $lt: ['$usesCount', '$maxUsesTotal'] } }] },
-                { $inc: { usesCount: 1 } },
-                { returnDocument: 'after', ...(useTransaction ? { session } : {}) }
-            );
-            if (!incremented) {
-                if (useTransaction && session) await session.abortTransaction();
-                if (session) session.endSession();
-                return errorResponse(res, 'Promo code usage limit reached', StatusCodes.BAD_REQUEST);
+            const { claimPromoUse } = require('../../helpers/promo.helper');
+            const promoClaim = await claimPromoUse({
+                promo,
+                userId: req.user._id,
+                sessOpts: useTransaction ? { session } : {}
+            });
+            if (!promoClaim.ok) {
+                await rollbackOrAbort();
+                return errorResponse(res, promoClaim.reason, StatusCodes.BAD_REQUEST);
             }
-            await UserPromoUsage.create([{ promoId: promo._id, userId: req.user._id }], useTransaction ? { session } : {});
+            promoClaimed = { promoId: promo._id, usageId: promoClaim.usageId };
             promoDetails = { code: promo.code, discount, type: promo.type, title: promo.title };
         } else if (cfg.discountEnabled && subtotal >= (cfg.discountAbove || 500)) {
             // Auto shop discount
@@ -266,8 +275,7 @@ exports.placeOrder = catchAsync(async (req, res) => {
 
         // Anti-Fraud COD Safeguard: cap COD orders at ₹1,500
         if (isCashMethod(paymentMethod) && total > 1500) {
-            if (useTransaction && session) await session.abortTransaction();
-            if (session) session.endSession();
+            await rollbackOrAbort();
             return errorResponse(res, 'Cash on Delivery is available for orders up to ₹1,500 only. Please select UPI or Wallet for higher amounts.', StatusCodes.BAD_REQUEST);
         }
 
@@ -281,10 +289,10 @@ exports.placeOrder = catchAsync(async (req, res) => {
             );
 
             if (!customer) {
-                if (useTransaction && session) await session.abortTransaction();
-                if (session) session.endSession();
+                await rollbackOrAbort();
                 return errorResponse(res, 'Insufficient wallet balance', StatusCodes.PAYMENT_REQUIRED);
             }
+            debitedWalletAmount = total;
 
             await WalletTxn.create([{
                 userId: req.user._id,
@@ -349,8 +357,7 @@ exports.placeOrder = catchAsync(async (req, res) => {
                 const slotEndMinutes = endHour * 60 + endMin;
 
                 if (currentMinutes >= slotEndMinutes) {
-                    if (useTransaction && session) await session.abortTransaction();
-                    if (session) session.endSession();
+                    await rollbackOrAbort();
                     return errorResponse(res, `Selected delivery slot "${slotData.time}" has already passed for today. Please select an upcoming slot or choose tomorrow.`, StatusCodes.BAD_REQUEST);
                 }
             }
@@ -454,8 +461,7 @@ exports.placeOrder = catchAsync(async (req, res) => {
         return successResponse(res, orderData, 'Order placed successfully', StatusCodes.CREATED);
 
     } catch (error) {
-        if (useTransaction && session) await session.abortTransaction();
-        if (session) session.endSession();
+        await rollbackOrAbort();
         throw error;
     }
 });

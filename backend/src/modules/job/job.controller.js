@@ -591,14 +591,9 @@ exports.completeJob = catchAsync(async (req, res) => {
 // { discount, claimed } or { error }. `claimed` means a use was recorded and must be
 // given back (restorePromoUsage) if the payment does not go through.
 const claimJobPromo = async ({ job, promoCode, userId }) => {
-    const { Promotion, UserPromoUsage } = require('../promotion/promotion.model');
+    const { Promotion } = require('../promotion/promotion.model');
+    const { claimPromoUse } = require('../../helpers/promo.helper');
     const promo = await Promotion.findOne({ code: promoCode.toUpperCase(), isActive: true }).lean();
-    if (promo && promo.maxUsesPerUser) {
-        const usedByMe = await UserPromoUsage.countDocuments({ promoId: promo._id, userId });
-        if (usedByMe >= promo.maxUsesPerUser) {
-            return { error: 'You have reached the usage limit for this promo code' };
-        }
-    }
     let promoDiscount = 0;
     if (promo && (!promo.endAt || new Date(promo.endAt) > new Date())) {
         const amount = job.payment?.amount || 0;
@@ -608,17 +603,11 @@ const claimJobPromo = async ({ job, promoCode, userId }) => {
             if (promo.maxDiscountCap && promoDiscount > promo.maxDiscountCap) promoDiscount = promo.maxDiscountCap;
             if (promoDiscount > amount) promoDiscount = amount;
 
-            // Track usage atomically with conditional check to prevent race condition
-            const incremented = await Promotion.findOneAndUpdate(
-                { _id: promo._id, isActive: true, $or: [{ maxUsesTotal: { $exists: false } }, { maxUsesTotal: null }, { $expr: { $lt: ['$usesCount', '$maxUsesTotal'] } }] },
-                { $inc: { usesCount: 1 } },
-                { returnDocument: 'after' }
-            );
-            if (!incremented) {
-                return { error: 'This promo code has reached its usage limit' };
+            const promoClaim = await claimPromoUse({ promo, userId });
+            if (!promoClaim.ok) {
+                return { error: promoClaim.reason };
             }
 
-            await UserPromoUsage.create({ promoId: promo._id, userId });
             // Save promo info on job
             job.promoCode = promoCode;
             job.promoDiscount = promoDiscount;
@@ -1272,8 +1261,16 @@ exports.cancelJob = catchAsync(async (req, res) => {
 // ─── PATCH /api/v1/jobs/:id/reassign (Admin) ─────────────────────────────────
 exports.reassignWorker = catchAsync(async (req, res) => {
     const { workerId } = req.body;
-    const job = await Job.findById(req.params.id);
+    if (!workerId || !mongoose.isValidObjectId(workerId)) {
+        return errorResponse(res, 'Valid workerId is required', StatusCodes.BAD_REQUEST);
+    }
+
+    const [job, targetWorker] = await Promise.all([
+        Job.findById(req.params.id),
+        Customer.findOne({ _id: workerId, role: 'WORKER', isDeleted: { $ne: true } }).select('_id').lean()
+    ]);
     if (!job) return errorResponse(res, 'Job not found', StatusCodes.NOT_FOUND);
+    if (!targetWorker) return errorResponse(res, 'Target worker not found', StatusCodes.NOT_FOUND);
 
     // S6 FIX: Generate fresh OTPs — old ones are now cryptographically dead
     const newArrivalOtp    = crypto.randomInt(OTP_MIN, OTP_MAX).toString();
@@ -1301,17 +1298,16 @@ exports.reassignWorker = catchAsync(async (req, res) => {
         });
     }
 
-    // S6 FIX: Deliver fresh OTPs to new worker via real-time socket
+    // Deliver assignment notification without leaking arrivalOtp (customer shares arrivalOtp on-site)
     emitToRoom(`worker_${workerId}`, 'QUOTE_ACCEPTED', {
         jobId:      job._id,
-        arrivalOtp: newArrivalOtp,
         amount:     job.payment?.workerPayout || job.payment?.amount,
         address:    job.addressDetails
     });
     notifyUser({
         userId: workerId,
         title: 'New Job Assigned By Admin',
-        message: `You have been assigned to job #${String(job._id).slice(-6)} by admin. Check app for OTP.`,
+        message: `You have been assigned to job #${String(job._id).slice(-6)} by admin.`,
         action: 'JOB_UPDATED',
         entityType: 'JOB',
         entityId: job._id,
@@ -1386,13 +1382,15 @@ exports.reportPartialPayment = catchAsync(async (req, res) => {
 exports.resolveDispute = catchAsync(async (req, res) => {
     const { id } = req.params;
     const { resolution, adminNote } = req.body; // resolution: 'DEDUCT_FROM_WORKER' | 'WAIVE_FEE' | 'REFUND_CUSTOMER' | 'CLOSE'
+    const validResolutions = ['DEDUCT_FROM_WORKER', 'WAIVE_FEE', 'REFUND_CUSTOMER', 'CLOSE'];
+    if (!validResolutions.includes(resolution)) {
+        return errorResponse(res, `Invalid dispute resolution. Allowed: ${validResolutions.join(', ')}`, StatusCodes.BAD_REQUEST);
+    }
 
-    const job = await Job.findById(id);
-    if (!job) return errorResponse(res, 'Job not found', StatusCodes.NOT_FOUND);
-    if (job.status !== 'DISPUTED') return errorResponse(res, 'Job is not in disputed status', StatusCodes.BAD_REQUEST);
-
-    const dispute = job.dispute;
-    if (!dispute) return errorResponse(res, 'No dispute found on this job', StatusCodes.NOT_FOUND);
+    const existingJob = await Job.findById(id).select('status dispute').lean();
+    if (!existingJob) return errorResponse(res, 'Job not found', StatusCodes.NOT_FOUND);
+    if (existingJob.status !== 'DISPUTED') return errorResponse(res, 'Job is not in disputed status', StatusCodes.BAD_REQUEST);
+    if (!existingJob.dispute) return errorResponse(res, 'No dispute found on this job', StatusCodes.NOT_FOUND);
 
     let session = null;
     let useTransaction = false;
@@ -1407,66 +1405,139 @@ exports.resolveDispute = catchAsync(async (req, res) => {
         }
     }
 
+    const sessOpts = useTransaction ? { session } : {};
+    let claimedJob = null;
+
     try {
+        // Atomic claim prevents concurrent double-credit / double-debit on the same dispute
+        claimedJob = await Job.findOneAndUpdate(
+            { _id: id, status: 'DISPUTED', 'dispute.status': { $nin: ['RESOLVING', 'RESOLVED'] } },
+            { $set: { 'dispute.status': 'RESOLVING' } },
+            { returnDocument: 'after', ...sessOpts }
+        );
+        if (!claimedJob) {
+            if (useTransaction) await session.abortTransaction();
+            if (session) session.endSession();
+            return errorResponse(res, 'Dispute is already resolved or currently being processed', StatusCodes.CONFLICT);
+        }
+
+        const dispute = claimedJob.dispute;
         const WalletTxn = require('../wallet/wallet.model');
 
         if (resolution === 'DEDUCT_FROM_WORKER') {
-            // Charge commission from the amount they actually received
-            const actualAmount = dispute.amountReceived || 0;
-            const platformFee = job.payment?.platformFee || 0;
-            const gst = job.payment?.gst || 0;
+            // Charge proportionate commission from the amount the worker actually received
+            const actualAmount = Number(dispute.amountReceived || 0);
+            const agreedAmount = Number(claimedJob.payment?.amount || 0);
+            const platformFee = Number(claimedJob.payment?.platformFee || 0);
+            const gst = Number(claimedJob.payment?.gst || 0);
             const totalFee = platformFee + gst;
 
-            // Only charge proportionate fee on what was received
-            const actualFee = Math.min(totalFee, Math.round(actualAmount * (totalFee / job.payment?.amount || 1)));
+            const actualFee = agreedAmount > 0
+                ? Math.min(totalFee, Math.round(actualAmount * (totalFee / agreedAmount)))
+                : 0;
 
-            await Customer.findByIdAndUpdate(job.workerId, { $inc: { 'wallet.balance': -actualFee } }, { session });
-            await WalletTxn.create([{
-                userId: job.workerId, type: 'JOB_DEBIT', amount: actualFee,
-                refId: job._id.toString(), status: 'COMPLETED',
-                description: `Partial fee for disputed job #${job._id.toString().slice(-6)} (worker received ₹${actualAmount})`
-            }], { session });
+            if (actualFee > 0 && claimedJob.workerId) {
+                const updatedWorker = await Customer.findByIdAndUpdate(
+                    claimedJob.workerId,
+                    { $inc: { 'wallet.balance': -actualFee } },
+                    { returnDocument: 'after', ...sessOpts }
+                );
+                await WalletTxn.create([{
+                    userId: claimedJob.workerId,
+                    type: 'JOB_DEBIT',
+                    amount: actualFee,
+                    balance: updatedWorker?.wallet?.balance ?? 0,
+                    refId: claimedJob._id.toString(),
+                    status: 'COMPLETED',
+                    description: `Partial fee for disputed job #${claimedJob._id.toString().slice(-6)} (worker received ₹${actualAmount})`
+                }], sessOpts);
+            }
 
-            job.status = 'CLOSED';
-            job.payment.status = 'PAID';
+            claimedJob.status = 'CLOSED';
+            claimedJob.payment.status = 'PAID';
         } else if (resolution === 'WAIVE_FEE') {
             // Platform waives the commission — worker keeps what they got
-            job.status = 'CLOSED';
-            job.payment.status = 'PAID';
+            claimedJob.status = 'CLOSED';
+            claimedJob.payment.status = 'PAID';
         } else if (resolution === 'REFUND_CUSTOMER') {
-            // Refund customer from worker's wallet
-            if (dispute.shortAmount > 0) {
-                await Customer.findByIdAndUpdate(job.customerId, { $inc: { 'wallet.balance': dispute.shortAmount } }, { session });
+            const rawShort = Number(dispute.shortAmount || 0);
+            const maxCap = Number(claimedJob.payment?.amount || 0);
+            const refundAmount = maxCap > 0 ? Math.min(rawShort, maxCap) : rawShort;
+
+            if (refundAmount > 0) {
+                // For cash/unpaid disputes no platform escrow was collected, so customer refund must be funded by debiting the worker's wallet first
+                if (claimedJob.payment?.status !== 'PAID') {
+                    const debitedWorker = await Customer.findOneAndUpdate(
+                        { _id: claimedJob.workerId, 'wallet.balance': { $gte: refundAmount } },
+                        { $inc: { 'wallet.balance': -refundAmount } },
+                        { returnDocument: 'after', ...sessOpts }
+                    );
+                    if (!debitedWorker) {
+                        if (useTransaction) {
+                            await session.abortTransaction();
+                        } else {
+                            await Job.findByIdAndUpdate(id, { $set: { 'dispute.status': 'OPEN' } });
+                        }
+                        if (session) session.endSession();
+                        return errorResponse(res, 'Worker has insufficient wallet balance to refund customer', StatusCodes.BAD_REQUEST);
+                    }
+                    await WalletTxn.create([{
+                        userId: claimedJob.workerId,
+                        type: 'JOB_DEBIT',
+                        amount: refundAmount,
+                        balance: debitedWorker.wallet.balance,
+                        refId: claimedJob._id.toString(),
+                        status: 'COMPLETED',
+                        description: `Worker debit for customer dispute refund on job #${claimedJob._id.toString().slice(-6)}`
+                    }], sessOpts);
+                }
+
+                const creditedCustomer = await Customer.findByIdAndUpdate(
+                    claimedJob.customerId,
+                    { $inc: { 'wallet.balance': refundAmount } },
+                    { returnDocument: 'after', ...sessOpts }
+                );
                 await WalletTxn.create([{
-                    userId: job.customerId, type: 'REFUND', amount: dispute.shortAmount,
-                    refId: job._id.toString(), status: 'COMPLETED',
-                    description: `Refund for partial payment dispute on job #${job._id.toString().slice(-6)}`
-                }], { session });
+                    userId: claimedJob.customerId,
+                    type: 'REFUND',
+                    amount: refundAmount,
+                    balance: creditedCustomer?.wallet?.balance ?? refundAmount,
+                    refId: claimedJob._id.toString(),
+                    status: 'COMPLETED',
+                    description: `Refund for partial payment dispute on job #${claimedJob._id.toString().slice(-6)}`
+                }], sessOpts);
             }
-            job.status = 'CLOSED';
-            job.payment.status = 'REFUNDED';
+            claimedJob.status = 'CLOSED';
+            claimedJob.payment.status = 'REFUNDED';
         } else {
             // CLOSE — just close without financial action
-            job.status = 'CLOSED';
+            claimedJob.status = 'CLOSED';
         }
 
-        job.dispute.resolution = resolution;
-        job.dispute.adminNote = adminNote || '';
-        job.dispute.resolvedAt = new Date();
-        job.dispute.status = 'RESOLVED';
-        await job.save({ session });
+        claimedJob.dispute.resolution = resolution;
+        claimedJob.dispute.adminNote = adminNote || '';
+        claimedJob.dispute.resolvedAt = new Date();
+        claimedJob.dispute.status = 'RESOLVED';
+        await claimedJob.save(sessOpts);
 
         if (useTransaction) await session.commitTransaction();
-        if (useTransaction) session.endSession();
+        if (session) session.endSession();
 
-        emitToRoom(`worker_${job.workerId}`, 'DISPUTE_RESOLVED', { jobId: job._id, resolution });
-        emitToRoom(`customer_${job.customerId}`, 'DISPUTE_RESOLVED', { jobId: job._id, resolution });
+        await delCache(`session:${claimedJob.workerId}`);
+        await delCache(`session:${claimedJob.customerId}`);
+
+        emitToRoom(`worker_${claimedJob.workerId}`, 'DISPUTE_RESOLVED', { jobId: claimedJob._id, resolution });
+        emitToRoom(`customer_${claimedJob.customerId}`, 'DISPUTE_RESOLVED', { jobId: claimedJob._id, resolution });
         // S5 FIX: Update admin dashboard so dispute count decreases in real-time
-        triggerDashboardUpdate({ type: 'DISPUTE_RESOLVED', id: job._id, resolution });
+        triggerDashboardUpdate({ type: 'DISPUTE_RESOLVED', id: claimedJob._id, resolution });
 
-        return successResponse(res, hideOtpsFor(job, req.user.role), `Dispute resolved: ${resolution}`);
+        return successResponse(res, hideOtpsFor(claimedJob, req.user.role), `Dispute resolved: ${resolution}`);
     } catch (error) {
-        if (useTransaction && session) await session.abortTransaction();
+        if (useTransaction && session) {
+            await session.abortTransaction().catch(() => {});
+        } else if (claimedJob) {
+            await Job.findByIdAndUpdate(id, { $set: { 'dispute.status': 'OPEN' } }).catch(() => {});
+        }
         if (session) session.endSession();
         throw error;
     }

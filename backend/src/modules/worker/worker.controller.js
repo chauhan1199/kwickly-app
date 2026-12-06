@@ -8,6 +8,7 @@ const { delCache } = require('../../helpers/redis.helper');
 const { triggerDashboardUpdate } = require('../../helpers/socket.helper');
 const Job = require('../job/job.model');
 const { uploadImage, cleanupImage } = require('../../services/cloudinary.service');
+const { validateMediaUrl, decodeSafeBase64Image } = require('../../helpers/uploadValidation.helper');
 const mongoose = require('mongoose');
 const { supportsTransactions } = require('../../helpers/transaction.helper');
 
@@ -59,13 +60,15 @@ exports.updateKyc = catchAsync(async (req, res) => {
         docUrl = url;
         publicId = public_id;
     } else if (req.body.documentBase64) {
-        const base64Data = req.body.documentBase64.replace(/^data:image\/\w+;base64,/, "");
-        const buffer = Buffer.from(base64Data, 'base64');
-        const { url, public_id } = await uploadImage(buffer, 'kwickly/kyc');
+        const decoded = decodeSafeBase64Image(req.body.documentBase64);
+        if (!decoded.ok) return errorResponse(res, decoded.reason, StatusCodes.BAD_REQUEST);
+        const { url, public_id } = await uploadImage(decoded.buffer, 'kwickly/kyc');
         docUrl = url;
         publicId = public_id;
     } else if (req.body.documentUrl) {
-        docUrl = req.body.documentUrl;
+        const checked = validateMediaUrl(req.body.documentUrl);
+        if (!checked.ok) return errorResponse(res, checked.reason, StatusCodes.BAD_REQUEST);
+        docUrl = checked.url;
     }
 
     if (!docUrl) {
@@ -125,16 +128,18 @@ exports.updateProfile = catchAsync(async (req, res) => {
             cleanupImage(existing.profileImage);
         }
     } else if (req.body.profileImageBase64) {
-        const base64Data = req.body.profileImageBase64.replace(/^data:image\/\w+;base64,/, "");
-        const buffer = Buffer.from(base64Data, 'base64');
+        const decoded = decodeSafeBase64Image(req.body.profileImageBase64);
+        if (!decoded.ok) return errorResponse(res, decoded.reason, StatusCodes.BAD_REQUEST);
         const existing = await Customer.findById(req.user._id).select('profileImage').lean();
-        const { url } = await uploadImage(buffer, 'kwickly/profiles');
+        const { url } = await uploadImage(decoded.buffer, 'kwickly/profiles');
         updateData.profileImage = url;
         if (existing?.profileImage && existing.profileImage !== url) {
             cleanupImage(existing.profileImage);
         }
     } else if (req.body.profileImage !== undefined) {
-        updateData.profileImage = req.body.profileImage;
+        const checked = validateMediaUrl(req.body.profileImage);
+        if (!checked.ok) return errorResponse(res, checked.reason, StatusCodes.BAD_REQUEST);
+        updateData.profileImage = checked.url;
     }
     if (name !== undefined) updateData.name = name;
     if (city !== undefined) updateData.city = city;

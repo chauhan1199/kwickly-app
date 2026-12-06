@@ -39,6 +39,17 @@ const safeCompare = (a, b) => {
 };
 
 /**
+ * Constant-time UTF-8 string comparison for bearer / direct webhook secrets.
+ */
+const safeCompareSecret = (candidate, secret) => {
+    if (typeof candidate !== 'string' || typeof secret !== 'string' || !candidate || !secret) return false;
+    const bufA = Buffer.from(candidate, 'utf8');
+    const bufB = Buffer.from(secret, 'utf8');
+    if (bufA.length !== bufB.length) return false;
+    return crypto.timingSafeEqual(bufA, bufB);
+};
+
+/**
  * GET /api/v1/payments/admin-upi
  * Fetches admin-configured UPI ID and Bank Details for public/authenticated payments
  */
@@ -215,6 +226,7 @@ exports.verifyPayment = catchAsync(async (req, res) => {
          String(existingForOrder.razorpayOrderId || '') === String(orderRef)) &&
         (
             (utrUsage?.flow === 'PAYMENT' && String(utrUsage?.ref?._id || '') === String(existingForOrder._id)) ||
+            (utrUsage?.flow === 'SHOP_ORDER' && orderId && String(utrUsage?.ref?._id || '') === String(orderId)) ||
             (utrUsage?.flow === 'WALLET_TOPUP' && String(utrUsage?.ref?.userId || '') === String(req.user._id) && (
                 String(utrUsage?.ref?.razorpayOrderId || '') === String(orderRef) ||
                 String(utrUsage?.ref?.razorpayPaymentId || '') === String(finalPaymentId)
@@ -243,6 +255,11 @@ exports.verifyPayment = catchAsync(async (req, res) => {
         let payment = await Payment.findOne({ razorpayOrderId: orderRef }).session(session);
         if (!payment && orderId) {
             payment = await Payment.findOne({ orderId }).session(session);
+        }
+        if (payment && payment.userId && String(payment.userId) !== String(req.user._id) && req.user?.role !== 'ADMIN') {
+            if (useTransaction) await session.abortTransaction();
+            if (session) session.endSession();
+            return errorResponse(res, 'Not authorized to verify this payment', StatusCodes.FORBIDDEN);
         }
         const validOrderId = orderId && mongoose.Types.ObjectId.isValid(orderId) ? orderId : undefined;
 
@@ -273,6 +290,21 @@ exports.verifyPayment = catchAsync(async (req, res) => {
         if (targetOrderId && mongoose.Types.ObjectId.isValid(targetOrderId)) {
             const order = await ShopOrder.findById(targetOrderId).session(session);
             if (order) {
+                if (String(order.customerId) !== String(req.user._id) && req.user?.role !== 'ADMIN') {
+                    if (useTransaction) await session.abortTransaction();
+                    if (session) session.endSession();
+                    return errorResponse(res, 'Not authorized to verify payment for this order', StatusCodes.FORBIDDEN);
+                }
+                if (order.payment?.status === 'PAID') {
+                    if (useTransaction) await session.abortTransaction();
+                    if (session) session.endSession();
+                    return errorResponse(res, 'Order has already been paid', StatusCodes.CONFLICT);
+                }
+                if (order.status === 'CANCELLED') {
+                    if (useTransaction) await session.abortTransaction();
+                    if (session) session.endSession();
+                    return errorResponse(res, 'Cannot verify payment for a cancelled order', StatusCodes.BAD_REQUEST);
+                }
                 const wasPending = order.payment?.status === 'PENDING';
                 const orderAmountDue = Number(order.total || order.totalAmount || payment.amount || req.body.amount || 0);
 
@@ -335,8 +367,9 @@ exports.verifyPayment = catchAsync(async (req, res) => {
             }
         }
 
-        // Wallet top-up flow (purpose: 'wallet_topup')
-        if (payment.metadata?.notes?.purpose === 'wallet_topup' || req.body.purpose === 'wallet_topup') {
+        // Wallet top-up flow (purpose derived authoritatively from stored Payment record when present)
+        const effectivePurpose = payment.metadata?.notes?.purpose || req.body.purpose;
+        if (effectivePurpose === 'wallet_topup') {
             let creditAmount = Number(payment.amount || req.body.amount);
 
             // Check if already credited by bank webhook for this order or UTR
@@ -674,14 +707,13 @@ exports.handleWebhook = async (req, res) => {
     // ── Step 1: Authentication & Signature Verification ──────────────────────────────
     const rawBody = Buffer.isBuffer(req.rawBody) ? req.rawBody : req.body; // Preserve pre-JSON raw buffer for HMAC
     const dataToHash = Buffer.isBuffer(rawBody) ? rawBody : (typeof rawBody === 'string' ? rawBody : JSON.stringify(rawBody || {}));
+    // Do not accept secrets via URL query params (prevents leakage in server/proxy logs)
     const receivedSig = (
         req.headers['x-upi-signature'] ||
         req.headers['x-kwikupi-hmac'] ||
         req.headers['x-webhook-signature'] ||
         req.headers['x-webhook-secret'] ||
         req.headers['authorization'] ||
-        req.query?.secret ||
-        req.query?.token ||
         ''
     ).toString().trim();
 
@@ -707,18 +739,29 @@ exports.handleWebhook = async (req, res) => {
         }
     }
 
+    const headerSecretCandidate = receivedSig.startsWith('Bearer ')
+        ? receivedSig.slice(7).trim()
+        : receivedSig;
     const isHmacValid = safeCompare(receivedSig.toLowerCase(), expectedHmac);
     const isDirectSecretValid = (
-        receivedSig === WEBHOOK_SECRET ||
-        receivedSig === `Bearer ${WEBHOOK_SECRET}` ||
-        receivedSig.toLowerCase() === WEBHOOK_SECRET.toLowerCase() ||
-        payload.secret === WEBHOOK_SECRET ||
-        payload.token === WEBHOOK_SECRET
+        safeCompareSecret(headerSecretCandidate, WEBHOOK_SECRET) ||
+        safeCompareSecret(payload.secret, WEBHOOK_SECRET) ||
+        safeCompareSecret(payload.token, WEBHOOK_SECRET)
     );
 
     if (!isHmacValid && !isDirectSecretValid) {
         logger.warn(`[Webhook] Unauthorized webhook from IP: ${req.ip}`);
         return res.status(401).json({ error: 'Unauthorized: Invalid or missing webhook secret' });
+    }
+
+    // Validate timestamp whenever present (reject malformed or stale > 5 minutes)
+    const rawTs = payload.timestamp !== undefined ? payload.timestamp : req.headers['x-webhook-timestamp'];
+    if (rawTs !== undefined) {
+        const tsNum = typeof rawTs === 'number' || /^\d+$/.test(String(rawTs)) ? Number(rawTs) : Date.parse(String(rawTs));
+        if (!Number.isFinite(tsNum) || Math.abs(Date.now() - tsNum) > 5 * 60 * 1000) {
+            logger.warn(`[Webhook] Invalid or stale timestamp rejected: ${rawTs}`);
+            return res.status(400).json({ error: 'Invalid or stale webhook timestamp' });
+        }
     }
 
     // ── Step 2.1: Intelligent SMS Parsing for Android SMS Forwarders ──────────
@@ -757,15 +800,6 @@ exports.handleWebhook = async (req, res) => {
             );
         } catch (err) {
             if (err.code !== 11000) logger.error(`[Webhook] BankCredit upsert error: ${err.message}`);
-        }
-    }
-
-    // Validate timestamp (reject replays older than 5 minutes if timestamp is provided)
-    if (payload.timestamp) {
-        const tsMs = new Date(payload.timestamp).getTime();
-        if (!isNaN(tsMs) && Math.abs(Date.now() - tsMs) > 5 * 60 * 1000) {
-            logger.warn(`[Webhook] Stale timestamp rejected: ${payload.timestamp}`);
-            return res.status(400).json({ error: 'Stale webhook timestamp' });
         }
     }
 

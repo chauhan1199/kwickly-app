@@ -3,6 +3,7 @@ const Customer = require('./customer.model');
 const Job = require('../job/job.model');
 const catchAsync = require('../../helpers/async.helper');
 const { uploadImage, cleanupImage } = require('../../services/cloudinary.service');
+const { decodeSafeBase64Image } = require('../../helpers/uploadValidation.helper');
 const { successResponse, errorResponse } = require('../../helpers/response.helper');
 const { setCache, getCache, delCache } = require('../../helpers/redis.helper');
 const { notifyUser } = require('../../helpers/notifyUser.helper');
@@ -89,10 +90,10 @@ exports.updateProfile = catchAsync(async (req, res) => {
     }
 
     if (req.body.profileImageBase64) {
-        const base64Data = req.body.profileImageBase64.replace(/^data:image\/\w+;base64,/, '');
-        const buffer = Buffer.from(base64Data, 'base64');
+        const decoded = decodeSafeBase64Image(req.body.profileImageBase64);
+        if (!decoded.ok) return errorResponse(res, decoded.reason, StatusCodes.BAD_REQUEST);
         const existing = await Customer.findById(req.user._id).select('profileImage').lean();
-        const { url } = await uploadImage(buffer, 'kwickly/customers');
+        const { url } = await uploadImage(decoded.buffer, 'kwickly/customers');
         updateData.profileImage = url;
         if (existing?.profileImage && existing.profileImage !== url) {
             cleanupImage(existing.profileImage);
@@ -143,13 +144,63 @@ exports.deleteAccount = catchAsync(async (req, res) => {
         { status: 'CANCELLED', $push: { statusHistory: { status: 'CANCELLED', timestamp: new Date(), note: 'Cancelled due to account deletion' } } }
     );
 
-    // Cancel all pending shop orders for this customer
+    // Cancel all pending shop orders cleanly (restore stock, promo usage, and refund PAID orders)
     const ShopOrder = require('../shoporder/shoporder.model');
+    const Product = require('../product/product.model');
+    const WalletTxn = require('../wallet/wallet.model');
+    const { restorePromoUsage } = require('../shoporder/shoporder.controller');
+    const { emitToRoom } = require('../../helpers/socket.helper');
     const pendingOrderStatuses = ['NEW', 'CONFIRMED', 'PACKING'];
-    await ShopOrder.updateMany(
-        { customerId: req.user._id, status: { $in: pendingOrderStatuses } },
-        { status: 'CANCELLED', $push: { statusHistory: { status: 'CANCELLED', timestamp: new Date(), note: 'Cancelled due to account deletion' } } }
-    );
+    const pendingOrders = await ShopOrder.find({
+        customerId: req.user._id,
+        status: { $in: pendingOrderStatuses }
+    });
+
+    for (const order of pendingOrders) {
+        const cancelledOrder = await ShopOrder.findOneAndUpdate(
+            { _id: order._id, status: { $in: pendingOrderStatuses } },
+            {
+                $set: { status: 'CANCELLED' },
+                $push: { statusHistory: { status: 'CANCELLED', timestamp: new Date(), note: 'Cancelled due to account deletion' } }
+            },
+            { returnDocument: 'after' }
+        );
+        if (!cancelledOrder) continue;
+
+        for (const item of cancelledOrder.items || []) {
+            if (item.productId) {
+                await Product.findByIdAndUpdate(item.productId, { $inc: { stock: item.qty } });
+            }
+        }
+        await restorePromoUsage(cancelledOrder);
+
+        if (cancelledOrder.payment?.status === 'PAID') {
+            const refundAmt = Number(cancelledOrder.total || 0);
+            if (refundAmt > 0) {
+                const updatedCust = await Customer.findByIdAndUpdate(
+                    req.user._id,
+                    { $inc: { 'wallet.balance': refundAmt } },
+                    { returnDocument: 'after' }
+                );
+                await WalletTxn.create({
+                    userId: req.user._id,
+                    type: 'REFUND',
+                    amount: refundAmt,
+                    balance: updatedCust?.wallet?.balance ?? refundAmt,
+                    refId: String(cancelledOrder._id),
+                    status: 'COMPLETED',
+                    description: `Refund for cancelled Order #${cancelledOrder.orderNumber || cancelledOrder._id} on account deletion`
+                });
+                await ShopOrder.findByIdAndUpdate(cancelledOrder._id, { $set: { 'payment.status': 'REFUNDED' } });
+            }
+        }
+
+        emitToRoom(`shop_${cancelledOrder.shopId}`, 'ORDER_STATUS', {
+            orderId: cancelledOrder._id,
+            status: 'CANCELLED',
+            paymentStatus: cancelledOrder.payment?.status === 'PAID' ? 'REFUNDED' : cancelledOrder.payment?.status
+        });
+    }
 
     // Properly soft-delete the account
     user.isDeleted = true;

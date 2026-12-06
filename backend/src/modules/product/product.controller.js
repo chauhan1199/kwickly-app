@@ -1,7 +1,9 @@
 const { StatusCodes } = require('http-status-codes');
+const mongoose   = require('mongoose');
 const Product    = require('./product.model');
 const Shop       = require('../shop/shop.model');
 const { uploadImage, cleanupImage } = require('../../services/cloudinary.service');
+const { validateMediaUrl, decodeSafeBase64Image } = require('../../helpers/uploadValidation.helper');
 const catchAsync = require('../../helpers/async.helper');
 const { successResponse, errorResponse } = require('../../helpers/response.helper');
 const { setCache, getCache, delCacheByPattern } = require('../../helpers/redis.helper');
@@ -99,28 +101,40 @@ exports.getProductById = catchAsync(async (req, res) => {
  * Shop owner creates a product
  */
 exports.createProduct = catchAsync(async (req, res) => {
-    let targetShopId = req.body.shopId;
-    if (req.user.role !== 'ADMIN') {
+    let targetShopId;
+    if (req.user.role === 'ADMIN') {
+        targetShopId = req.body.shopId;
+        if (!targetShopId || !mongoose.isValidObjectId(targetShopId)) {
+            return errorResponse(res, 'Valid shopId is required', StatusCodes.BAD_REQUEST);
+        }
+        const shopExists = await Shop.exists({ _id: targetShopId });
+        if (!shopExists) return errorResponse(res, 'Target shop not found', StatusCodes.NOT_FOUND);
+    } else {
         const shop = await Shop.findOne({ ownerId: req.user._id }).lean();
         if (!shop) return errorResponse(res, 'Shop not found. Register your shop first.', StatusCodes.NOT_FOUND);
         targetShopId = shop._id;
     }
-    if (!targetShopId) return errorResponse(res, 'shopId is required', StatusCodes.BAD_REQUEST);
 
     const productData = { ...req.body };
+    delete productData.shopId;
+    delete productData.rating;
+    delete productData.totalSold;
+    delete productData.isDeleted;
+    if (productData.imageUrl !== undefined) {
+        const checkedUrl = validateMediaUrl(productData.imageUrl);
+        if (!checkedUrl.ok) return errorResponse(res, checkedUrl.reason, StatusCodes.BAD_REQUEST);
+        productData.imageUrl = checkedUrl.url;
+    }
     if (req.file) {
         const { url } = await uploadImage(req.file.buffer, 'kwickly/products');
         productData.imageUrl = url;
     } else if (req.body.imageBase64) {
-        try {
-            const base64Data = req.body.imageBase64.replace(/^data:image\/\w+;base64,/, "");
-            const buffer = Buffer.from(base64Data, 'base64');
-            const { url } = await uploadImage(buffer, 'kwickly/products');
-            productData.imageUrl = url;
-        } catch (e) {
-            logger.error('Error saving base64 image:', e.message);
-        }
+        const decoded = decodeSafeBase64Image(req.body.imageBase64);
+        if (!decoded.ok) return errorResponse(res, decoded.reason, StatusCodes.BAD_REQUEST);
+        const { url } = await uploadImage(decoded.buffer, 'kwickly/products');
+        productData.imageUrl = url;
     }
+    delete productData.imageBase64;
     
     // Parse attributes if sent as a JSON string from FormData
     if (productData.attributes && typeof productData.attributes === 'string') {
@@ -144,7 +158,7 @@ exports.createProduct = catchAsync(async (req, res) => {
         productData.category = 'General';
     }
 
-    const product = await Product.create({ shopId: targetShopId, ...productData });
+    const product = await Product.create({ ...productData, shopId: targetShopId });
 
     // Log admin activity notification
     try {
@@ -171,6 +185,15 @@ exports.updateProduct = catchAsync(async (req, res) => {
 
     const existing = await Product.findOne(query).select('imageUrl').lean();
     const updateData = { ...req.body };
+    delete updateData.shopId;
+    delete updateData.rating;
+    delete updateData.totalSold;
+    delete updateData.isDeleted;
+    if (updateData.imageUrl !== undefined) {
+        const checkedUrl = validateMediaUrl(updateData.imageUrl);
+        if (!checkedUrl.ok) return errorResponse(res, checkedUrl.reason, StatusCodes.BAD_REQUEST);
+        updateData.imageUrl = checkedUrl.url;
+    }
     if (req.file) {
         const { url } = await uploadImage(req.file.buffer, 'kwickly/products');
         updateData.imageUrl = url;
@@ -178,18 +201,15 @@ exports.updateProduct = catchAsync(async (req, res) => {
             cleanupImage(existing.imageUrl);
         }
     } else if (req.body.imageBase64) {
-        try {
-            const base64Data = req.body.imageBase64.replace(/^data:image\/\w+;base64,/, "");
-            const buffer = Buffer.from(base64Data, 'base64');
-            const { url } = await uploadImage(buffer, 'kwickly/products');
-            updateData.imageUrl = url;
-            if (existing?.imageUrl && existing.imageUrl !== url) {
-                cleanupImage(existing.imageUrl);
-            }
-        } catch (e) {
-            logger.error('Error saving base64 image:', e.message);
+        const decoded = decodeSafeBase64Image(req.body.imageBase64);
+        if (!decoded.ok) return errorResponse(res, decoded.reason, StatusCodes.BAD_REQUEST);
+        const { url } = await uploadImage(decoded.buffer, 'kwickly/products');
+        updateData.imageUrl = url;
+        if (existing?.imageUrl && existing.imageUrl !== url) {
+            cleanupImage(existing.imageUrl);
         }
     }
+    delete updateData.imageBase64;
 
     // Parse attributes if sent as a JSON string from FormData
     if (updateData.attributes && typeof updateData.attributes === 'string') {

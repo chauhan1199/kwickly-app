@@ -90,13 +90,15 @@ const findUtrUsage = async (utr) => {
     const WorkerSubscription = subModels.WorkerSubscription;
     const ShopSubscription = subModels.ShopSubscription;
     const Job = require('../modules/job/job.model');
+    const ShopOrder = require('../modules/shoporder/shoporder.model');
 
-    const [topup, payment, workerSub, shopSub, job] = await Promise.all([
+    const [topup, payment, workerSub, shopSub, job, shopOrder] = await Promise.all([
         WalletTxn.findOne({ razorpayPaymentId: utr }).lean(),
         Payment.findOne({ razorpayPaymentId: utr }).lean(),
         WorkerSubscription ? WorkerSubscription.findOne({ 'payment.razorpayPaymentId': utr }).lean() : null,
         ShopSubscription ? ShopSubscription.findOne({ 'payment.razorpayPaymentId': utr }).lean() : null,
-        Job.findOne({ 'payment.utrNumber': utr }).select('_id').lean()
+        Job.findOne({ 'payment.utrNumber': utr }).select('_id').lean(),
+        ShopOrder ? ShopOrder.findOne({ 'payment.utrNumber': utr }).select('_id').lean() : null
     ]);
 
     if (topup) return { flow: 'WALLET_TOPUP', ref: topup };
@@ -104,6 +106,7 @@ const findUtrUsage = async (utr) => {
     if (workerSub) return { flow: 'WORKER_SUBSCRIPTION', ref: workerSub };
     if (shopSub) return { flow: 'SHOP_SUBSCRIPTION', ref: shopSub };
     if (job) return { flow: 'JOB_PAYMENT', ref: job };
+    if (shopOrder) return { flow: 'SHOP_ORDER', ref: shopOrder };
     return null;
 };
 

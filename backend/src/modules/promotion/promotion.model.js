@@ -58,10 +58,15 @@ PromotionSchema.pre(['updateOne', 'findOneAndUpdate'], async function() {
 const UserPromoUsageSchema = new mongoose.Schema({
     promoId: { type: mongoose.Schema.Types.ObjectId, ref: 'Promotion', required: true },
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'Customer', required: true },
+    useIndex: { type: Number },
     usedAt: { type: Date, default: Date.now }
 }, { timestamps: true });
 
 UserPromoUsageSchema.index({ promoId: 1, userId: 1 });
+UserPromoUsageSchema.index(
+    { promoId: 1, userId: 1, useIndex: 1 },
+    { unique: true, partialFilterExpression: { useIndex: { $exists: true } } }
+);
 
 module.exports = {
     Banner: mongoose.model('Banner', BannerSchema),

@@ -95,15 +95,19 @@ async function afterSubscriptionActivated(userId, targetRole, activePlan, subId)
  *            the bank statement before activation (anti fake-UTR)
  */
 exports.subscribe = catchAsync(async (req, res) => {
-    const { planId, paymentId, targetRole = 'WORKER', razorpayPaymentId, utrNumber, paymentMethod = 'UPI' } = req.body;
+    const { planId, paymentId, paymentMethod = 'UPI' } = req.body;
     const userId = req.user._id;
+    // Derive subscription role authoritatively from authenticated account role (except ADMIN)
+    const targetRole = req.user.role === 'ADMIN'
+        ? (req.body.targetRole === 'SHOP' ? 'SHOP' : 'WORKER')
+        : (req.user.role === 'SHOP' ? 'SHOP' : 'WORKER');
 
     const AppSettings = require('../settings/settings.model');
     const settings = await AppSettings.findOne({ isSingleton: 'CONFIG' }).lean();
     const plan = settings?.subscriptionPlans?.find(p => p.id === planId && p.targetRole === targetRole);
 
-    // Fallback for older configurations that didn't have targetRole
-    const activePlan = plan || settings?.subscriptionPlans?.find(p => p.id === planId);
+    // Fallback only for legacy plans without targetRole (prevents cross-role cheaper plan purchase)
+    const activePlan = plan || settings?.subscriptionPlans?.find(p => p.id === planId && !p.targetRole);
 
     if (!activePlan) return errorResponse(res, 'Plan not found', StatusCodes.NOT_FOUND);
 
@@ -234,19 +238,81 @@ exports.subscribe = catchAsync(async (req, res) => {
         const rawUtr = (req.body.utrNumber || req.body.paymentId || req.body.razorpayPaymentId || '').toString().trim();
 
         if (!rawUtr) {
+            if (useTransaction && session) await session.abortTransaction();
+            if (session) session.endSession();
             return errorResponse(res, 'Please enter the 12-digit UPI Reference / UTR Number from your payment receipt.', StatusCodes.BAD_REQUEST);
         }
 
         if (!isValidUtr(rawUtr)) {
+            if (useTransaction && session) await session.abortTransaction();
+            if (session) session.endSession();
             return errorResponse(res, 'Invalid UTR format. Please enter the exact 12-digit UPI Reference Number from your bank receipt.', StatusCodes.BAD_REQUEST);
         }
 
         const utrUsage = await findUtrUsage(rawUtr);
         if (utrUsage) {
+            if (useTransaction && session) await session.abortTransaction();
+            if (session) session.endSession();
             return errorResponse(res, 'This UPI Reference / Transaction ID has already been redeemed on the platform.', StatusCodes.CONFLICT);
         }
 
         const utrNumber = rawUtr;
+
+        // If a real bank credit SMS already arrived for this UTR, verify amount and activate immediately
+        const BankCredit = require('../payment/bankCredit.model');
+        const existingBankCredit = await BankCredit.findOne({ utr: utrNumber }).session(session);
+        if (existingBankCredit) {
+            if (existingBankCredit.isClaimed) {
+                if (useTransaction && session) await session.abortTransaction();
+                if (session) session.endSession();
+                return errorResponse(res, 'This UPI Reference / Transaction ID has already been claimed.', StatusCodes.CONFLICT);
+            }
+            if (Math.abs(existingBankCredit.amount - activePlan.price) > 0.5) {
+                if (useTransaction && session) await session.abortTransaction();
+                if (session) session.endSession();
+                return errorResponse(
+                    res,
+                    `Amount mismatch: Bank records confirm UTR ${utrNumber} was for ₹${existingBankCredit.amount.toFixed(2)}, but this plan requires ₹${Number(activePlan.price).toFixed(2)}.`,
+                    StatusCodes.BAD_REQUEST
+                );
+            }
+            const wonClaim = await BankCredit.findOneAndUpdate(
+                { _id: existingBankCredit._id, isClaimed: false },
+                { $set: { isClaimed: true, claimedBy: userId, claimedAt: new Date() } },
+                { returnDocument: 'after', ...(useTransaction ? { session } : {}) }
+            );
+            if (!wonClaim) {
+                if (useTransaction && session) await session.abortTransaction();
+                if (session) session.endSession();
+                return errorResponse(res, 'This UPI Reference / Transaction ID has already been claimed.', StatusCodes.CONFLICT);
+            }
+
+            const [completedTxn] = await WalletTxn.create([{
+                userId,
+                type: 'TOPUP',
+                amount: wonClaim.amount,
+                balance: 0,
+                status: 'COMPLETED',
+                planId: activePlan.id,
+                razorpayPaymentId: utrNumber,
+                webhookEventId: utrNumber,
+                verifiedAt: new Date(),
+                description: `${targetRole} Subscription Plan "${activePlan.label || activePlan.id}" (UTR: ${utrNumber})`
+            }], useTransaction ? { session } : {});
+
+            if (useTransaction) await session.commitTransaction();
+            if (session) session.endSession();
+
+            const { applyConfirmedTopup } = require('../../helpers/webhookHandlers.helper');
+            await applyConfirmedTopup({ txn: completedTxn, amount: wonClaim.amount, eventId: utrNumber, source: 'bank_sms' });
+            return successResponse(res, {
+                planId: activePlan.id,
+                status: 'COMPLETED',
+                verified: true,
+                utr: utrNumber,
+                amount: wonClaim.amount
+            }, 'Subscription verified against bank credit and activated!', StatusCodes.CREATED);
+        }
 
         // ── AUTOMATED DIRECT UPI: Reconcile with webhook or record pending intent ──
         if (isShop) {

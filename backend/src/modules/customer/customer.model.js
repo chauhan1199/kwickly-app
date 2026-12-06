@@ -93,6 +93,7 @@ const CustomerSchema = new mongoose.Schema({
         jobUpdates: { type: Boolean, default: true },
         promotions: { type: Boolean, default: true }
     },
+    isSuspended: { type: Boolean, default: false },
     isDeleted: { type: Boolean, default: false },
     deletedAt: { type: Date }
 }, { timestamps: true });

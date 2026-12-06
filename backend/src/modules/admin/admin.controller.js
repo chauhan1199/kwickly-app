@@ -674,6 +674,8 @@ exports.toggleUserStatus = catchAsync(async (req, res) => {
     if (!user) return errorResponse(res, AUTH.USER_NOT_FOUND, StatusCodes.NOT_FOUND);
 
     user.isVerified = !user.isVerified;
+    user.isSuspended = !user.isVerified;
+    if (user.isSuspended) user.isOnline = false;
     await user.save();
 
     // Invalidate the user's session so the status change takes effect immediately
@@ -1587,6 +1589,17 @@ exports.getJobDetail = catchAsync(async (req, res) => {
 
 // ─── CSV Export Helpers ──────────────────────────────────────────────────────
 
+const csvCell = (val) => {
+    let str = val === null || val === undefined ? '' : String(val);
+    // Neutralize spreadsheet formula injection (=, +, -, @, tab, CR)
+    if (/^[\s]*[=+\-@\t\r]/.test(str)) {
+        str = `'${str}`;
+    }
+    return `"${str.replace(/"/g, '""')}"`;
+};
+
+const toCsvRow = (fields) => fields.map(csvCell).join(',') + '\n';
+
 exports.exportCustomers = catchAsync(async (req, res) => {
     res.setHeader('Content-Type', 'text/csv');
     res.setHeader('Content-Disposition', 'attachment; filename=customers.csv');
@@ -1594,8 +1607,7 @@ exports.exportCustomers = catchAsync(async (req, res) => {
     
     const cursor = Customer.find({ role: 'CUSTOMER' }).select('-password').lean().cursor();
     for await (const doc of cursor) {
-        const row = [doc._id, doc.name || '', doc.phone || '', doc.email || '', doc.isVerified ? 'Yes' : 'No', doc.createdAt].map(v => `"${String(v).replace(/"/g, '""')}"`).join(',');
-        res.write(row + '\n');
+        res.write(toCsvRow([doc._id, doc.name || '', doc.phone || '', doc.email || '', doc.isVerified ? 'Yes' : 'No', doc.createdAt]));
     }
     res.end();
 });
@@ -1607,8 +1619,7 @@ exports.exportWorkers = catchAsync(async (req, res) => {
 
     const cursor = Customer.find({ role: 'WORKER' }).select('-password').lean().cursor();
     for await (const doc of cursor) {
-        const row = [doc._id, doc.name || '', doc.phone || '', doc.kyc?.status || 'PENDING', doc.isVerified ? 'Yes' : 'No', doc.createdAt].map(v => `"${String(v).replace(/"/g, '""')}"`).join(',');
-        res.write(row + '\n');
+        res.write(toCsvRow([doc._id, doc.name || '', doc.phone || '', doc.kyc?.status || 'PENDING', doc.isVerified ? 'Yes' : 'No', doc.createdAt]));
     }
     res.end();
 });
@@ -1620,8 +1631,7 @@ exports.exportJobs = catchAsync(async (req, res) => {
 
     const cursor = Job.find().populate('customerId', 'name phone').populate('workerId', 'name phone').lean().cursor();
     for await (const doc of cursor) {
-        const row = [doc._id, doc.customerId?.name || '', doc.workerId?.name || '', doc.category || '', doc.status || '', doc.payment?.amount || 0, doc.createdAt].map(v => `"${String(v).replace(/"/g, '""')}"`).join(',');
-        res.write(row + '\n');
+        res.write(toCsvRow([doc._id, doc.customerId?.name || '', doc.workerId?.name || '', doc.category || '', doc.status || '', doc.payment?.amount || 0, doc.createdAt]));
     }
     res.end();
 });
@@ -1633,8 +1643,7 @@ exports.exportPayments = catchAsync(async (req, res) => {
 
     const cursor = WalletTxn.find().populate('userId', 'name phone role').sort('-createdAt').lean().cursor();
     for await (const doc of cursor) {
-        const row = [doc._id, doc.userId?.name || '', doc.type || '', doc.amount || 0, doc.status || '', doc.refId || '', doc.createdAt].map(v => `"${String(v).replace(/"/g, '""')}"`).join(',');
-        res.write(row + '\n');
+        res.write(toCsvRow([doc._id, doc.userId?.name || '', doc.type || '', doc.amount || 0, doc.status || '', doc.refId || '', doc.createdAt]));
     }
     res.end();
 });
