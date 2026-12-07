@@ -46,7 +46,9 @@ app.use(cors({
             (origin.endsWith('.vercel.app') || origin.endsWith('.onrender.com'))) {
             return callback(null, true);
         }
-        callback(new Error(`CORS: Origin ${origin} not allowed`));
+        const corsErr = new Error(`CORS: Origin ${origin} not allowed`);
+        corsErr.statusCode = 403; // a blocked origin is a client error, not a server failure
+        callback(corsErr);
     },
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],

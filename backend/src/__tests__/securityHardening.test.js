@@ -277,3 +277,122 @@ describe('Wallet recipient lookup', () => {
         expect(res.status).toBe(401);
     });
 });
+
+describe('Quote acceptance guards', () => {
+    let customer, worker, job, token;
+
+    beforeEach(async () => {
+        customer = await createTestUser({ role: 'CUSTOMER', email: 'qc@t.com', phone: '8500000001' });
+        worker = await createTestUser({ role: 'WORKER', email: 'qw@t.com', phone: '8500000002' });
+        token = generateToken(customer);
+        job = await Job.create({
+            customerId: customer._id, category: 'Plumbing', status: 'QUOTES_RECEIVED',
+            location: { type: 'Point', coordinates: [77.1, 28.6] }
+        });
+    });
+
+    const Quote = require('../modules/quote/quote.model');
+    const makeQuote = (status) => Quote.create({ jobId: job._id, workerId: worker._id, amount: 500, status });
+    const accept = (id, t = token) => request(app).patch(`/api/v1/quotes/${id}/accept`).set(auth(t));
+
+    it('accepts a PENDING quote and allocates the job', async () => {
+        const q = await makeQuote('PENDING');
+        const res = await accept(q._id);
+        expect(res.status).toBe(200);
+        expect((await Job.findById(job._id).lean()).status).toBe('ALLOCATED');
+    });
+
+    it.each(['WITHDRAWN', 'REJECTED', 'ACCEPTED'])('refuses a %s quote and leaves the job unassigned', async (status) => {
+        const q = await makeQuote(status);
+        const res = await accept(q._id);
+        expect(res.status).toBe(409);
+        const j = await Job.findById(job._id).lean();
+        expect(j.status).toBe('QUOTES_RECEIVED');
+        expect(j.workerId).toBeUndefined();
+    });
+
+    it('refuses a quote from a suspended worker', async () => {
+        const q = await makeQuote('PENDING');
+        await worker.constructor.findByIdAndUpdate(worker._id, { isSuspended: true });
+        const res = await accept(q._id);
+        expect(res.status).toBe(409);
+        expect((await Job.findById(job._id).lean()).status).toBe('QUOTES_RECEIVED');
+    });
+
+    it("another customer cannot accept a quote on someone else's job", async () => {
+        const q = await makeQuote('PENDING');
+        const other = await createTestUser({ role: 'CUSTOMER', email: 'qo@t.com', phone: '8500000003' });
+        const res = await accept(q._id, generateToken(other));
+        expect(res.status).toBe(403);
+    });
+
+    it('a worker cannot accept a quote', async () => {
+        const q = await makeQuote('PENDING');
+        const res = await accept(q._id, generateToken(worker));
+        expect(res.status).toBe(403);
+    });
+
+    it('two simultaneous accepts allocate the job exactly once', async () => {
+        const w2 = await createTestUser({ role: 'WORKER', email: 'qw2@t.com', phone: '8500000004' });
+        const q1 = await makeQuote('PENDING');
+        const q2 = await Quote.create({ jobId: job._id, workerId: w2._id, amount: 400, status: 'PENDING' });
+        const [a, b] = await Promise.all([accept(q1._id), accept(q2._id)]);
+        expect([a.status, b.status].filter((s) => s === 200).length).toBe(1);
+        const j = await Job.findById(job._id).lean();
+        expect(j.status).toBe('ALLOCATED');
+        expect(await Quote.countDocuments({ jobId: job._id, status: 'ACCEPTED' })).toBe(1);
+    });
+});
+
+describe('Shop owner cannot write protected fields (JSON and multipart)', () => {
+    const Shop = require('../modules/shop/shop.model');
+    let owner, token, shop;
+
+    beforeEach(async () => {
+        owner = await createTestUser({ role: 'SHOP', email: 'so@t.com', phone: '8700000001' });
+        token = generateToken(owner);
+        shop = await Shop.getOrCreateForOwner(owner._id, 'Test Shop');
+        await Shop.updateOne({ _id: shop._id }, { $set: { 'wallet.balance': 50, 'kyc.status': 'PENDING' } });
+    });
+
+    const fresh = () => Shop.findById(shop._id).lean();
+
+    it('multipart dotted keys (wallet.balance, kyc.status, subscription.*, rating.*) are ignored', async () => {
+        const res = await request(app).patch('/api/v1/shops/my').set(auth(token))
+            .field('name', 'Renamed Shop')
+            .field('wallet.balance', '999999')
+            .field('kyc.status', 'APPROVED')
+            .field('subscription.expiryDate', '2099-01-01')
+            .field('rating.average', '5');
+        expect(res.status).toBeLessThan(300);
+        const s = await fresh();
+        expect(s.name).toBe('Renamed Shop');
+        expect(s.wallet.balance).toBe(50);
+        expect(s.kyc.status).toBe('PENDING');
+        expect(String(s.subscription?.expiryDate || '')).not.toMatch(/2099/);
+        expect(s.rating?.average || 0).not.toBe(5);
+    });
+
+    it('JSON nested protected objects are ignored', async () => {
+        await request(app).patch('/api/v1/shops/my').set(auth(token))
+            .send({ name: 'Another Name', wallet: { balance: 999999 }, rating: { average: 5 }, isDeleted: true });
+        const s = await fresh();
+        expect(s.wallet.balance).toBe(50);
+        expect(s.isDeleted).not.toBe(true);
+    });
+
+    it('editing KYC documents always resets status to PENDING and takes the shop offline', async () => {
+        await Shop.updateOne({ _id: shop._id }, { $set: { 'kyc.status': 'APPROVED', isOnline: true } });
+        const res = await request(app).patch('/api/v1/shops/my').set(auth(token))
+            .send({ kyc: { status: 'APPROVED', documents: [] } });
+        expect(res.status).toBeLessThan(300);
+        const s = await fresh();
+        expect(s.kyc.status).toBe('PENDING');
+        expect(s.isOnline).toBe(false);
+    });
+
+    it('cannot go online without approved KYC', async () => {
+        const res = await request(app).patch('/api/v1/shops/my').set(auth(token)).send({ isOnline: true });
+        expect(res.status).toBe(403);
+    });
+});

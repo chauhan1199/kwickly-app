@@ -70,6 +70,13 @@ const errorHandler = (err, req, res, next) => {
         message = 'Your token has expired. Please log in again.';
     }
 
+    // In production never send internals (Mongo error text, TypeErrors, file paths) to the client:
+    // the full message is already in the server log above.
+    if (process.env.NODE_ENV === 'production' && statusCode >= StatusCodes.INTERNAL_SERVER_ERROR) {
+        message = 'Internal Server Error';
+        errors = null;
+    }
+
     return errorResponse(res, message, statusCode, errors);
 };
 

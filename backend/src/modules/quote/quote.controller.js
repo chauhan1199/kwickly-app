@@ -238,8 +238,14 @@ exports.acceptQuote = catchAsync(async (req, res) => {
     if (!quote) return errorResponse(res, 'Quote not found', StatusCodes.NOT_FOUND);
 
     const job = quote.jobId;
+    if (!job) return errorResponse(res, 'Job not found', StatusCodes.NOT_FOUND);
     if (String(job.customerId) !== String(req.user._id)) {
         return errorResponse(res, 'Forbidden', StatusCodes.FORBIDDEN);
+    }
+    // Only a live quote can be accepted. Without this a customer (or a stale screen) could
+    // allocate the job to a worker who has already withdrawn, or to a quote that was rejected.
+    if (quote.status !== 'PENDING') {
+        return errorResponse(res, `This quote is no longer available (${String(quote.status).toLowerCase()}).`, StatusCodes.CONFLICT);
     }
 
     // B8 FIX: Acquire distributed lock for this specific job to prevent race conditions
@@ -254,6 +260,9 @@ exports.acceptQuote = catchAsync(async (req, res) => {
         // Guard: Verify worker subscription is still valid at acceptance time — same helper as placeQuote
         const worker = await Customer.findById(quote.workerId).lean();
         if (!worker) return errorResponse(res, 'Worker not found', StatusCodes.NOT_FOUND);
+        if (worker.isSuspended || worker.isDeleted) {
+            return errorResponse(res, 'This worker is no longer available. Please choose another quote.', StatusCodes.CONFLICT);
+        }
 
         const SettingsService = require('../settings/settings.service');
         const settings = await SettingsService.getAppSettings();

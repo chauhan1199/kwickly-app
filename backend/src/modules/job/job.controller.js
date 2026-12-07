@@ -33,6 +33,9 @@ const hideOtpsFor = (doc, role) => {
     return { ...job, security };
 };
 
+const ARRIVAL_OTP_MAX_ATTEMPTS = 10;       // wrong/total start attempts allowed per job per window
+const ARRIVAL_OTP_BLOCK_SECONDS = 60 * 60;
+
 const timingSafeEqual = (a, b) => {
     if (typeof a !== 'string' || typeof b !== 'string') return false;
     const bufA = Buffer.from(a);
@@ -501,6 +504,17 @@ exports.startJob = catchAsync(async (req, res) => {
         return errorResponse(res, 'Job cannot be started in this status', StatusCodes.BAD_REQUEST);
     }
     if (job.security?.arrivalOtp != null) {
+        // The 4-digit arrival OTP is the only real proof the worker is on site (the GPS
+        // position comes from the worker's own device), so wrong guesses are capped per job.
+        // The counter is incremented atomically BEFORE the comparison so parallel guesses
+        // cannot all slip under the limit.
+        const { incrCache } = require('../../helpers/redis.helper');
+        const attempts = typeof incrCache === 'function'
+            ? await incrCache(`job_start_attempts:${job._id}`, ARRIVAL_OTP_BLOCK_SECONDS)
+            : 0;
+        if (attempts > ARRIVAL_OTP_MAX_ATTEMPTS) {
+            return errorResponse(res, 'Too many incorrect OTP attempts for this job. Please try again later or contact support.', StatusCodes.TOO_MANY_REQUESTS);
+        }
         if (!arrivalOtp || !timingSafeEqual(job.security.arrivalOtp, arrivalOtp)) {
             return errorResponse(res, 'Invalid Arrival OTP', StatusCodes.BAD_REQUEST);
         }
