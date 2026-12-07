@@ -256,7 +256,7 @@ exports.verifyPayment = catchAsync(async (req, res) => {
         if (!payment && orderId) {
             payment = await Payment.findOne({ orderId }).session(session);
         }
-        if (payment && payment.userId && String(payment.userId) !== String(req.user._id) && req.user?.role !== 'ADMIN') {
+        if (payment && req.user?.role !== 'ADMIN' && String(payment.userId || '') !== String(req.user._id)) {
             if (useTransaction) await session.abortTransaction();
             if (session) session.endSession();
             return errorResponse(res, 'Not authorized to verify this payment', StatusCodes.FORBIDDEN);
@@ -879,7 +879,7 @@ exports.getPaymentById = catchAsync(async (req, res) => {
         payment = await Payment.findOne({ orderId: ref }).lean();
     }
     if (!payment) return errorResponse(res, 'Payment not found', StatusCodes.NOT_FOUND);
-    if (req.user?.role !== 'ADMIN' && payment.userId && String(payment.userId) !== String(req.user._id)) {
+    if (req.user?.role !== 'ADMIN' && String(payment.userId || '') !== String(req.user._id)) {
         return errorResponse(res, 'Not authorized to view this payment', StatusCodes.FORBIDDEN);
     }
     return successResponse(res, payment, 'Payment fetched');
@@ -973,7 +973,7 @@ exports.checkPaymentStatus = catchAsync(async (req, res) => {
         }).lean();
     }
 
-    if (payment && req.user?.role !== 'ADMIN' && payment.userId && String(payment.userId) !== String(req.user?._id)) {
+    if (payment && req.user?.role !== 'ADMIN' && String(payment.userId || '') !== String(req.user?._id)) {
         return errorResponse(res, 'Not authorized to view this payment status', StatusCodes.FORBIDDEN);
     }
 

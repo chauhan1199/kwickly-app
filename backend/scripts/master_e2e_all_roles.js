@@ -110,7 +110,7 @@ async function runMasterE2ETest() {
         // 1.1 Admin Login
         const adminLoginRes = await axios.post(`${API_BASE}/auth/login`, {
             phone: '9999999999',
-            password: 'admin123'
+            password: (process.env.ADMIN_PASSWORD || 'admin123')
         });
         adminToken = adminLoginRes.data.data.token;
         adminUser = adminLoginRes.data.data.user;

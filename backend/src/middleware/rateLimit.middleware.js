@@ -162,4 +162,18 @@ const otpSendLimiter = rateLimit({
     message: { status: 'error', message: 'Too many OTP requests. Please wait 10 minutes.' }
 });
 
-module.exports = { globalLimiter, authLimiter, otpSendLimiter };
+/**
+ * @desc Recipient lookup limiter — stops phone-number enumeration through the
+ * wallet transfer lookup. 100 in test, 30 per 15 min in production.
+ */
+const lookupLimiter = rateLimit({
+    store: getStore(),
+    windowMs: 15 * 60 * 1000,
+    max: process.env.NODE_ENV === 'test' ? 100 : 30,
+    standardHeaders: true,
+    legacyHeaders: false,
+    validate: { xForwardedForHeader: false, default: false },
+    message: { status: 'error', message: 'Too many lookups. Please try again later.' }
+});
+
+module.exports = { globalLimiter, authLimiter, otpSendLimiter, lookupLimiter };

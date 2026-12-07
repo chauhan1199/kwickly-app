@@ -49,6 +49,14 @@ const seedData = async () => {
             return;
         }
 
+        // Never create an admin with the well-known default password on a database that
+        // might be shared or live. Local dev either sets ADMIN_DEFAULT_PASSWORD or uses a
+        // non-Atlas MONGO_URI; anything else is skipped rather than seeded with 'admin123'.
+        if (!process.env.ADMIN_DEFAULT_PASSWORD && (process.env.MONGO_URI || '').startsWith('mongodb+srv://')) {
+            logger.warn('Seeding skipped: set ADMIN_DEFAULT_PASSWORD to seed an admin on a hosted (Atlas) database.');
+            return;
+        }
+
         logger.info('Starting master seeding process (Schema Aligned)...');
 
         // 1. Seed Admin

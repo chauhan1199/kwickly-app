@@ -852,7 +852,7 @@ exports.lookupRecipient = catchAsync(async (req, res) => {
         return errorResponse(res, 'You cannot transfer money to yourself', StatusCodes.BAD_REQUEST);
     }
 
-    const query = { phone: new RegExp(cleanPhone + '$') };
+    const query = { phone: new RegExp(cleanPhone + '$'), isDeleted: { $ne: true } };
     if (targetRole) query.role = targetRole.toUpperCase();
 
     const recipient = await Customer.findOne(query).select('name phone role profileImage').lean();

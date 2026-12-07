@@ -80,7 +80,7 @@ async function main() {
         const shopOwner = shopRes.data.data.user;
 
         const adminRes = await axios.post(`${BASE_URL}/auth/login`, {
-            phone: '9999999999', password: 'admin123', role: 'ADMIN'
+            phone: '9999999999', password: (process.env.ADMIN_PASSWORD || 'admin123'), role: 'ADMIN'
         });
         const adminToken = adminRes.data.data.token;
         const admin = adminRes.data.data.user;

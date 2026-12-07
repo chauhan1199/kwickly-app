@@ -14,7 +14,7 @@ const generateUpiIntentUri = ({ vpa, payeeName, amount, purpose, orderId, txnId 
         throw new Error('Admin UPI ID is not configured. Please configure your UPI ID in the Admin Panel.');
     }
     const cleanPayee = (payeeName || process.env.PLATFORM_PAYEE_NAME || 'Kwickly PVT LTD').trim().replace(/\s+/g, ' ');
-    const cleanTxnId = (txnId || `KWIK${Date.now().toString().slice(-6)}${Math.random().toString(36).slice(-4)}`).replace(/[^a-zA-Z0-9]/g, '').substring(0, 30);
+    const cleanTxnId = (txnId || `KWIK${Date.now().toString().slice(-6)}${require('crypto').randomBytes(2).toString('hex')}`).replace(/[^a-zA-Z0-9]/g, '').substring(0, 30);
     const note = `Kwickly ${purpose || 'Topup'}`.replace(/[^a-zA-Z0-9 ]/g, '').trim().substring(0, 30);
     const amtStr = Number(amount).toFixed(2);
 

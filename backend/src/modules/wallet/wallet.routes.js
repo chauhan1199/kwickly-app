@@ -5,13 +5,14 @@ const { authMiddleware } = require('../../middleware/auth.middleware');
 const authorize          = require('../../middleware/role.middleware');
 const validate           = require('../../middleware/validate.middleware');
 const { topupSchema, withdrawSchema, adjustSchema } = require('../../validators/wallet.validator');
+const { lookupLimiter } = require('../../middleware/rateLimit.middleware');
 
 // Any authenticated user — their own wallet
 router.get('/balance',          authMiddleware,                        ctrl.getWallet);
 router.post('/topup',           authMiddleware, validate(topupSchema), ctrl.topupWallet);
-router.post('/withdraw',        authMiddleware, validate(withdrawSchema), ctrl.requestWithdrawal);
-router.post('/lookup-recipient', authMiddleware,                       ctrl.lookupRecipient);
-router.post('/transfer',        authMiddleware,                        ctrl.transferWallet);
+router.post('/withdraw',        authMiddleware, authorize.blockImpersonated, validate(withdrawSchema), ctrl.requestWithdrawal);
+router.post('/lookup-recipient', authMiddleware, lookupLimiter,        ctrl.lookupRecipient);
+router.post('/transfer',        authMiddleware, authorize.blockImpersonated, ctrl.transferWallet);
 router.get('/my-transactions',  authMiddleware,                        ctrl.getMyTransactions);
 router.get('/transactions/:id/receipt-pdf', authMiddleware,           ctrl.getTransactionReceiptPdf);
 

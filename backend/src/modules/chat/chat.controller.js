@@ -83,6 +83,16 @@ exports.sendMessage = catchAsync(async (req, res) => {
         if (!isParticipant) {
             return errorResponse(res, 'Not authorized to message on this job', StatusCodes.FORBIDDEN);
         }
+
+        // A job message can only go to the other participant (or to support).
+        if (!isSendingToSystem) {
+            const counterpartId = job.customerId?.toString() === req.user._id.toString()
+                ? job.workerId?.toString()
+                : job.customerId?.toString();
+            if (!counterpartId || String(receiverId) !== counterpartId) {
+                return errorResponse(res, 'Receiver is not a participant of this job', StatusCodes.FORBIDDEN);
+            }
+        }
     }
     
     const message = await Message.create({

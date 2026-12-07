@@ -1,6 +1,6 @@
 const axios = require('axios');
 
-const RENDER_BASE = 'https://kwickly-backend-r6zb.onrender.com/api/v1';
+const RENDER_BASE = (process.env.API_BASE_URL || 'http://localhost:5000/api/v1');
 
 async function main() {
     const action = process.argv[2]; // 'confirm', 'packing', 'out_for_delivery', 'deliver'

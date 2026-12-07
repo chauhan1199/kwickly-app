@@ -100,7 +100,8 @@ const initSocket = (server) => {
                 }
                 if (!user) {
                     const Customer = require('../modules/customer/customer.model');
-                    user = await Customer.findById(decoded.id).select('role isDeleted isSuspended').lean();
+                    // Same projection as auth.middleware — this key is shared, so a partial user here would strip phone/wallet/kyc from HTTP requests.
+                    user = await Customer.findById(decoded.id).select('-password').lean();
                     if (user) await setCache(`session:${decoded.id}`, user, 86400).catch(() => {});
                 }
                 if (!user || user.isDeleted || user.isSuspended) {

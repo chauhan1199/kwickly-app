@@ -98,7 +98,7 @@ async function run() {
             emailInput.dispatchEvent(new Event('input', { bubbles: true }));
             emailInput.dispatchEvent(new Event('change', { bubbles: true }));
 
-            nativeSetter.call(passwordInput, 'admin123');
+            nativeSetter.call(passwordInput, (process.env.ADMIN_PASSWORD || 'admin123'));
             passwordInput.dispatchEvent(new Event('input', { bubbles: true }));
             passwordInput.dispatchEvent(new Event('change', { bubbles: true }));
 
@@ -207,7 +207,7 @@ async function run() {
     const token = await fetch('http://localhost:5000/api/v1/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: 'admin@kwickly.com', password: 'admin123' })
+        body: JSON.stringify({ email: 'admin@kwickly.com', password: (process.env.ADMIN_PASSWORD || 'admin123') })
     }).then(r => r.json()).then(d => d.data.token);
 
     const dbSettings = await fetch('http://localhost:5000/api/v1/settings', {
