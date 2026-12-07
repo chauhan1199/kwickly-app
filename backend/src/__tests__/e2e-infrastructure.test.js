@@ -11,7 +11,7 @@ jest.mock('../middleware/rateLimit.middleware', () => {
     return {
         globalLimiter: passThrough,
         authLimiter: passThrough,
-        otpSendLimiter: passThrough
+        otpSendLimiter: passThrough, lookupLimiter: passThrough
     };
 });
 

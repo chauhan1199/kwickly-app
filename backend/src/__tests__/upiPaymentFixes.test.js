@@ -12,7 +12,7 @@ jest.mock('../helpers/redis.helper', () => ({
 
 jest.mock('../middleware/rateLimit.middleware', () => {
     const passThrough = (req, res, next) => next();
-    return { globalLimiter: passThrough, authLimiter: passThrough, otpSendLimiter: passThrough };
+    return { globalLimiter: passThrough, authLimiter: passThrough, otpSendLimiter: passThrough, lookupLimiter: passThrough };
 });
 
 jest.mock('../helpers/socket.helper', () => ({
