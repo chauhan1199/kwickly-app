@@ -244,6 +244,10 @@ exports.login = catchAsync(async (req, res) => {
 
     let query = email ? { email } : { phone };
     if (role) query.role = role.toUpperCase();
+    // Email is only unique per role, and a customer can set any email on their own profile.
+    // Email login with no role therefore means the admin console - never "whichever account
+    // happens to match first", which a customer could otherwise steer onto their own record.
+    else if (email) query.role = 'ADMIN';
 
     const user = await Customer.findOne(query).select('+password');
 

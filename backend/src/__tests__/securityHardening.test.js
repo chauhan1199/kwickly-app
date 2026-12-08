@@ -396,3 +396,43 @@ describe('Shop owner cannot write protected fields (JSON and multipart)', () => 
         expect(res.status).toBe(403);
     });
 });
+
+describe('Email login without a role resolves to the admin account only', () => {
+    const bcrypt = require('bcryptjs');
+    let admin, customer;
+
+    beforeEach(async () => {
+        // The customer is created FIRST on purpose: without the fix, an email-only lookup returns
+        // whichever matching row Mongo finds first, i.e. the customer's.
+        customer = await createTestUser({
+            role: 'CUSTOMER', email: 'shared@t.com', phone: '8900000002', password: await bcrypt.hash('custpass1', 4)
+        });
+        admin = await createTestUser({
+            role: 'ADMIN', email: 'shared@t.com', phone: '8900000001', password: await bcrypt.hash('adminpass1', 4)
+        });
+    });
+
+    const login = (body) => request(app).post('/api/v1/auth/login').send(body);
+
+    it('admin logs in with email + password and no role', async () => {
+        const res = await login({ email: 'shared@t.com', password: 'adminpass1' });
+        expect(res.status).toBe(200);
+        expect(res.body.data.user.role).toBe('ADMIN');
+    });
+
+    it("a customer's password does not work on the admin email when no role is given", async () => {
+        const res = await login({ email: 'shared@t.com', password: 'custpass1' });
+        expect(res.status).toBe(401);
+    });
+
+    it('a customer can still log in by email when the role is stated', async () => {
+        const res = await login({ email: 'shared@t.com', password: 'custpass1', role: 'CUSTOMER' });
+        expect(res.status).toBe(200);
+        expect(res.body.data.user.role).toBe('CUSTOMER');
+    });
+
+    it('phone login is unchanged and does not need a role', async () => {
+        const res = await login({ phone: '8900000002', password: 'custpass1' });
+        expect(res.status).toBe(200);
+    });
+});

@@ -606,10 +606,11 @@ exports.completeJob = catchAsync(async (req, res) => {
 // given back (restorePromoUsage) if the payment does not go through.
 const claimJobPromo = async ({ job, promoCode, userId }) => {
     const { Promotion } = require('../promotion/promotion.model');
-    const { claimPromoUse } = require('../../helpers/promo.helper');
+    const { claimPromoUse, promoIneligibleReason } = require('../../helpers/promo.helper');
     const promo = await Promotion.findOne({ code: promoCode.toUpperCase(), isActive: true }).lean();
     let promoDiscount = 0;
-    if (promo && (!promo.endAt || new Date(promo.endAt) > new Date())) {
+    const customerRole = 'CUSTOMER'; // only the customer pays for a job
+    if (promo && (!promo.endAt || new Date(promo.endAt) > new Date()) && !promoIneligibleReason(promo, { role: customerRole })) {
         const amount = job.payment?.amount || 0;
         if (amount >= (promo.minOrderAmount || 0)) {
             if (promo.type === 'FLAT_DISCOUNT') promoDiscount = promo.value;

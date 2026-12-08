@@ -79,12 +79,15 @@ exports.validatePromoCode = catchAsync(async (req, res) => {
     const promo = await Promotion.findOne({ code: code.toUpperCase(), isActive: true }).lean();
     if (!promo) return errorResponse(res, 'Invalid promo code', StatusCodes.NOT_FOUND);
     if (promo.endAt && promo.endAt < new Date()) return errorResponse(res, 'Promo code expired', StatusCodes.BAD_REQUEST);
+    if (promo.startAt && promo.startAt > new Date()) return errorResponse(res, 'This promo code is not active yet', StatusCodes.BAD_REQUEST);
     if (promo.maxUsesTotal && promo.usesCount >= promo.maxUsesTotal) return errorResponse(res, 'Promo code usage limit reached', StatusCodes.BAD_REQUEST);
     if (orderAmount < promo.minOrderAmount) return errorResponse(res, `Minimum order ₹${promo.minOrderAmount} required`, StatusCodes.BAD_REQUEST);
 
     // Enforce applicableRoles — check if user's role is allowed
-    if (promo.applicableRoles && promo.applicableRoles.length > 0 && userRole) {
-        if (!promo.applicableRoles.includes(userRole)) {
+    // Prefer the authenticated role over the client-supplied one.
+    const effectiveRole = req.user?.role || userRole;
+    if (promo.applicableRoles && promo.applicableRoles.length > 0 && effectiveRole) {
+        if (!promo.applicableRoles.includes(effectiveRole)) {
             return errorResponse(res, 'This promo code is not available for your account type', StatusCodes.BAD_REQUEST);
         }
     }
