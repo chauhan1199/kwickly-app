@@ -18,3 +18,31 @@ describe('normalizePagination', () => {
         expect(normalizePagination({ search: 'x' })).toEqual({ search: 'x' });
     });
 });
+
+// Through the real app: Express 5 ignores `req.query = x`, so this guards the wiring itself.
+const request = require('supertest');
+const app = require('../app');
+const { setup, teardown, clearCollections, createTestUser, generateToken } = require('./testSetup');
+
+describe('pagination and query sanitising through the app', () => {
+    beforeAll(async () => { await setup(); }, 60000);
+    afterAll(async () => { await teardown(); }, 30000);
+    afterEach(async () => { await clearCollections(); }, 10000);
+
+    it('a negative page / huge limit no longer causes a 500', async () => {
+        const admin = await createTestUser({ role: 'ADMIN', email: 'a@t.com', phone: '8600000001' });
+        const res = await request(app).get('/api/v1/admin/customers?page=-1&limit=999999')
+            .set({ Authorization: `Bearer ${generateToken(admin)}` });
+        expect(res.status).toBe(200);
+    });
+
+    it('strips $-operator keys from the query string (Express 5 getter case)', async () => {
+        const express = require('express');
+        const sanitizeMw = require('../middleware/sanitize.middleware');
+        const probe = express();
+        probe.use(sanitizeMw);
+        probe.get('/p', (req, res) => res.json(req.query));
+        const res = await request(probe).get('/p?$where=1&limit=99999&ok=1');
+        expect(res.body).toEqual({ limit: '500', ok: '1' });
+    });
+});
