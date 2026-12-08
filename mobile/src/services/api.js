@@ -112,7 +112,8 @@ api.interceptors.response.use(
         error.friendlyMessage = 'No internet connection. Please check your network and try again.';
       }
     }
-    console.error('[API] Request failed:', error.response?.data || error.message);
+    // Response bodies can contain PII / OTP context — only log them in dev builds.
+    if (__DEV__) console.error('[API] Request failed:', error.response?.data || error.message);
     return Promise.reject(error);
   }
 );

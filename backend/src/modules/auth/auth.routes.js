@@ -13,6 +13,7 @@ const {
     resetMpinSchema
 } = require('../../validators/auth.validator');
 const { authMiddleware } = require('../../middleware/auth.middleware');
+const authorize = require('../../middleware/role.middleware');
 const { authLimiter, otpSendLimiter } = require('../../middleware/rateLimit.middleware');
 
 // Apply strict rate limiters to sensitive auth routes
@@ -29,10 +30,10 @@ router.post('/reset-mpin',      authLimiter, validate(resetMpinSchema), authCont
 
 // Authenticated routes (Set MPIN / Password)
 router.post('/logout',       authMiddleware, authController.logout);
-router.post('/set-password',  authMiddleware, validate(setPasswordSchema), authController.setPassword);
-router.patch('/set-password', authMiddleware, validate(setPasswordSchema), authController.setPassword);
-router.post('/set-mpin',      authMiddleware, validate(setMpinSchema), authController.setPassword);
-router.patch('/set-mpin',     authMiddleware, validate(setMpinSchema), authController.setPassword);
+router.post('/set-password',  authMiddleware, authorize.blockImpersonated, validate(setPasswordSchema), authController.setPassword);
+router.patch('/set-password', authMiddleware, authorize.blockImpersonated, validate(setPasswordSchema), authController.setPassword);
+router.post('/set-mpin',      authMiddleware, authorize.blockImpersonated, validate(setMpinSchema), authController.setPassword);
+router.patch('/set-mpin',     authMiddleware, authorize.blockImpersonated, validate(setMpinSchema), authController.setPassword);
 router.get('/me',            authMiddleware, authController.getMe);
 
 module.exports = router;

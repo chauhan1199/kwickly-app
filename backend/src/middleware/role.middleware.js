@@ -15,4 +15,15 @@ const authorize = (...roles) => {
     };
 };
 
+/**
+ * @desc Blocks money-moving / credential-changing actions inside an admin
+ * impersonation session (token minted by admin.controller.impersonateUser).
+ */
+authorize.blockImpersonated = (req, res, next) => {
+    if (req.isImpersonated) {
+        return errorResponse(res, 'This action is not allowed during an admin impersonation session', StatusCodes.FORBIDDEN);
+    }
+    next();
+};
+
 module.exports = authorize;

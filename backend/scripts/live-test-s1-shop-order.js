@@ -26,7 +26,7 @@ const ShopOrder = require('../src/modules/shoporder/shoporder.model');
 const WalletTxn = require('../src/modules/wallet/wallet.model');
 const PlatformLedger = require('../src/modules/ledger/platformLedger.model');
 
-const BASE_URL = 'https://kwickly-backend-r6zb.onrender.com/api/v1';
+const BASE_URL = (process.env.API_BASE_URL || 'http://localhost:5000/api/v1');
 
 const log = (msg) => console.log(`[TEST] ${msg}`);
 const pass = (label) => console.log(`  ✅ PASS: ${label}`);

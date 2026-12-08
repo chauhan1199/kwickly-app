@@ -58,7 +58,7 @@ async function runBrowserE2E() {
             await inputs[0].click({ clickCount: 3 });
             await inputs[0].type('9999999999');
             await inputs[1].click({ clickCount: 3 });
-            await inputs[1].type('admin123');
+            await inputs[1].type((process.env.ADMIN_PASSWORD || 'admin123'));
         }
 
         const loginBtn = await page.$('button[type="submit"]') || await page.$('button');

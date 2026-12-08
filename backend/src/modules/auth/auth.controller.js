@@ -43,10 +43,27 @@ const resetOtpAttempts = async (phone) => {
 
 const getVerifyAttempts = async (scopeKey) => {
     const val = await getCache(`otp_verify_attempts:${scopeKey}`);
+    if (typeof val === 'number') return val;
     return (val && typeof val === 'object' && typeof val.verifyCount === 'number') ? val.verifyCount : 0;
 };
 
+/**
+ * Counts one verification attempt BEFORE the code / MPIN is checked and returns the
+ * attempt number. The increment is atomic (INCR), so parallel guesses cannot all read
+ * the same stale count and slip past the lockout (the old read-then-write let a burst of
+ * N requests count as one failure). Callers block when the returned number exceeds
+ * their limit; a successful verification clears the counter.
+ */
+const beginVerifyAttempt = async (scopeKey) => {
+    if (typeof incrCache === 'function') {
+        return incrCache(`otp_verify_attempts:${scopeKey}`, OTP_BLOCK_TTL);
+    }
+    return (await getVerifyAttempts(scopeKey)) + 1;
+};
+
 const recordVerifyFailure = async (scopeKey) => {
+    // Already counted by beginVerifyAttempt() when atomic counters are available.
+    if (typeof incrCache === 'function') return;
     const prev = await getVerifyAttempts(scopeKey);
     await setCache(`otp_verify_attempts:${scopeKey}`, { verifyCount: prev + 1 }, OTP_BLOCK_TTL);
 };
@@ -139,8 +156,8 @@ exports.sendOTP = catchAsync(async (req, res) => {
 exports.verifyOTP = catchAsync(async (req, res) => {
     const { phone, code, role, fcmToken } = req.body;
 
-    const verifyAttempts = await getVerifyAttempts(`otp_${phone}`);
-    if (verifyAttempts >= 15) {
+    const verifyAttempts = await beginVerifyAttempt(`otp_${phone}`);
+    if (verifyAttempts > 15) {
         return errorResponse(res, 'Too many invalid OTP attempts. Please try again in 1 hour.', StatusCodes.TOO_MANY_REQUESTS);
     }
 
@@ -251,8 +268,8 @@ exports.login = catchAsync(async (req, res) => {
     }
 
     const mpinScope = `mpin_${user._id}`;
-    const failedMpinAttempts = await getVerifyAttempts(mpinScope);
-    if (failedMpinAttempts >= MPIN_MAX_ATTEMPTS) {
+    const failedMpinAttempts = await beginVerifyAttempt(mpinScope);
+    if (failedMpinAttempts > MPIN_MAX_ATTEMPTS) {
         return errorResponse(
             res,
             'Too many invalid MPIN attempts. Please wait 1 hour or sign in with OTP.',
@@ -359,8 +376,8 @@ exports.resetPassword = catchAsync(async (req, res) => {
     const roleScope = (role || 'CUSTOMER').toUpperCase();
     const secret = newPassword || newMpin;
 
-    const verifyAttempts = await getVerifyAttempts(`reset_${roleScope}_${phone}`);
-    if (verifyAttempts >= 15) {
+    const verifyAttempts = await beginVerifyAttempt(`reset_${roleScope}_${phone}`);
+    if (verifyAttempts > 15) {
         return errorResponse(res, 'Too many invalid reset attempts. Please try again later.', StatusCodes.TOO_MANY_REQUESTS);
     }
 

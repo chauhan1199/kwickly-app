@@ -3,7 +3,7 @@ const { setup, teardown, clearCollections, createTestUser } = require('./testSet
 
 jest.mock('../middleware/rateLimit.middleware', () => {
     const passThrough = (req, res, next) => next();
-    return { globalLimiter: passThrough, authLimiter: passThrough, otpSendLimiter: passThrough };
+    return { globalLimiter: passThrough, authLimiter: passThrough, otpSendLimiter: passThrough, lookupLimiter: passThrough };
 });
 
 // MUST mock redis.helper BEFORE app is required, so the controller picks up our mock.

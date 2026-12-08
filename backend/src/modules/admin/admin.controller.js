@@ -732,12 +732,19 @@ exports.impersonateUser = catchAsync(async (req, res) => {
     const { id } = req.params;
     const user = await Customer.findById(id).lean();
     if (!user) return errorResponse(res, 'User not found', StatusCodes.NOT_FOUND);
+    // Never mint a session for another admin, or for a deleted / suspended account.
+    if (user.role === 'ADMIN') {
+        return errorResponse(res, 'Admin accounts cannot be impersonated', StatusCodes.FORBIDDEN);
+    }
+    if (user.isDeleted || user.isSuspended) {
+        return errorResponse(res, 'Cannot impersonate a deleted or suspended account', StatusCodes.BAD_REQUEST);
+    }
 
     const jwt = require('jsonwebtoken');
     const token = jwt.sign(
         { id: user._id, role: user.role, isImpersonated: true, impersonatedBy: req.user._id },
         process.env.JWT_SECRET,
-        { expiresIn: '1h' }
+        { expiresIn: '30m' }
     );
 
     // Audit log for impersonation MUST be durable before the token is handed

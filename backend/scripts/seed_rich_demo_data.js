@@ -64,7 +64,7 @@ async function seedRichData() {
         console.log('App settings seeded.');
 
         // 2. Admin User
-        const adminPassword = await bcrypt.hash('admin123', 10);
+        const adminPassword = await bcrypt.hash((process.env.ADMIN_PASSWORD || 'admin123'), 10);
         const admin = await Customer.create({
             name: 'Super Admin',
             email: 'admin@kwickly.com',

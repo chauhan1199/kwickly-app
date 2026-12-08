@@ -26,7 +26,7 @@ const settleJobCompletion = async ({ job, session = null }) => {
     const gstAmount = Number(job.payment?.gst || job.payment?.gstAmount || 0);
     const customerTotal = Number(job.payment?.amount || (workerQuote + platformFee + gstAmount));
 
-    const settlementId = `STL_JOB_${Date.now()}_${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+    const settlementId = `STL_JOB_${Date.now()}_${require('crypto').randomBytes(3).toString('hex').toUpperCase()}`;
     const transactionId = `TXN_JOB_${job._id.toString().slice(-6)}_${Date.now()}`;
 
     // 1. Credit Worker Wallet with 100% of their quoted price (0% commission!)
@@ -139,7 +139,7 @@ const settleCashJob = async ({ job, session = null }) => {
     const platformFee = Number(job.payment?.platformFee || 0);
     const gstAmount = Number(job.payment?.gst || job.payment?.gstAmount || 0);
     const customerTotal = Number(job.payment?.amount || (workerQuote + platformFee + gstAmount));
-    const settlementId = `STL_JOB_${Date.now()}_${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+    const settlementId = `STL_JOB_${Date.now()}_${require('crypto').randomBytes(3).toString('hex').toUpperCase()}`;
 
     await Customer.findByIdAndUpdate(
         job.workerId,
@@ -215,7 +215,7 @@ const settleShopOrderDelivery = async ({ order, session = null }) => {
     const gstAmount = Number(order.gstAmount || 0);
     const customerTotal = Number(order.total || order.totalAmount || (netProductSales + deliveryFee + platformFee + gstAmount));
 
-    const settlementId = `STL_ORD_${Date.now()}_${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+    const settlementId = `STL_ORD_${Date.now()}_${require('crypto').randomBytes(3).toString('hex').toUpperCase()}`;
     const transactionId = `TXN_ORD_${order.orderNumber || order._id.toString().slice(-6)}_${Date.now()}`;
 
     const shopPayout = netProductSales + deliveryFee;
@@ -425,7 +425,7 @@ const reverseShopOrderDelivery = async ({ order, session = null }) => {
     const gstAmount = Number(original.gstAmount || 0);
     const customerTotal = Number(original.grossAmount || order.total || 0);
 
-    const settlementId = `REV_ORD_${Date.now()}_${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+    const settlementId = `REV_ORD_${Date.now()}_${require('crypto').randomBytes(3).toString('hex').toUpperCase()}`;
     const transactionId = `TXN_ORD_REV_${order.orderNumber || order._id.toString().slice(-6)}_${Date.now()}`;
 
     // 1. Claw back the shop payout — bounded by the shop's current balance so
