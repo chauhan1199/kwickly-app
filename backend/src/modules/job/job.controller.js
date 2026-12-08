@@ -99,7 +99,7 @@ exports.createJob = catchAsync(async (req, res) => {
         const msg = settings.maintenance.message || 'The platform is currently undergoing maintenance. Please try again later.';
         return errorResponse(res, msg, StatusCodes.SERVICE_UNAVAILABLE);
     }
-    const minBalance = settings?.wallet?.minimumBalance || 100;
+    const minBalance = settings?.wallet?.minimumBalance ?? 100;
 
     // Initial radius is the first round or maxKm
     const initialRadiusKm = settings?.radius?.rounds?.[0]?.maxKm || settings?.radius?.maxKm || 25;
@@ -354,7 +354,7 @@ exports.getAvailableJobs = catchAsync(async (req, res) => {
     }
 
     // ── Criteria 6: Wallet balance ──────────────────────────────────────────────
-    const minBalance = settings?.wallet?.minimumBalance || 100;
+    const minBalance = settings?.wallet?.minimumBalance ?? 100;
     if ((worker.wallet?.balance || 0) < minBalance) {
         return errorResponse(
             res,
