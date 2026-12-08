@@ -221,6 +221,12 @@ exports.placeOrder = catchAsync(async (req, res) => {
                 await rollbackOrAbort();
                 return errorResponse(res, 'Promo code expired', StatusCodes.BAD_REQUEST);
             }
+            const { promoIneligibleReason } = require('../../helpers/promo.helper');
+            const ineligible = promoIneligibleReason(promo, { role: req.user.role });
+            if (ineligible) {
+                await rollbackOrAbort();
+                return errorResponse(res, ineligible, StatusCodes.BAD_REQUEST);
+            }
             if (promo.maxUsesTotal && promo.usesCount >= promo.maxUsesTotal) {
                 await rollbackOrAbort();
                 return errorResponse(res, 'Promo code usage limit reached', StatusCodes.BAD_REQUEST);
