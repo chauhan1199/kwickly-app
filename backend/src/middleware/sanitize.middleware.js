@@ -67,7 +67,12 @@ const normalizePagination = (query) => {
 
 const sanitizeMiddleware = (req, res, next) => {
     if (req.body) req.body = sanitize(req.body);
-    if (req.query) req.query = normalizePagination(sanitize(req.query));
+    if (req.query) {
+        // Express 5 exposes req.query as a getter-only property on the prototype, so a plain
+        // `req.query = ...` is silently ignored. Shadow it with an own property instead.
+        const cleaned = normalizePagination(sanitize(req.query));
+        Object.defineProperty(req, 'query', { value: cleaned, writable: true, configurable: true, enumerable: true });
+    }
     if (req.params) req.params = sanitize(req.params);
     next();
 };
