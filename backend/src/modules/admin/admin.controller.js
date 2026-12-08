@@ -1361,7 +1361,7 @@ exports.adminCreateJob = catchAsync(async (req, res) => {
             { 'subscription.isTrial': true },
             { 'subscription.expiryDate': { $gt: now } }
         ],
-        'wallet.balance': { $gte: settings?.wallet?.minimumBalance || 100 },
+        'wallet.balance': { $gte: settings?.wallet?.minimumBalance ?? 100 },
         activeLocation: {
             $geoWithin: {
                 $centerSphere: [jobLocation.coordinates, radiusRadians]

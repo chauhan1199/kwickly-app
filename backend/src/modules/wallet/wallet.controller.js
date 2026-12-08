@@ -28,7 +28,7 @@ const activeUtrSubmissions = new Set();
 const atomicDeduct = async (userId, role, amount, session) => {
     const SettingsService = require('../settings/settings.service');
     const settings = await SettingsService.getAppSettings();
-    const minBalance = settings?.wallet?.minimumBalance || 100;
+    const minBalance = settings?.wallet?.minimumBalance ?? 100;
     const requiredTotal = amount + minBalance;
 
     if (role === 'SHOP' || role === 'SHOP_OWNER') {
