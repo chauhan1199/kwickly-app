@@ -653,7 +653,7 @@ textarea.form-control { height: auto; padding: 10px 12px; resize: vertical; min-
 .activity-time { font-size: 11px; color: var(--light); font-family: var(--font-body); margin-top: 2px; }
 
 /* Modal */
-.modal-overlay { position: fixed; inset: 0; background: var(--overlay); z-index: 200; display: flex; align-items: center; justify-content: center; animation: fadeIn 0.2s; padding: 20px; }
+.modal-overlay { position: fixed; inset: 0; background: var(--overlay); z-index: 20000; display: flex; align-items: center; justify-content: center; animation: fadeIn 0.2s; padding: 20px; }
 .modal { background: var(--card-bg); border-radius: var(--radius-xl); box-shadow: var(--shadow-lg); width: 100%; max-width: 480px; animation: scaleIn 0.2s; }
 @keyframes scaleIn { from { transform: scale(0.95); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 .modal-header { padding: 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
@@ -1134,7 +1134,7 @@ textarea.form-control { height: auto; padding: 10px 12px; resize: vertical; min-
 .modal-overlay {
   position: fixed; inset: 0;
   background: var(--overlay);
-  z-index: 300;
+  z-index: 20000; /* above drawers (up to 10000) */
   display: flex; align-items: center; justify-content: center;
   padding: 20px;
   animation: fadeIn 0.2s;

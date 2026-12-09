@@ -1,7 +1,10 @@
 import React from 'react'
+import { createPortal } from 'react-dom'
 
 export default function ConfirmModal({ title, message, onConfirm, onClose, danger = true, confirmText = 'Confirm', loading = false, children }) {
-  return (
+  // Portal to <body>: rendered inline, the dialog inherits its page's stacking context and ends up
+  // underneath the drawer overlay (so its buttons could not be clicked).
+  return createPortal(
     <div className="modal-overlay">
       <div
         className="modal-box"
@@ -31,6 +34,7 @@ export default function ConfirmModal({ title, message, onConfirm, onClose, dange
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }
