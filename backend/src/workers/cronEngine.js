@@ -96,7 +96,7 @@ const sweepBroadcastingJobs = async () => {
     const maxRadius = settings?.radius?.maxKm || 25;
     const expansionIntervalMinutes = Math.max(1, Number(settings?.radius?.expansionIntervalMinutes) || 1);
     const intervalThreshold = new Date(Date.now() - (expansionIntervalMinutes * 60 * 1000));
-    const minBalance = settings?.wallet?.minimumBalance || 100;
+    const minBalance = settings?.wallet?.minimumBalance ?? 100;
     const broadcastingJobs = await Job.find({
         status: 'BROADCASTING',
         'broadcast.lastAttemptAt': { $lt: intervalThreshold }
@@ -121,11 +121,14 @@ const sweepBroadcastingJobs = async () => {
 
                 // Auto cancel after 3 rounds (75km radius search completed with 0 bids/workers)
                 logger.info(`[Cron] Auto-cancelling job ${job._id} after 3 search rounds (No workers found)`);
-                job.status = 'CANCELLED';
                 const maxSearchedRadius = job.broadcast?.radiusKm || (3 * maxRadius);
-                job.cancelReason = `No workers found nearby after searching up to ${maxSearchedRadius} km.`;
-                job.broadcast.round = 3;
-                await job.save();
+                // Atomic claim so a worker/quote arriving at the same moment is not overwritten.
+                const cancelledJob = await Job.findOneAndUpdate(
+                    { _id: job._id, status: 'BROADCASTING' },
+                    { $set: { status: 'CANCELLED', cancelReason: `No workers found nearby after searching up to ${maxSearchedRadius} km.`, 'broadcast.round': 3 } },
+                    { projection: { _id: 1 } }
+                );
+                if (!cancelledJob) continue;
 
                 emitToRoom(`customer_${job.customerId?._id || job.customerId}`, 'JOB_STATUS_CHANGED', {
                     jobId: job._id,
@@ -206,9 +209,13 @@ const sweepGhostQuotes = async () => {
         }
 
         logger.info(`[Cron] Cancelling ghost QUOTES_RECEIVED job ${job._id}`);
-        job.status = 'CANCELLED';
-        job.cancelReason = 'Auto-cancelled: quote acceptance window expired (2 hours)';
-        await job.save();
+        // Atomic claim: a customer accepting a quote at the same moment must win, not be overwritten.
+        const cancelledJob = await Job.findOneAndUpdate(
+            { _id: job._id, status: 'QUOTES_RECEIVED' },
+            { $set: { status: 'CANCELLED', cancelReason: 'Auto-cancelled: quote acceptance window expired (2 hours)' } },
+            { projection: { _id: 1 } }
+        );
+        if (!cancelledJob) continue;
 
         await delCache(`job:${job._id}:assigned_worker`);
         await delCache(`job:${job._id}:eligible_workers`);
@@ -284,6 +291,21 @@ const sweepGhostOrders = async () => {
         }
 
         try {
+            // Claim the order atomically before touching money or stock. Without this, two sweeps
+            // (a second instance when Redis is down, or a lock that expired mid-run) or a shop
+            // accepting at the same moment would each see status NEW and refund twice / cancel an
+            // accepted order. Only the writer that flips NEW -> CANCELLED proceeds.
+            const claimed = await ShopOrder.findOneAndUpdate(
+                { _id: order._id, status: 'NEW' },
+                { $set: { status: 'CANCELLED' } },
+                { session, projection: { _id: 1 } }
+            );
+            if (!claimed) {
+                if (useTransaction) { await session.abortTransaction(); }
+                if (session) session.endSession();
+                continue;
+            }
+
             // Restore reserved stock — the manual cancel paths do this, so the
             // automatic sweep must too, or stock leaks on every ghost order.
             const restorableItems = order.items.filter(item => item.productId);
@@ -357,7 +379,8 @@ const sweepGhostOrders = async () => {
         } catch (error) {
             if (useTransaction && session) await session.abortTransaction();
             if (session) session.endSession();
-            logger.error(`[Cron] Error cancelling ghost order ${order._id}: ${error.message}`);
+            logger.error(`[Cron] Error cancelling ghost order ${order._id}: ${error.message}`
+                + (useTransaction ? '' : ' (no transaction: order may be CANCELLED without refund/stock restore - reconcile manually)'));
             continue; // Move to the next order instead of crashing the whole sweep
         }
 

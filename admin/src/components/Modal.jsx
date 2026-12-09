@@ -1,4 +1,5 @@
 import React from 'react'
+import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 
 /**
@@ -12,7 +13,7 @@ import { X } from 'lucide-react'
 const Modal = ({ open, onClose, title, children, width = '520px', closeOnBackdrop = false }) => {
   if (!open) return null
 
-  return (
+  return createPortal(
     <div className="modal-overlay" onClick={closeOnBackdrop ? onClose : undefined}>
       <div
         className="modal-box"
@@ -30,7 +31,8 @@ const Modal = ({ open, onClose, title, children, width = '520px', closeOnBackdro
         </div>
         <div className="modal-body">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }
 
