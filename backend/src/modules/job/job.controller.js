@@ -341,7 +341,9 @@ exports.getAvailableJobs = catchAsync(async (req, res) => {
     const SettingsService = require('../settings/settings.service');
     const settings = await SettingsService.getAppSettings();
     const freeTrialDays = settings?.subscription?.freeTrialDays || 14;
-    const isFallbackTrialActive = worker.createdAt && new Date(worker.createdAt).getTime() + freeTrialDays * 24 * 60 * 60 * 1000 > now.getTime();
+    // The registration-based fallback only applies while the trial has not been consumed/ended by an
+    // admin or a plan purchase (isTrial === false), otherwise an expired plan would still work for new accounts.
+    const isFallbackTrialActive = worker.subscription?.isTrial !== false && worker.createdAt && new Date(worker.createdAt).getTime() + freeTrialDays * 24 * 60 * 60 * 1000 > now.getTime();
 
     const isSubscriptionValid = isTrialActive || isPaidSubActive || isFallbackTrialActive;
 

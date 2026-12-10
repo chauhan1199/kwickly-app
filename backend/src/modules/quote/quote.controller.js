@@ -25,7 +25,7 @@ const isWorkerSubscriptionValid = (worker, settings) => {
     const isPaidSubActive = worker.subscription?.expiryDate &&
         new Date(worker.subscription.expiryDate) > now;
     const freeTrialDays = Number(settings?.subscription?.freeTrialDays || FREE_TRIAL_DAYS_DEFAULT);
-    const isFallbackTrialActive = worker.createdAt &&
+    const isFallbackTrialActive = worker.subscription?.isTrial !== false && worker.createdAt &&
         new Date(worker.createdAt).getTime() + freeTrialDays * 24 * 60 * 60 * 1000 > now.getTime();
     return isTrialActive || isPaidSubActive || isFallbackTrialActive;
 };
