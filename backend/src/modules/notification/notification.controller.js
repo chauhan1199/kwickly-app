@@ -19,11 +19,15 @@ exports.registerPushToken = catchAsync(async (req, res) => {
 exports.sendBroadcast = catchAsync(async (req, res) => {
     const { title, message, targetRole } = req.body;
     
+    // The admin panel logs its own actions (promo/banner changes) through this endpoint with
+    // targetRole ADMIN. Those are activity-feed entries visible to admins only, not user broadcasts.
+    const isAdminActivity = targetRole === 'ADMIN';
     const notification = await Notification.create({
         title,
         message,
-        type: 'BROADCAST',
-        targetRole: targetRole || 'ALL'
+        type: isAdminActivity ? 'ADMIN_ACTIVITY' : 'BROADCAST',
+        targetRole: targetRole || 'ALL',
+        ...(isAdminActivity ? { performedBy: req.user._id } : {})
     });
 
     emitToAll('NEW_NOTIFICATION', { title, message, targetRole });

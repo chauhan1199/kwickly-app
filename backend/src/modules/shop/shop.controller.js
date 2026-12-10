@@ -726,6 +726,9 @@ exports.uploadKycDocument = catchAsync(async (req, res) => {
     const { documentType, documentName, documentBase64, documentUrl } = req.body;
     const shop = await Shop.findOne({ ownerId: req.user._id });
     if (!shop) return errorResponse(res, 'Shop not found', StatusCodes.NOT_FOUND);
+    if ((shop.kyc?.documents?.length || 0) >= 10) {
+        return errorResponse(res, 'You can upload at most 10 KYC documents. Please remove one first.', StatusCodes.BAD_REQUEST);
+    }
 
     let docUrl = null;
     let publicId = null;
