@@ -62,11 +62,11 @@ const QuotesScreen = ({ navigation }) => {
       ]);
 
       if (jobsRes.status === 'fulfilled' && jobsRes.value.data?.status === 'success') {
-        setJobs(jobsRes.value.data.data || []);
+        setJobs(Array.isArray(jobsRes.value.data.data) ? jobsRes.value.data.data : []);
       }
 
       if (ordersRes.status === 'fulfilled' && ordersRes.value.data?.status === 'success') {
-        setOrders(ordersRes.value.data.data || []);
+        setOrders(Array.isArray(ordersRes.value.data.data) ? ordersRes.value.data.data : []);
       }
     } catch (e) {
     } finally {

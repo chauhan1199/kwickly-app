@@ -287,7 +287,7 @@ const ShopOrderDetailScreen = ({ route, navigation }) => {
           <Text style={styles.statusEmoji}>
             {order.status === 'DELIVERED' ? '✅' : order.status === 'CANCELLED' ? '❌' : '📦'}
           </Text>
-          <Text style={styles.statusText}>{order.status.replace(/_/g, ' ')}</Text>
+          <Text style={styles.statusText}>{String(order.status || '').replace(/_/g, ' ')}</Text>
           <Text style={styles.statusTime}>
             Placed {new Date(order.createdAt).toLocaleString('en-IN', {
               month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
