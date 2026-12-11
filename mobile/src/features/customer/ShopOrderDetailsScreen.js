@@ -141,7 +141,7 @@ const ShopOrderDetailsScreen = ({ route, navigation }) => {
   }
 
   const o = {
-    id: order.orderNumber || `#${order._id.slice(-6).toUpperCase()}`,
+    id: order.orderNumber || `#${String(order._id || '').slice(-6).toUpperCase()}`,
     shop: order.shopId?.name || 'Shop',
     s: order.status,
     amt: Number(order.total ?? order.payment?.amount ?? 0).toFixed(2),
