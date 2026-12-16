@@ -35,7 +35,7 @@ const mockNotif = { notifications: [], unreadCount: 0, fetchNotifications: jest.
 jest.mock('../src/context/NotificationContext', () => ({ useNotifications: () => mockNotif, NotificationProvider: ({ children }) => children }));
 jest.mock('@react-navigation/native', () => {
   const actual = jest.requireActual('@react-navigation/native');
-  return { ...actual, useNavigation: () => mockNav, useRoute: () => ({ params: global.__routeParams || {}, key: 'k', name: 'Screen' }), useFocusEffect: (cb) => { const React = require('react'); React.useEffect(() => { const c = cb(); return typeof c === 'function' ? c : undefined; }, []); }, useIsFocused: () => true };
+  return { ...actual, useNavigation: () => mockNav, useRoute: () => ({ params: global.__routeParams || {}, key: 'k', name: 'Screen' }), useFocusEffect: (cb) => { const React = require('react'); React.useEffect(() => { const c = cb(); return typeof c === 'function' ? c : undefined; }, [cb]); }, useIsFocused: () => true };
 });
 jest.mock('../src/hooks/useSocket', () => ({ __esModule: true, default: () => ({ socket: null, connected: false }), useSocket: () => ({ socket: null, connected: false }) }));
 
