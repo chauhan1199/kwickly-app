@@ -176,7 +176,10 @@ const S = {}; // flow state
 const round2 = (n) => Math.round(n * 100) / 100;
 
 beforeAll(async () => {
-    mongoServer = await MongoMemoryServer.create({ instance: { dbName: 'kwickly_live_sync', launchTimeout: 60000 } });
+    mongoServer = await MongoMemoryServer.create({
+        instance: { dbName: 'kwickly_live_sync', launchTimeout: 60000 },
+        binary: { downloadTimeout: 300000 }
+    });
     await mongoose.connect(mongoServer.getUri(), { serverSelectionTimeoutMS: 30000 });
 
     // Real HTTP + real Socket.io wiring, exactly as server.js does it
@@ -213,7 +216,7 @@ beforeAll(async () => {
     A.worker2Sock = await connect(A.worker2Token);
     A.shopSock = await connect(A.shopOwnerToken);
     await sleep(300); // shop_<shopId> room join is an async DB lookup
-}, 120000);
+}, 300000);
 
 afterAll(async () => {
     for (const s of sockets) { try { s.disconnect(); } catch (_) {} }

@@ -54,7 +54,7 @@ const setup = async () => {
             launchTimeout: 60000
         },
         binary: {
-            downloadTimeout: 120
+            downloadTimeout: 120000
         }
     });
     const mongoUri = mongoServer.getUri();
