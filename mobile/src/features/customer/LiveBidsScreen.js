@@ -100,7 +100,7 @@ const LiveBidsScreen = ({ route, navigation }) => {
       }).catch(() => {});
       jobService.getQuotesForJob(jobId).then(res => {
         if (res.data?.status === 'success' && Array.isArray(res.data.data)) {
-          setBids(res.data.data);
+          setBids(Array.isArray(res.data.data) ? res.data.data : []);
         }
       }).catch(() => {});
     }, [jobId, navigation])
@@ -202,7 +202,7 @@ const LiveBidsScreen = ({ route, navigation }) => {
       try {
         const res = await jobService.getQuotesForJob(jobId);
         if (res.data?.status === 'success') {
-          setBids(res.data.data);
+          setBids(Array.isArray(res.data.data) ? res.data.data : []);
         }
       } catch (e) {
         console.warn('Failed to load bids');

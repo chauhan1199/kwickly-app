@@ -18,7 +18,7 @@ jest.mock('../helpers/redis.helper', () => ({
 const express = require('express');
 const request = require('supertest');
 // Real middleware — NOT mocked
-const { globalLimiter, authLimiter, otpSendLimiter } = require('../middleware/rateLimit.middleware');
+const { globalLimiter, authLimiter, otpSendLimiter, lookupLimiter } = require('../middleware/rateLimit.middleware');
 
 jest.setTimeout(120000);
 
@@ -103,5 +103,22 @@ describe('Rate Limiting (real middleware)', () => {
         expect(blocked).not.toBeNull();
         // Method does not reset the counter
         expect(total).toBeLessThanOrEqual(260);
+    });
+});
+
+describe('lookupLimiter (wallet recipient lookup)', () => {
+    it('allows 100 requests in test mode and blocks the 101st with 429', async () => {
+        const app = buildApp(lookupLimiter);
+        for (let i = 0; i < 100; i++) {
+            const ok = await request(app).post('/ping');
+            expect(ok.status).toBe(200);
+        }
+        const blocked = await request(app).post('/ping');
+        expect(blocked.status).toBe(429);
+        expect(blocked.body.message).toMatch(/too many lookups/i);
+    });
+
+    it('is exported by the real module', () => {
+        expect(typeof lookupLimiter).toBe('function');
     });
 });

@@ -10,7 +10,7 @@ const fs = require('fs');
 
 const ADB_PATH = 'C:\\Users\\chauh\\AppData\\Local\\Android\\Sdk\\platform-tools\\adb.exe';
 const MEDIA_DIR = 'C:\\Users\\chauh\\.gemini\\antigravity-ide\\brain\\b35f3468-3c76-48e5-a3d5-0f5a59107435\\.tempmediaStorage';
-const BACKEND_URL = 'https://kwickly-backend-r6zb.onrender.com/api/v1';
+const BACKEND_URL = (process.env.API_BASE_URL || 'http://localhost:5000/api/v1');
 
 if (!fs.existsSync(MEDIA_DIR)) {
     fs.mkdirSync(MEDIA_DIR, { recursive: true });
@@ -95,7 +95,7 @@ async function runLiveParallelSyncTest() {
     console.log('\n--- MODULE 1: AUTHENTICATION & SESSION ---');
     const loginRes = await request('/auth/login', {
         method: 'POST',
-        body: JSON.stringify({ email: 'admin@kwickly.com', password: 'admin123', role: 'ADMIN' })
+        body: JSON.stringify({ email: 'admin@kwickly.com', password: (process.env.ADMIN_PASSWORD || 'admin123'), role: 'ADMIN' })
     });
     adminToken = loginRes.data?.data?.token;
     recordStep(1, 'Admin Auth', 'LOGIN', loginRes.latency, loginRes.ok && !!adminToken, `Session generated (Token: ${adminToken?.slice(0, 15)}...)`);

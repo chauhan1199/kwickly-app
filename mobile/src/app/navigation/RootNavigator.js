@@ -95,12 +95,15 @@ const RootNavigator = () => {
               <Stack.Screen name="ShopApp" component={ShopTabs} />
               <Stack.Screen name="Chat" component={ChatScreen} />
             </Stack.Group>
-          ) : (
+          ) : userRole === 'WORKER' ? (
             /* WORKER — now has full tab navigator */
             <Stack.Group>
               <Stack.Screen name="WorkerApp" component={WorkerTabs} />
               <Stack.Screen name="Chat" component={ChatScreen} />
             </Stack.Group>
+          ) : (
+            /* Unknown / non-mobile role (e.g. ADMIN): never fall through to a role's app */
+            <Stack.Screen name="Auth" component={AuthStack} />
           )
         )}
       </Stack.Navigator>

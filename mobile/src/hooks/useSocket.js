@@ -39,6 +39,8 @@ const useSocket = (options = {}) => {
   const [isConnected, setIsConnected] = useState(false);
   const onEventRef = useRef(onEvent);
   const appState = useRef(AppState.currentState);
+  // Set on unmount so a getOrCreate() still awaiting the token cannot attach a socket afterwards (leak)
+  const unmountedRef = useRef(false);
 
   // Keep ref fresh without triggering reconnects
   useEffect(() => {
@@ -56,6 +58,7 @@ const useSocket = (options = {}) => {
     socketRef.current?.disconnect();
 
     const token = await AsyncStorage.getItem('userToken');
+    if (unmountedRef.current) return null;
 
     const socket = io(SOCKET_URL, {
       // Try websocket first, but fall back to long-polling: some mobile carriers
@@ -112,6 +115,7 @@ const useSocket = (options = {}) => {
   }, [role, userId, shopId]);
 
   useEffect(() => {
+    unmountedRef.current = false;
     getOrCreate();
     
     // Handle AppState changes (background/foreground) to prevent Ghost Workers
@@ -131,6 +135,7 @@ const useSocket = (options = {}) => {
     });
 
     return () => {
+      unmountedRef.current = true;
       subscription.remove();
       socketRef.current?.disconnect();
       socketRef.current = null;

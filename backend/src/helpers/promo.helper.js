@@ -67,4 +67,19 @@ async function claimPromoUse({ promo, userId, sessOpts = {} }) {
     }
 }
 
-module.exports = { claimPromoUse };
+/**
+ * Server-side eligibility that must hold at redemption time (the client-side validate call can
+ * be skipped, and its role is client-supplied). Returns a user-facing reason, or null if eligible.
+ * Only the unambiguous scoping rules are enforced here: start date and applicable roles.
+ */
+function promoIneligibleReason(promo, { role, now = new Date() } = {}) {
+    if (promo.startAt && new Date(promo.startAt) > now) {
+        return 'This promo code is not active yet';
+    }
+    if (Array.isArray(promo.applicableRoles) && promo.applicableRoles.length > 0 && !promo.applicableRoles.includes(role)) {
+        return 'This promo code is not available for your account type';
+    }
+    return null;
+}
+
+module.exports = { claimPromoUse, promoIneligibleReason };

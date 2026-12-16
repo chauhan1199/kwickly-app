@@ -81,7 +81,7 @@ const flattenSettings = (s) => ({
     feeThreshold: s.fees?.threshold !== undefined ? s.fees.threshold : 500,
     feePercentage: s.fees?.percentage !== undefined ? s.fees.percentage : 12,
     gstPercentage: s.fees?.gstPercentage || 18,
-    walletMinimum: s.wallet?.minimumBalance || 100,
+    walletMinimum: s.wallet?.minimumBalance ?? 100,
     topupPresets: (s.wallet?.topupPresets || [50, 100, 200, 500]).join(','),
     maxRadius: s.radius?.maxKm || 25,
     expansionIntervalMinutes: s.radius?.expansionIntervalMinutes || 1,

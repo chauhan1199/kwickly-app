@@ -120,7 +120,7 @@ async function run() {
             emailInput.dispatchEvent(new Event('input', { bubbles: true }));
             emailInput.dispatchEvent(new Event('change', { bubbles: true }));
 
-            nativeSetter.call(passwordInput, 'admin123');
+            nativeSetter.call(passwordInput, (process.env.ADMIN_PASSWORD || 'admin123'));
             passwordInput.dispatchEvent(new Event('input', { bubbles: true }));
             passwordInput.dispatchEvent(new Event('change', { bubbles: true }));
 

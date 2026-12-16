@@ -28,7 +28,7 @@ const activeUtrSubmissions = new Set();
 const atomicDeduct = async (userId, role, amount, session) => {
     const SettingsService = require('../settings/settings.service');
     const settings = await SettingsService.getAppSettings();
-    const minBalance = settings?.wallet?.minimumBalance || 100;
+    const minBalance = settings?.wallet?.minimumBalance ?? 100;
     const requiredTotal = amount + minBalance;
 
     if (role === 'SHOP' || role === 'SHOP_OWNER') {
@@ -852,7 +852,7 @@ exports.lookupRecipient = catchAsync(async (req, res) => {
         return errorResponse(res, 'You cannot transfer money to yourself', StatusCodes.BAD_REQUEST);
     }
 
-    const query = { phone: new RegExp(cleanPhone + '$') };
+    const query = { phone: new RegExp(cleanPhone + '$'), isDeleted: { $ne: true } };
     if (targetRole) query.role = targetRole.toUpperCase();
 
     const recipient = await Customer.findOne(query).select('name phone role profileImage').lean();
@@ -984,29 +984,47 @@ exports.transferWallet = catchAsync(async (req, res) => {
         throw creditErr;
     }
 
-    // Create Sender Debit Transaction
-    const senderTxn = await WalletTxn.create({
-        userId: sender._id,
-        type: 'TRANSFER_SENT',
-        amount: amountNum,
-        balance: senderNewBalance,
-        status: 'COMPLETED',
-        description: `P2P Transfer to ${recipient.name} (${cleanPhone})${note ? ' • ' + note : ''}`,
-        counterpartyId: recipient._id,
-        counterpartyName: recipient.name
-    });
+    // Create both ledger rows. The balances have already moved, so if either row cannot be
+    // written, reverse both balances (and any row that was written) rather than leaving money
+    // moved with no record.
+    let senderTxn, recipientTxn;
+    try {
+        // Create Sender Debit Transaction
+        senderTxn = await WalletTxn.create({
+            userId: sender._id,
+            type: 'TRANSFER_SENT',
+            amount: amountNum,
+            balance: senderNewBalance,
+            status: 'COMPLETED',
+            description: `P2P Transfer to ${recipient.name} (${cleanPhone})${note ? ' • ' + note : ''}`,
+            counterpartyId: recipient._id,
+            counterpartyName: recipient.name
+        });
 
-    // Create Recipient Credit Transaction
-    const recipientTxn = await WalletTxn.create({
-        userId: recipient._id,
-        type: 'TRANSFER_RECEIVED',
-        amount: amountNum,
-        balance: recipientNewBalance,
-        status: 'COMPLETED',
-        description: `P2P Transfer from ${sender.name}${note ? ' • ' + note : ''}`,
-        counterpartyId: sender._id,
-        counterpartyName: sender.name
-    });
+        // Create Recipient Credit Transaction
+        recipientTxn = await WalletTxn.create({
+            userId: recipient._id,
+            type: 'TRANSFER_RECEIVED',
+            amount: amountNum,
+            balance: recipientNewBalance,
+            status: 'COMPLETED',
+            description: `P2P Transfer from ${sender.name}${note ? ' • ' + note : ''}`,
+            counterpartyId: sender._id,
+            counterpartyName: sender.name
+        });
+    } catch (ledgerErr) {
+        logger.error(`[WalletTransfer] Ledger write failed, reversing transfer ${sender._id} -> ${recipient._id} (${amountNum}): ${ledgerErr.message}`);
+        const undo = [];
+        if (senderIsShop) undo.push(Shop.findOneAndUpdate({ ownerId: sender._id }, { $inc: { 'wallet.balance': amountNum } }));
+        else undo.push(Customer.findByIdAndUpdate(sender._id, { $inc: { 'wallet.balance': amountNum } }));
+        if (recipientIsShop) undo.push(Shop.findOneAndUpdate({ ownerId: recipient._id }, { $inc: { 'wallet.balance': -amountNum } }));
+        else undo.push(Customer.findByIdAndUpdate(recipient._id, { $inc: { 'wallet.balance': -amountNum } }));
+        if (senderTxn?._id) undo.push(WalletTxn.deleteOne({ _id: senderTxn._id }));
+        await Promise.allSettled(undo);
+        await delCache(`session:${sender._id}`);
+        await delCache(`session:${recipient._id}`);
+        return errorResponse(res, 'Transfer could not be completed. No money was moved.', StatusCodes.INTERNAL_SERVER_ERROR);
+    }
 
     // Invalidate session caches
     await delCache(`session:${sender._id}`);

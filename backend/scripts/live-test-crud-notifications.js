@@ -82,7 +82,7 @@ async function main() {
         // Admin Auth
         res = await axios.post(`${BASE_URL}/auth/login`, {
             phone: '9999999999',
-            password: 'admin123',
+            password: (process.env.ADMIN_PASSWORD || 'admin123'),
             role: 'ADMIN'
         });
         const adminToken = res.data.data.token;

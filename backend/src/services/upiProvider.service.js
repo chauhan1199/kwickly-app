@@ -80,7 +80,7 @@ const buildUpiDeeplink = async ({ amount, internalId, purpose, vpa: customVpa, p
     const cleanPayee = (config.payeeName || 'Kwickly PVT LTD').trim().replace(/\s+/g, ' ');
     const amtStr = Number(amount).toFixed(2);
     const idSuffix = String(internalId || Date.now()).slice(-8);
-    const txnRef = `KWIK${idSuffix}${Math.random().toString(36).slice(-4)}`.replace(/[^a-zA-Z0-9]/g, '').substring(0, 30);
+    const txnRef = `KWIK${idSuffix}${require('crypto').randomBytes(2).toString('hex')}`.replace(/[^a-zA-Z0-9]/g, '').substring(0, 30);
     const note = `Kwickly ${purpose || 'Payment'}`.replace(/[^a-zA-Z0-9 ]/g, '').trim().substring(0, 30);
 
     return `upi://pay?pa=${cleanVpa}&pn=${encodeURIComponent(cleanPayee)}&am=${amtStr}&cu=INR&tn=${encodeURIComponent(note)}&tr=${txnRef}`;

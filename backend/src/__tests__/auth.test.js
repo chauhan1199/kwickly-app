@@ -4,7 +4,7 @@ const { setup, teardown, clearCollections, createTestUser, generateToken } = req
 
 jest.mock('../middleware/rateLimit.middleware', () => {
     const passThrough = (req, res, next) => next();
-    return { globalLimiter: passThrough, authLimiter: passThrough, otpSendLimiter: passThrough };
+    return { globalLimiter: passThrough, authLimiter: passThrough, otpSendLimiter: passThrough, lookupLimiter: passThrough };
 });
 
 const { getCache, setCache, delCache } = require('../helpers/redis.helper');

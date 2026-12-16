@@ -18,7 +18,7 @@ const ShopOrder = require('../src/modules/shoporder/shoporder.model');
 const WalletTxn = require('../src/modules/wallet/wallet.model');
 const Payout = require('../src/modules/payout/payout.model');
 
-const BASE_URL = 'https://kwickly-backend-r6zb.onrender.com/api/v1';
+const BASE_URL = (process.env.API_BASE_URL || 'http://localhost:5000/api/v1');
 
 const log = (msg) => console.log(`[TEST] ${msg}`);
 const pass = (label) => console.log(`  ✅ PASS: ${label}`);
@@ -56,7 +56,7 @@ async function main() {
 
     // 3. Admin
     const adminRes = await axios.post(`${BASE_URL}/auth/login`, {
-        phone: '9999999999', password: 'admin123', role: 'ADMIN'
+        phone: '9999999999', password: (process.env.ADMIN_PASSWORD || 'admin123'), role: 'ADMIN'
     });
     const adminToken = adminRes.data.data.token;
     const admin = adminRes.data.data.user;

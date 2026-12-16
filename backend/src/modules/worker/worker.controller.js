@@ -46,11 +46,17 @@ exports.getStats = catchAsync(async (req, res) => {
     return successResponse(res, stats, 'Worker stats fetched');
 });
 
+const MAX_KYC_DOCUMENTS = 10;
+
 exports.updateKyc = catchAsync(async (req, res) => {
     const { documentType, documentName } = req.body;
     const validDocTypes = ['AADHAR', 'PAN', 'LICENSE', 'VOTER_ID', 'DRIVING_LICENSE', 'PASSPORT', 'OTHER'];
     const validatedDocType = validDocTypes.includes(documentType) ? documentType : 'OTHER';
     const user = await Customer.findById(req.user._id);
+    // Checked before any upload so a rejected request stores nothing.
+    if ((user.kyc?.documents?.length || 0) >= MAX_KYC_DOCUMENTS) {
+        return errorResponse(res, `You can upload at most ${MAX_KYC_DOCUMENTS} KYC documents. Please remove one first.`, StatusCodes.BAD_REQUEST);
+    }
 
     let docUrl = null;
     let publicId = null;

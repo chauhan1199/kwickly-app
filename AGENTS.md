@@ -23,7 +23,7 @@ Before writing any new code or modifying existing files, the agent must evaluate
 ## 🛡️ Non-Negotiable Architectural Invariants
 
 ### 1. Zero Business Logic Breakage (Flow & Role Preservation)
-The platform manages four distinct roles (`CUSTOMER`, `WORKER`, `SHOP`, `ADMIN`). Every lifecycle defined in [`docs/PRODUCT-FLOWS.md`](file:///d:/kwickly/11-4-26/docs/PRODUCT-FLOWS.md) must be strictly preserved:
+The platform manages four distinct roles (`CUSTOMER`, `WORKER`, `SHOP`, `ADMIN`). Every lifecycle defined in [`docs/PRODUCT-FLOWS.md`](./docs/PRODUCT-FLOWS.md) must be strictly preserved:
 
 * **Job Lifecycle State Machine**:
   `BROADCASTING → QUOTES_RECEIVED → ALLOCATED → ARRIVING → IN_PROGRESS → COMPLETED → PAID → CLOSED`
@@ -65,7 +65,7 @@ The Admin Panel (`/admin`) and Mobile App (`/mobile`) communicate with the same 
   - `shop_{shopId}`: `ORDER_PLACED`, `ORDER_STATUS`.
   - `job_{jobId}`: Chat messages (`SEND_MESSAGE` → `NEW_MESSAGE`).
 * **API Contract Integrity**: Never rename or drop fields in backend responses without updating both `/mobile/src/` screens and `/admin/src/` dashboard components simultaneously.
-* **Security & CORS**: Never tamper with `FIRST_PARTY_ORIGINS` or production URL configurations in [`backend/src/app.js`](file:///d:/kwickly/11-4-26/backend/src/app.js).
+* **Security & CORS**: Never tamper with `FIRST_PARTY_ORIGINS` or production URL configurations in [`backend/src/app.js`](./backend/src/app.js).
 
 ---
 

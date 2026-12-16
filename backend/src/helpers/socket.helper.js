@@ -3,6 +3,7 @@ const jwt = require('jsonwebtoken');
 const logger = require('./logger.helper');
 
 let io = null;
+const MAX_SOCKETS_PER_USER = 10;
 
 const initSocket = (server) => {
     try {
@@ -100,11 +101,19 @@ const initSocket = (server) => {
                 }
                 if (!user) {
                     const Customer = require('../modules/customer/customer.model');
-                    user = await Customer.findById(decoded.id).select('role isDeleted isSuspended').lean();
-                    if (user) await setCache(`session:${decoded.id}`, user, 86400).catch(() => {});
+                    // Same projection as auth.middleware — this key is shared, so a partial user here would strip phone/wallet/kyc from HTTP requests.
+                    user = await Customer.findById(decoded.id).select('-password').lean();
+                    if (user) { try { await setCache(`session:${decoded.id}`, user, 86400); } catch (_) { /* cache is best-effort */ } }
                 }
                 if (!user || user.isDeleted || user.isSuspended) {
                     return next(new Error('Account disabled or not found'));
+                }
+
+                // Cap simultaneous connections per account: every socket holds memory and room
+                // memberships, and one leaked/abused token could otherwise open thousands.
+                const existing = await io.in(`user_${decoded.id}`).fetchSockets();
+                if (existing.length >= MAX_SOCKETS_PER_USER) {
+                    return next(new Error('Too many active connections for this account'));
                 }
 
                 socket.userId = decoded.id;

@@ -52,7 +52,7 @@ const WorkerMyQuotesScreen = ({ navigation }) => {
       setRefreshing(true);
       const res = await jobService.getWorkerQuotes();
       if (res.data?.status === 'success') {
-        setQuotes(res.data.data || []);
+        setQuotes(Array.isArray(res.data.data) ? res.data.data : []);
       }
     } catch (e) {
       // Silently handle

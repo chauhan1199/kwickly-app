@@ -57,7 +57,7 @@ async function runAdminVerification() {
         console.log('>>> MODULE 1: Admin Authentication & Session <<<');
         const loginRes = await axios.post(`${BASE_URL}/auth/login`, {
             phone: '9999999999',
-            password: 'admin123',
+            password: (process.env.ADMIN_PASSWORD || 'admin123'),
             role: 'ADMIN'
         });
         adminToken = loginRes.data.data?.token || loginRes.data.token;

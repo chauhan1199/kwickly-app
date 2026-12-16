@@ -84,6 +84,14 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 109
         versionName "1.9.25"
+        // Google Maps key is injected at build time (never committed). Provide it via the
+        // GOOGLE_MAPS_API_KEY env var or ~/.gradle/gradle.properties, and restrict the key in
+        // Google Cloud to this package name + signing SHA-1.
+        def mapsKey = System.getenv('GOOGLE_MAPS_API_KEY') ?: project.findProperty('GOOGLE_MAPS_API_KEY')?.toString() ?: ''
+        if (!mapsKey) {
+            logger.warn('GOOGLE_MAPS_API_KEY is not set - maps will not render in this build.')
+        }
+        manifestPlaceholders = [googleMapsApiKey: mapsKey]
         ndk {
             abiFilters "armeabi-v7a", "arm64-v8a"
         }

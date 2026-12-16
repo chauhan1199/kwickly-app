@@ -60,7 +60,7 @@ Kwickly is an enterprise-grade, high-concurrency hyperlocal marketplace ecosyste
 | **REST API Server** | Render Cloud (Dockerized Linux Container) | `https://kwickly-backend-r6zb.onrender.com` | `/backend` |
 | **WebSocket Engine** | Socket.io over SSL / WSS | `wss://kwickly-backend-r6zb.onrender.com` | `/backend/src/sockets` |
 | **Admin Web Panel** | Vercel Edge SPA Network | `https://kwickly-app.vercel.app` | `/admin` |
-| **Primary Database** | MongoDB Atlas (Replica Set) | `mongodb+srv://kwickly:***@kwickly.bzvkcwl.mongodb.net/kwickly` | Managed Atlas |
+| **Primary Database** | MongoDB Atlas (Replica Set) | `MONGO_URI` (set in the host environment, not committed) | Managed Atlas |
 | **Distributed Cache** | Upstash Cloud Redis Cluster | `rediss://default:***@shining-bobcat-163376.upstash.io:6379` | Managed Upstash |
 | **Android APK** | Universal Release APK | Checked into root / built via `./gradlew assembleRelease` | `/mobile` |
 

@@ -9,7 +9,7 @@
 ## 📌 Master Architecture Document
 
 For the complete, exhaustive architectural manual covering all 24 backend modules, 22 admin modules, mobile screens, state machines, cron engines, and zero-trust financial ledgers, refer to:
-👉 [**KWICKLY-MASTER-SYSTEM-DOCUMENTATION.md**](file:///d:/kwickly/11-4-26/docs/KWICKLY-MASTER-SYSTEM-DOCUMENTATION.md)
+👉 [**KWICKLY-MASTER-SYSTEM-DOCUMENTATION.md**](docs/KWICKLY-MASTER-SYSTEM-DOCUMENTATION.md)
 
 ---
 

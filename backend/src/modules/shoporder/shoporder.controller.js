@@ -221,6 +221,12 @@ exports.placeOrder = catchAsync(async (req, res) => {
                 await rollbackOrAbort();
                 return errorResponse(res, 'Promo code expired', StatusCodes.BAD_REQUEST);
             }
+            const { promoIneligibleReason } = require('../../helpers/promo.helper');
+            const ineligible = promoIneligibleReason(promo, { role: req.user.role });
+            if (ineligible) {
+                await rollbackOrAbort();
+                return errorResponse(res, ineligible, StatusCodes.BAD_REQUEST);
+            }
             if (promo.maxUsesTotal && promo.usesCount >= promo.maxUsesTotal) {
                 await rollbackOrAbort();
                 return errorResponse(res, 'Promo code usage limit reached', StatusCodes.BAD_REQUEST);
@@ -326,7 +332,7 @@ exports.placeOrder = catchAsync(async (req, res) => {
         // Use timestamp + random to avoid collisions from countDocuments() race conditions
         const now = new Date();
         const ts = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
-        const rand = Math.random().toString(36).substring(2, 6).toUpperCase();
+        const rand = crypto.randomBytes(3).toString('hex').toUpperCase();
         const orderNumber = `ORD-${ts}-${rand}`;
 
         // Format deliverySlot

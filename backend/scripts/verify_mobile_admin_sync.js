@@ -15,7 +15,7 @@ async function verifySync() {
         console.log('1. Logging in as Admin...');
         const adminLogin = await axios.post(`${API_BASE}/auth/login`, {
             email: 'admin@kwickly.com',
-            password: 'admin123'
+            password: (process.env.ADMIN_PASSWORD || 'admin123')
         });
         const adminToken = adminLogin.data.token || adminLogin.data.data.token;
         const adminHeaders = { headers: { Authorization: `Bearer ${adminToken}` } };

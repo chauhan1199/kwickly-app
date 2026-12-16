@@ -64,7 +64,7 @@ async function runBrowserTestSuite() {
         console.log('Step 2: Authenticating as Admin (admin@kwickly.com)...');
         await page.waitForSelector('input[type="email"]', { timeout: 10000 });
         await page.type('input[type="email"]', 'admin@kwickly.com');
-        await page.type('input[type="password"]', 'admin123');
+        await page.type('input[type="password"]', (process.env.ADMIN_PASSWORD || 'admin123'));
 
         await Promise.all([
             page.waitForNavigation({ waitUntil: 'networkidle2', timeout: 35000 }).catch(() => {}),

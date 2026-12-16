@@ -33,6 +33,9 @@ const hideOtpsFor = (doc, role) => {
     return { ...job, security };
 };
 
+const ARRIVAL_OTP_MAX_ATTEMPTS = 10;       // wrong/total start attempts allowed per job per window
+const ARRIVAL_OTP_BLOCK_SECONDS = 60 * 60;
+
 const timingSafeEqual = (a, b) => {
     if (typeof a !== 'string' || typeof b !== 'string') return false;
     const bufA = Buffer.from(a);
@@ -96,7 +99,7 @@ exports.createJob = catchAsync(async (req, res) => {
         const msg = settings.maintenance.message || 'The platform is currently undergoing maintenance. Please try again later.';
         return errorResponse(res, msg, StatusCodes.SERVICE_UNAVAILABLE);
     }
-    const minBalance = settings?.wallet?.minimumBalance || 100;
+    const minBalance = settings?.wallet?.minimumBalance ?? 100;
 
     // Initial radius is the first round or maxKm
     const initialRadiusKm = settings?.radius?.rounds?.[0]?.maxKm || settings?.radius?.maxKm || 25;
@@ -338,7 +341,9 @@ exports.getAvailableJobs = catchAsync(async (req, res) => {
     const SettingsService = require('../settings/settings.service');
     const settings = await SettingsService.getAppSettings();
     const freeTrialDays = settings?.subscription?.freeTrialDays || 14;
-    const isFallbackTrialActive = worker.createdAt && new Date(worker.createdAt).getTime() + freeTrialDays * 24 * 60 * 60 * 1000 > now.getTime();
+    // The registration-based fallback only applies while the trial has not been consumed/ended by an
+    // admin or a plan purchase (isTrial === false), otherwise an expired plan would still work for new accounts.
+    const isFallbackTrialActive = worker.subscription?.isTrial !== false && worker.createdAt && new Date(worker.createdAt).getTime() + freeTrialDays * 24 * 60 * 60 * 1000 > now.getTime();
 
     const isSubscriptionValid = isTrialActive || isPaidSubActive || isFallbackTrialActive;
 
@@ -351,7 +356,7 @@ exports.getAvailableJobs = catchAsync(async (req, res) => {
     }
 
     // ── Criteria 6: Wallet balance ──────────────────────────────────────────────
-    const minBalance = settings?.wallet?.minimumBalance || 100;
+    const minBalance = settings?.wallet?.minimumBalance ?? 100;
     if ((worker.wallet?.balance || 0) < minBalance) {
         return errorResponse(
             res,
@@ -501,6 +506,17 @@ exports.startJob = catchAsync(async (req, res) => {
         return errorResponse(res, 'Job cannot be started in this status', StatusCodes.BAD_REQUEST);
     }
     if (job.security?.arrivalOtp != null) {
+        // The 4-digit arrival OTP is the only real proof the worker is on site (the GPS
+        // position comes from the worker's own device), so wrong guesses are capped per job.
+        // The counter is incremented atomically BEFORE the comparison so parallel guesses
+        // cannot all slip under the limit.
+        const { incrCache } = require('../../helpers/redis.helper');
+        const attempts = typeof incrCache === 'function'
+            ? await incrCache(`job_start_attempts:${job._id}`, ARRIVAL_OTP_BLOCK_SECONDS)
+            : 0;
+        if (attempts > ARRIVAL_OTP_MAX_ATTEMPTS) {
+            return errorResponse(res, 'Too many incorrect OTP attempts for this job. Please try again later or contact support.', StatusCodes.TOO_MANY_REQUESTS);
+        }
         if (!arrivalOtp || !timingSafeEqual(job.security.arrivalOtp, arrivalOtp)) {
             return errorResponse(res, 'Invalid Arrival OTP', StatusCodes.BAD_REQUEST);
         }
@@ -592,10 +608,11 @@ exports.completeJob = catchAsync(async (req, res) => {
 // given back (restorePromoUsage) if the payment does not go through.
 const claimJobPromo = async ({ job, promoCode, userId }) => {
     const { Promotion } = require('../promotion/promotion.model');
-    const { claimPromoUse } = require('../../helpers/promo.helper');
+    const { claimPromoUse, promoIneligibleReason } = require('../../helpers/promo.helper');
     const promo = await Promotion.findOne({ code: promoCode.toUpperCase(), isActive: true }).lean();
     let promoDiscount = 0;
-    if (promo && (!promo.endAt || new Date(promo.endAt) > new Date())) {
+    const customerRole = 'CUSTOMER'; // only the customer pays for a job
+    if (promo && (!promo.endAt || new Date(promo.endAt) > new Date()) && !promoIneligibleReason(promo, { role: customerRole })) {
         const amount = job.payment?.amount || 0;
         if (amount >= (promo.minOrderAmount || 0)) {
             if (promo.type === 'FLAT_DISCOUNT') promoDiscount = promo.value;
