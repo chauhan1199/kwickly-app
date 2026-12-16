@@ -147,27 +147,14 @@ export default function AdminUsers() {
         )}
       </div>
 
-      {/* Permissions Card */}
+      {/* Access level */}
       <div className="card" style={{ padding: 28 }}>
         <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--mid)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: 12 }}>
-          Current Permissions
+          Administrator Access
         </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          {[
-            'Dashboard', 'Customers', 'Workers', 'Shops', 'Jobs', 'KYC Queue', 'Categories',
-            'Payouts', 'Subscriptions', 'Disputes', 'Suggestions', 'Notifications',
-            'Reports', 'Ledger', 'Settings',
-          ].map(p => (
-            <span key={p} style={{
-              display: 'flex', alignItems: 'center', gap: 4,
-              background: 'var(--success-light)', color: '#14532D',
-              border: '1px solid #86EFAC', borderRadius: 6,
-              padding: '3px 10px', fontSize: 12, fontWeight: 600
-            }}>
-              ✓ {p}
-            </span>
-          ))}
-        </div>
+        <p style={{ color: 'var(--mid)', fontFamily: 'var(--font-body)', fontSize: 13, lineHeight: 1.6, margin: 0 }}>
+          This account uses the platform ADMIN role. Administrative routes are protected by that role; access is not configured separately for each module.
+        </p>
       </div>
     </div>
   )

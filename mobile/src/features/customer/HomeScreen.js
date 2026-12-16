@@ -70,6 +70,8 @@ const HomeScreen = ({ navigation }) => {
   const [activeShopOrders, setActiveShopOrders] = useState([]);
   const [categories, setCategories] = useState([]);
   const [shops, setShops] = useState([]);
+  const dataCountsRef = React.useRef({ categories: 0, shops: 0 });
+  dataCountsRef.current = { categories: categories.length, shops: shops.length };
   const [searchQuery, setSearchQuery] = useState('');
   const [promos, setPromos] = useState([]);
   const [homeBanners, setHomeBanners] = useState([]);
@@ -147,7 +149,7 @@ const HomeScreen = ({ navigation }) => {
       if (isManual) {
         setRefreshing(true);
       }
-      setInitialLoading((prev) => (categories.length === 0 && shops.length === 0 ? true : false));
+      setInitialLoading(dataCountsRef.current.categories === 0 && dataCountsRef.current.shops === 0);
 
       const params = hasUserLocation ? { limit: 10, lng: userLng, lat: userLat } : { limit: 10 };
 

@@ -67,7 +67,7 @@ const ShopDetailScreen = ({ route, navigation }) => {
   useEffect(() => {
     fetchShopAndProducts();
     if (fetchCart) fetchCart();
-  }, [shopId]);
+  }, [fetchShopAndProducts, fetchCart]);
 
   const handleBack = () => {
     navigation.goBack();

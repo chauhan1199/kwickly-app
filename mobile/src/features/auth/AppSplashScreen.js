@@ -207,7 +207,8 @@ const AppSplashScreen = ({ navigation }) => {
       clearTimeout(timer);
       clearTimeout(ring2Timer);
     };
-  }, [isLoading, userToken, navigation]);
+  }, [isLoading, userToken, navigation, footerOpacity, logoBreath, logoOpacity, logoScale, orb1Anim, orb2Anim,
+    progressAnim, pulseRing1, pulseRing2, pulseRingOpacity1, pulseRingOpacity2, taglineOpacity, textOpacity, textTranslateY]);
 
   const progressWidth = progressAnim.interpolate({
     inputRange: [0, 1],

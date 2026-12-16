@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { 
   View, 
   Text, 
@@ -47,6 +47,8 @@ const ShopScreen = ({ navigation }) => {
   const { user } = useAuth();
   const [filter, setFilter] = useState('All');
   const [shops, setShops] = useState([]);
+  const shopsRef = useRef(shops);
+  shopsRef.current = shops;
   const [banners, setBanners] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -153,7 +155,7 @@ const ShopScreen = ({ navigation }) => {
         setShops(mappedShops);
         AsyncStorage.setItem('kwickly_cache_shops', JSON.stringify(mappedShops)).catch(() => {});
       } else {
-        if (shops.length === 0) {
+        if (shopsRef.current.length === 0) {
           setDebugError(shopsResult.reason?.response?.data?.message || shopsResult.reason?.message || 'Failed to fetch shops');
         }
       }
@@ -169,7 +171,7 @@ const ShopScreen = ({ navigation }) => {
       }
 
     } catch (error) {
-      if (shops.length === 0) {
+      if (shopsRef.current.length === 0) {
         setDebugError(error.response?.data?.message || error.message);
       }
     } finally {

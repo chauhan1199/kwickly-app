@@ -31,10 +31,13 @@ const WorkerNavigateJobScreen = ({ route, navigation }) => {
 
   const { jobId, job: initialJob, quoteAmount } = route.params || {};
   const [currentJob, setCurrentJob] = useState(initialJob || null);
+  const currentJobRef = useRef(currentJob);
+  currentJobRef.current = currentJob;
   const targetJobId = currentJob?._id || initialJob?._id || jobId;
 
   useEffect(() => {
-    if (targetJobId && (!currentJob || !currentJob.location?.coordinates)) {
+    const loadedJob = currentJobRef.current;
+    if (targetJobId && (!loadedJob || !loadedJob.location?.coordinates)) {
       jobService.getJobById(targetJobId).then(res => {
         if (res.data?.data) setCurrentJob(res.data.data);
       }).catch(() => {});

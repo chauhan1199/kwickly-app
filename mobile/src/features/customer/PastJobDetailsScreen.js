@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { 
   View, 
   Text, 
@@ -45,13 +45,7 @@ const PastJobDetailsScreen = ({ route, navigation }) => {
   const [error, setError] = useState(null);
   const [sharingReceipt, setSharingReceipt] = useState(false);
 
-  useEffect(() => {
-    if (resolvedJobId) {
-      fetchJobDetails();
-    }
-  }, [resolvedJobId]);
-
-  const fetchJobDetails = async () => {
+  const fetchJobDetails = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
@@ -68,7 +62,11 @@ const PastJobDetailsScreen = ({ route, navigation }) => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [resolvedJobId]);
+
+  useEffect(() => {
+    if (resolvedJobId) fetchJobDetails();
+  }, [resolvedJobId, fetchJobDetails]);
 
   const styles = createStyles(theme, isDarkMode, insets);
 

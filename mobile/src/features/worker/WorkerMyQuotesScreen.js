@@ -35,6 +35,7 @@ const STATUS_CONFIG = {
   REJECTED:  { label: 'Rejected', color: '#EF4444', bg: '#FEF2F2', icon: XCircle      },
   WITHDRAWN: { label: 'Withdrawn',color: '#64748B', bg: '#F1F5F9', icon: XCircle      },
 };
+const QUOTE_FILTERS = { All: null, Pending: 'PENDING', Accepted: 'ACCEPTED', Rejected: 'REJECTED' };
 
 const WorkerMyQuotesScreen = ({ navigation }) => {
   const { theme, isDarkMode } = useTheme();
@@ -90,8 +91,6 @@ const WorkerMyQuotesScreen = ({ navigation }) => {
     );
   };
 
-  const filterMap = { All: null, Pending: 'PENDING', Accepted: 'ACCEPTED', Rejected: 'REJECTED' };
-
   const filtered = useMemo(() => {
     return quotes.filter(b => {
       if (searchQuery.trim()) {
@@ -100,7 +99,7 @@ const WorkerMyQuotesScreen = ({ navigation }) => {
         const cust = b.jobId?.customerId?.name?.toLowerCase() || '';
         if (!cat.includes(q) && !cust.includes(q)) return false;
       }
-      const f = filterMap[activeFilter];
+      const f = QUOTE_FILTERS[activeFilter];
       return f ? b.status === f : true;
     });
   }, [quotes, searchQuery, activeFilter]);

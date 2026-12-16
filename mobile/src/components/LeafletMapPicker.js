@@ -278,7 +278,7 @@ export default function LeafletMapPicker({
         webViewRef.current.injectJavaScript(`if (window.centerToCoords) { window.centerToCoords(${nLat}, ${nLng}); } true;`);
       }
     }
-  }, [latitude, longitude]);
+  }, [latitude, longitude, coords.lat, coords.lng]);
 
   // Leaflet HTML Canvas: built once from the initial centre. Later moves go through
   // injectJavaScript (centerToCoords) so dragging never reloads the WebView or resets zoom.

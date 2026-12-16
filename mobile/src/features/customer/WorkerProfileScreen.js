@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { 
   View, 
   Text, 
@@ -44,6 +44,8 @@ const WorkerProfileScreen = ({ route, navigation }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [selectedCatIndex, setSelectedCatIndex] = useState(0);
   const [selectedSubcategory, setSelectedSubcategory] = useState('');
+  const selectedSubcategoryRef = useRef(selectedSubcategory);
+  selectedSubcategoryRef.current = selectedSubcategory;
 
   const workerId = worker?.id || worker?._id;
 
@@ -92,7 +94,7 @@ const WorkerProfileScreen = ({ route, navigation }) => {
   const w = workerData;
 
   // Extract structured dynamic services with images
-  const servicesList = (w.services || [])
+  const servicesList = useMemo(() => (w.services || [])
     .filter(s => s && s.isActive !== false)
     .map(s => {
       const catName = s.categoryName || s.category?.name || (typeof s === 'string' ? s : 'General Service');
@@ -115,7 +117,7 @@ const WorkerProfileScreen = ({ route, navigation }) => {
       const basePrice = getCategoryStartingPrice(s.category) || getCategoryStartingPrice(matchedCategory) || w.price || null;
       const desc = s.category?.description || matchedCategory?.description || '';
       return { catName, catIcon, catImageUrl, subs, subcategoriesWithData, basePrice, desc };
-    });
+    }), [w.services, allCategories, w.price]);
 
   const primaryService = servicesList[0] || {
     catName: w.cat || 'Professional Services',
@@ -139,11 +141,11 @@ const WorkerProfileScreen = ({ route, navigation }) => {
           return;
         }
       }
-      if (!selectedSubcategory) {
+      if (!selectedSubcategoryRef.current) {
         setSelectedSubcategory(servicesList[0]?.subs[0] || 'General Service');
       }
     }
-  }, [servicesList.length, route.params]);
+  }, [servicesList, route.params]);
 
   // All hooks above run on every render; only now is it safe to bail out
   if (!worker) return null;

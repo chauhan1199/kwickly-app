@@ -101,7 +101,7 @@ const UpiPaymentWaitingModal = ({
     pulse.start();
 
     return () => pulse.stop();
-  }, [visible, initialStep]);
+  }, [visible, initialStep, pulseAnim]);
 
   const handleTriggerSuccess = useCallback((data) => {
     setStep('SUCCESS');

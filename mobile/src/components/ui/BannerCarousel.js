@@ -46,7 +46,7 @@ const BannerCarousel = ({
     }, autoPlayInterval);
 
     return () => clearInterval(interval);
-  }, [banners?.length, autoPlayInterval, itemWidth]);
+  }, [banners, autoPlayInterval, itemWidth]);
 
   const handleScroll = (event) => {
     const offsetX = event.nativeEvent.contentOffset.x;

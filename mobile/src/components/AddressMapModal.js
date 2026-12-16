@@ -121,6 +121,7 @@ export const AddressMapModal = ({
   const geocodeTimeoutRef = useRef(null);
   // True once the centre is a real location (saved coords, a map drag, a search result or a GPS fix)
   const [pinPlaced, setPinPlaced] = useState(false);
+  const fetchGPSLocationRef = useRef(null);
 
   // Initialize or reset form when opened
   useEffect(() => {
@@ -164,7 +165,7 @@ export const AddressMapModal = ({
         setPincode('');
         setFormattedAddress('');
         // Automatically attempt GPS on fresh modal open
-        fetchGPSLocation(false);
+        fetchGPSLocationRef.current?.(false);
       }
     }
   }, [visible, initialData]);
@@ -538,6 +539,7 @@ export const AddressMapModal = ({
       setIsLocatingGPS(false);
     }
   };
+  fetchGPSLocationRef.current = fetchGPSLocation;
 
   // Validate and submit address
   const handleSaveAddress = async () => {

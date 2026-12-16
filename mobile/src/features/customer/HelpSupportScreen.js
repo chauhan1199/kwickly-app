@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { 
   View, 
   Text, 
@@ -32,11 +32,7 @@ const HelpSupportScreen = ({ navigation }) => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  useEffect(() => {
-    fetchFaqs();
-  }, [role]);
-
-  const fetchFaqs = async (isPullToRefresh = false) => {
+  const fetchFaqs = useCallback(async (isPullToRefresh = false) => {
     try {
       if (isPullToRefresh) setRefreshing(true);
       else setLoading(true);
@@ -66,7 +62,11 @@ const HelpSupportScreen = ({ navigation }) => {
       setLoading(false);
       setRefreshing(false);
     }
-  };
+  }, [role]);
+
+  useEffect(() => {
+    fetchFaqs();
+  }, [fetchFaqs]);
 
   // Filter FAQs by selected topic if clicked
   const filteredFaqs = faqs.filter(faq => {

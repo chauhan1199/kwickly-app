@@ -114,7 +114,7 @@ const CustomerWalletScreen = ({ navigation }) => {
     }
   });
 
-  const fetchWallet = async (isManual = false) => {
+  const fetchWallet = useCallback(async (isManual = false) => {
     try {
       if (isManual) setLoading(true);
       const res = await walletService.getWallet();
@@ -132,13 +132,13 @@ const CustomerWalletScreen = ({ navigation }) => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [user?.wallet?.balance]);
 
   useFocusEffect(
     useCallback(() => {
       fetchWallet(false);
       if (fetchUser) fetchUser();
-    }, [])
+    }, [fetchWallet, fetchUser])
   );
 
   const isCredit = (t) => ['JOB_CREDIT', 'ORDER_CREDIT', 'REFUND', 'REFERRAL_BONUS', 'TOPUP', 'TRANSFER_RECEIVED'].includes(t.type)
