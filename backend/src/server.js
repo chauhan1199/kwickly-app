@@ -20,6 +20,7 @@ const { startCronEngine } = require('./workers/cronEngine');
 const { startSubscriptionCron } = require('./cron/subscription.cron');
 const { startKeepAlive } = require('./helpers/keepAlive.helper');
 const logger = require('./helpers/logger.helper');
+const { auditEnvironment } = require('./helpers/envAudit.helper');
 
 const PORT = process.env.PORT || 5000;
 const server = http.createServer(app);
@@ -36,6 +37,7 @@ const seedData = require('./helpers/seeder.helper');
 // Initialize DB and start server
 const startServer = async () => {
     try {
+        auditEnvironment().forEach((w) => logger.warn(`[Config] ${w}`));
         await connectDB();
 
         // Only seed in development, never in production

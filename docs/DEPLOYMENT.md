@@ -130,3 +130,28 @@ curl -s https://kwickly-app.vercel.app/ | grep assets/
 Then in the panel: log in → Dashboard loads stats → Wallets lists pending UPI
 top-ups. In the app: OTP login → home categories load → place a job and confirm
 a worker device receives the `NEW_JOB_ALERT` push/socket event.
+
+---
+
+## 5. Go-live env checklist
+
+Everything below is configured through environment variables (Render → Environment)
+— no code change needed. On every boot the server logs a `[Config]` warning for each
+item that is unsafe or incomplete (values are never logged), so check Render → Logs
+after a deploy.
+
+| Must be… | Variable |
+|----------|----------|
+| **unset** | `DEV_STATIC_OTP` (makes every OTP the same fixed code) |
+| `production` | `NODE_ENV` |
+| `true` + one provider key | `ENABLE_REAL_SMS` with `FAST2SMS_API_KEY` or `MSG91_AUTH_KEY` or `TWILIO_*` |
+| set (long random) | `JWT_SECRET` (32+ chars), `UPI_PROVIDER_WEBHOOK_SECRET` |
+| set, not `admin123` | `ADMIN_DEFAULT_PASSWORD` |
+| set (all three) | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` |
+| set | `REDIS_URL` (otherwise run exactly one instance) |
+| your admin site only | `ALLOWED_ORIGINS` (never `*`) |
+
+Not used by the backend and safe to delete: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`
+(payments are UPI-only). The UPI ID customers pay is edited in Admin → Platform Wallet.
+Google Maps for the Android app is a **build-time** key (`GOOGLE_MAPS_API_KEY`, see
+`mobile/.env.example`), not a Render variable.
