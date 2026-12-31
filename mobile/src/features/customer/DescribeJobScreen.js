@@ -1,12 +1,9 @@
 import React, { useState, useCallback } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   SafeAreaView,
   ScrollView,
-  TouchableOpacity,
-  TextInput,
   StatusBar,
   Modal,
   ActivityIndicator,
@@ -17,6 +14,10 @@ import {
   DeviceEventEmitter,
   KeyboardAvoidingView,
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import IsoIcon from '../../components/iso/IsoIcon';
+import { TouchableOpacity } from '../../components/ui/Touchable';
+import { TextInput } from '../../components/ui/TextField';
 import { useFocusEffect } from '@react-navigation/native';
 import { launchImageLibrary, launchCamera } from 'react-native-image-picker';
 import { useTheme } from '../../context/ThemeContext';
@@ -529,10 +530,10 @@ const DescribeJobScreen = ({ route, navigation }) => {
   };
 
   const timeSlots = [
-    { id: 'urgent',    icon: '⚡', label: 'Urgent / ASAP', sub: 'Within 1-2 hrs' },
-    { id: 'morning',   icon: '🌅', label: 'Morning',       sub: '8 AM – 12 PM', endHour: 12 },
-    { id: 'afternoon', icon: '☀️',  label: 'Afternoon',     sub: '12 PM – 4 PM', endHour: 16 },
-    { id: 'evening',   icon: '🌆', label: 'Evening',        sub: '4 PM – 8 PM',  endHour: 20 },
+    { id: 'urgent',    icon: 'bolt', label: 'Urgent / ASAP', sub: 'Within 1-2 hrs' },
+    { id: 'morning',   icon: 'sunrise', label: 'Morning',       sub: '8 AM – 12 PM', endHour: 12 },
+    { id: 'afternoon', icon: 'sun',  label: 'Afternoon',     sub: '12 PM – 4 PM', endHour: 16 },
+    { id: 'evening',   icon: 'moon', label: 'Evening',        sub: '4 PM – 8 PM',  endHour: 20 },
   ];
 
   // A slot that has already ended today can't be booked for today
@@ -605,8 +606,8 @@ const DescribeJobScreen = ({ route, navigation }) => {
                 <Image source={{ uri: selectedWorker.profileImage }} style={styles.preferredWorkerAvatar} />
               ) : (
                 <View style={styles.preferredWorkerAvatarPlaceholder}>
-                  <Text style={styles.preferredWorkerAvatarText}>
-                    {selectedWorker.name ? selectedWorker.name.trim().charAt(0).toUpperCase() : 'P'}
+                  <Text initial style={styles.preferredWorkerAvatarText}>
+                    {selectedWorker.name || 'P'}
                   </Text>
                 </View>
               )}
@@ -636,10 +637,9 @@ const DescribeJobScreen = ({ route, navigation }) => {
           style={[styles.textArea, descriptionError ? styles.inputError : null]}
           multiline
           numberOfLines={4}
-          value={description}
+          translated value={description}
           onChangeText={t => { setDescription(t); if (descriptionError) setDescriptionError(''); }}
-          placeholder="E.g. AC not cooling, makes loud noise… (min 10 characters)"
-          placeholderTextColor={theme.colors.textDim}
+          placeholder="e.g. AC not cooling, makes a loud noise (min 10 characters)"
           textAlignVertical="top"
           maxLength={500}
         />
@@ -767,8 +767,9 @@ const DescribeJobScreen = ({ route, navigation }) => {
                   style={[styles.addrChip, addressType === type && styles.addrChipActive]}
                   onPress={() => switchAddressChip(type)}
                 >
+                  <IsoIcon name={type === 'Home' ? 'home' : type === 'Office' ? 'office' : 'location'} size={20} style={{ marginRight: 6 }} />
                   <Text style={[styles.addrChipText, addressType === type && styles.addrChipTextActive]}>
-                    {type === 'Home' ? '🏠' : type === 'Office' ? '🏢' : '➕'} {type}
+                    {type}
                   </Text>
                 </TouchableOpacity>
               ))}
@@ -777,10 +778,9 @@ const DescribeJobScreen = ({ route, navigation }) => {
             {/* Address Text Input */}
             <TextInput
               style={[styles.addressInput, addressError ? styles.inputError : null]}
-              value={address}
+              translated value={address}
               onChangeText={t => { setAddress(t); if (addressError) setAddressError(''); }}
               placeholder="Enter service address…"
-              placeholderTextColor={theme.colors.textDim}
               multiline
             />
           </>
@@ -802,8 +802,9 @@ const DescribeJobScreen = ({ route, navigation }) => {
         {/* ── Preferred Date ── */}
         <Text style={[styles.label, { marginTop: 14 }]}>Preferred date</Text>
         <TouchableOpacity style={styles.dateField} onPress={() => setShowDatePicker(true)}>
-          <Text style={styles.dateFieldText}>
-            📅  {preferredDate.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' })}
+          <IsoIcon name="calendar" size={26} style={{ marginRight: 10 }} />
+          <Text style={[styles.dateFieldText, { flex: 1 }]}>
+            {preferredDate.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' })}
           </Text>
           <Text style={styles.dateFieldChevron}>›</Text>
         </TouchableOpacity>
@@ -822,7 +823,7 @@ const DescribeJobScreen = ({ route, navigation }) => {
                 disabled={over}
                 activeOpacity={0.8}
               >
-                <Text style={{ fontSize: 22 }}>{slot.icon}</Text>
+                <IsoIcon name={slot.icon} size={36} />
                 <Text style={[styles.timeLabel, active && { color: PURPLE }]}>{slot.label}</Text>
                 <Text style={styles.timeSub}>{slot.sub}</Text>
               </TouchableOpacity>
@@ -844,11 +845,10 @@ const DescribeJobScreen = ({ route, navigation }) => {
             onChangeText={setBudget}
             keyboardType="numeric"
             placeholder="e.g. 500 (or leave empty for open bids)"
-            placeholderTextColor={theme.colors.textDim}
           />
         </View>
         <Text style={styles.budgetHint}>
-          💡 Leave empty if you want nearby workers to provide their best custom quotes.
+          Leave empty if you want nearby workers to provide their best custom quotes.
         </Text>
 
         {/* ── Global submit error ── */}
@@ -884,7 +884,7 @@ const DescribeJobScreen = ({ route, navigation }) => {
               </View>
             ) : (
               <Text style={styles.submitBtnText}>
-                {selectedWorker ? `🚀 Book ${selectedWorker.name?.split(' ')[0]}` : '🚀 Post Job · Get Bids'}
+                {selectedWorker ? `Book ${selectedWorker.name?.split(' ')[0]}` : 'Post Job · Get Bids'}
               </Text>
             )}
           </LinearGradient>
@@ -916,7 +916,7 @@ const DescribeJobScreen = ({ route, navigation }) => {
             {/* Emulator / fresh-device tip */}
             <View style={styles.actionTipBox}>
               <Text style={styles.actionTipText}>
-                💡 <Text style={{ fontWeight: '700' }}>No photos in gallery?</Text> Use{' '}
+                <Text style={{ fontWeight: '700' }}>No photos in gallery?</Text> Use{' '}
                 <Text style={{ fontWeight: '700' }}>Take Photo</Text> or{' '}
                 <Text style={{ fontWeight: '700' }}>Record Video</Text> to capture directly.
               </Text>
@@ -928,7 +928,7 @@ const DescribeJobScreen = ({ route, navigation }) => {
               onPress={() => handleCamera('photo')}
               activeOpacity={0.8}
             >
-              <View style={[styles.actionIcon, { backgroundColor: '#EEF2FF' }]}>
+              <View style={[styles.actionIcon, { backgroundColor: isDarkMode ? 'rgba(108, 71, 255, 0.22)' : '#EEF2FF' }]}>
                 <Camera size={22} color="#4F46E5" />
               </View>
               <View style={styles.actionText}>
@@ -943,7 +943,7 @@ const DescribeJobScreen = ({ route, navigation }) => {
               onPress={() => handleCamera('video')}
               activeOpacity={0.8}
             >
-              <View style={[styles.actionIcon, { backgroundColor: '#F5F3FF' }]}>
+              <View style={[styles.actionIcon, { backgroundColor: isDarkMode ? 'rgba(108, 71, 255, 0.22)' : '#F5F3FF' }]}>
                 <Video size={22} color="#7C3AED" />
               </View>
               <View style={styles.actionText}>
@@ -958,7 +958,7 @@ const DescribeJobScreen = ({ route, navigation }) => {
               onPress={() => handleGallery('photo')}
               activeOpacity={0.8}
             >
-              <View style={[styles.actionIcon, { backgroundColor: '#ECFDF5' }]}>
+              <View style={[styles.actionIcon, { backgroundColor: isDarkMode ? 'rgba(16, 185, 129, 0.16)' : '#ECFDF5' }]}>
                 <ImageIcon size={22} color="#059669" />
               </View>
               <View style={styles.actionText}>
@@ -1076,7 +1076,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   headerBack: {
     width: 36,
     height: 36,
-    borderRadius: 18,
+    borderRadius: 11,
     backgroundColor: 'rgba(255,255,255,0.2)',
     justifyContent: 'center',
     alignItems: 'center',
@@ -1094,7 +1094,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   headerIcon: {
     width: 36,
     height: 36,
-    borderRadius: 18,
+    borderRadius: 11,
     backgroundColor: 'rgba(255,255,255,0.2)',
     justifyContent: 'center',
     alignItems: 'center',
@@ -1142,7 +1142,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     borderRadius: 14,
     padding: 14,
     color: theme.colors.text,
-    fontSize: 14,
+    fontSize: 15,
     minHeight: 90,
     marginBottom: 4,
   },
@@ -1206,7 +1206,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   },
   mediaTypePillText: {
     color: '#fff',
-    fontSize: 9,
+    fontSize: 10,
     fontWeight: '800',
     letterSpacing: 0.5,
   },
@@ -1309,7 +1309,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
     color: theme.colors.text,
-    fontSize: 14,
+    fontSize: 15,
     marginBottom: 6,
     minHeight: 48,
   },
@@ -1442,7 +1442,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   submitBtn: {
     paddingVertical: 17,
     alignItems: 'center',
-    borderRadius: 14,
+    borderRadius: 16,
   },
   submitBtnText: {
     color: '#fff',
@@ -1482,17 +1482,17 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     marginBottom: 10,
   },
   actionTipBox: {
-    backgroundColor: '#FFFBEB',
+    backgroundColor: isDarkMode ? 'rgba(245, 158, 11, 0.16)' : '#FFFBEB',
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: isDarkMode ? 'rgba(245, 158, 11, 0.35)' : '#FDE68A',
     paddingHorizontal: 12,
     paddingVertical: 8,
     marginBottom: 14,
   },
   actionTipText: {
     fontSize: 12,
-    color: '#92400E',
+    color: isDarkMode ? '#FCD34D' : '#92400E',
     lineHeight: 18,
   },
   actionRow: {
@@ -1526,7 +1526,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     marginTop: 14,
     paddingVertical: 14,
     backgroundColor: theme.colors.border,
-    borderRadius: 14,
+    borderRadius: 16,
     alignItems: 'center',
   },
   cancelBtnText: {
@@ -1596,7 +1596,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   doneBtn: {
     paddingVertical: 16,
     alignItems: 'center',
-    borderRadius: 12,
+    borderRadius: 16,
   },
   doneBtnText: {
     color: '#fff',
@@ -1708,7 +1708,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   },
   preferredWorkerKycText: {
     color: '#10b981',
-    fontSize: 9.5,
+    fontSize: 10,
     fontWeight: '800',
   },
   preferredWorkerSub: {
@@ -1725,7 +1725,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     alignSelf: 'center',
   },
   preferredWorkerBadgeText: {
-    fontSize: 9.5,
+    fontSize: 10,
     fontWeight: '800',
     color: '#6C47FF',
   },

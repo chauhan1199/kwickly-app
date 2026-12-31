@@ -1,17 +1,18 @@
 import React, { useState } from 'react';
 import { 
   View, 
-  Text, 
   StyleSheet, 
   ScrollView, 
-  TouchableOpacity, 
-  TextInput,
   StatusBar,
   Platform,
   Alert,
   ActivityIndicator,
   KeyboardAvoidingView
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import { TouchableOpacity } from '../../components/ui/Touchable';
+import { ChevronLeft } from 'lucide-react-native';
+import { TextInput } from '../../components/ui/TextField';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
 import api from '../../services/api';
@@ -77,7 +78,7 @@ const RateExperienceScreen = ({ route, navigation }) => {
 
       <View style={styles.appBar}>
         <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()} activeOpacity={0.7}>
-          <Text style={styles.backBtnText}>‹</Text>
+          <ChevronLeft size={22} color={theme.colors.text} />
         </TouchableOpacity>
         <Text style={styles.appBarTitle} numberOfLines={1}>Rate your experience</Text>
       </View>
@@ -89,12 +90,12 @@ const RateExperienceScreen = ({ route, navigation }) => {
           contentContainerStyle={styles.content}
         >
           <View style={styles.avatarBox}>
-            <Text style={styles.avatarText}>{w.name ? w.name[0].toUpperCase() : 'W'}</Text>
+            <Text initial style={styles.avatarText}>{w.name || 'W'}</Text>
           </View>
 
           <Text style={styles.workerName} numberOfLines={1}>{w.name || 'Worker'}</Text>
           {w.cat ? <Text style={styles.workerSub} numberOfLines={2}>{w.cat}</Text> : null}
-          <Text style={styles.successText}>✅ Job Completed Successfully</Text>
+          <Text style={styles.successText}>Job Completed Successfully</Text>
 
           <View style={styles.starsContainer}>
             {[1, 2, 3, 4, 5].map((star) => (
@@ -115,7 +116,6 @@ const RateExperienceScreen = ({ route, navigation }) => {
           <TextInput
             style={styles.reviewInput}
             placeholder="Write a review (optional)"
-            placeholderTextColor={theme.colors.textDim}
             multiline
             numberOfLines={3}
             maxLength={500}
@@ -161,13 +161,8 @@ const createStyles = (theme, isDarkMode, safeTop, safeBottom) => StyleSheet.crea
     height: 36,
     justifyContent: 'center',
     alignItems: 'center',
-    borderRadius: 18,
+    borderRadius: 11,
     backgroundColor: isDarkMode ? theme.colors.surface : '#f1f5f9',
-  },
-  backBtnText: {
-    fontSize: 24,
-    color: theme.colors.text,
-    lineHeight: 28,
   },
   appBarTitle: {
     flex: 1,
@@ -269,7 +264,7 @@ const createStyles = (theme, isDarkMode, safeTop, safeBottom) => StyleSheet.crea
     width: '100%',
     backgroundColor: theme.colors.primary,
     paddingVertical: 15,
-    borderRadius: 14,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: 52,
@@ -285,7 +280,7 @@ const createStyles = (theme, isDarkMode, safeTop, safeBottom) => StyleSheet.crea
     borderWidth: 1,
     borderColor: theme.colors.primary,
     paddingVertical: 14,
-    borderRadius: 14,
+    borderRadius: 16,
     alignItems: 'center',
   },
   skipBtnText: {

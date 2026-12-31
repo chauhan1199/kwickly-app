@@ -1,9 +1,12 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
-  View, Text, StyleSheet, Modal, TouchableOpacity,
-  ActivityIndicator, TextInput, Animated, Easing, Platform,
+  View, StyleSheet, Modal, 
+  ActivityIndicator, Animated, Easing, Platform,
   KeyboardAvoidingView, Alert, Linking, AppState, ScrollView
 } from 'react-native';
+import { Text } from './ui/Text';
+import { TouchableOpacity } from './ui/Touchable';
+import { TextInput } from './ui/TextField';
 import Clipboard from '@react-native-clipboard/clipboard';
 import { useTheme } from '../context/ThemeContext';
 import useSocket, { useSocket as useSocketNamed } from '../hooks/useSocket';
@@ -580,7 +583,6 @@ const UpiPaymentWaitingModal = ({
                   <TextInput
                     style={styles.utrInput}
                     placeholder="e.g. 661513309006 or paste SMS"
-                    placeholderTextColor="#9CA3AF"
                     keyboardType="default"
                     maxLength={250}
                     value={utrInput}
@@ -674,7 +676,7 @@ const UpiPaymentWaitingModal = ({
               {/* HELPFUL BANK FORMAT NOTE */}
               <View style={styles.tipBox}>
                 <Text style={styles.tipText}>
-                  💡 <Text style={{ fontWeight: '700' }}>Tip:</Text> Check your bank SMS (Kotak, SBI, CRED, HDFC) for <Text style={{ fontWeight: '700' }}>"UPI Ref: 661406151223"</Text> or <Text style={{ fontWeight: '700' }}>"Ref No"</Text>.
+                  <Text style={{ fontWeight: '700' }}>Tip:</Text> Check your bank SMS (Kotak, SBI, CRED, HDFC) for <Text style={{ fontWeight: '700' }}>"UPI Ref: 661406151223"</Text> or <Text style={{ fontWeight: '700' }}>"Ref No"</Text>.
                 </Text>
               </View>
             </View>
@@ -810,7 +812,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   },
   primaryBtn: {
     backgroundColor: '#6C47FF',
-    borderRadius: 14,
+    borderRadius: 16,
     paddingVertical: 14,
     alignItems: 'center',
     justifyContent: 'center',
@@ -823,7 +825,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   },
   cancelBtn: {
     backgroundColor: isDarkMode ? '#28273D' : '#F3F4F6',
-    borderRadius: 14,
+    borderRadius: 16,
     paddingVertical: 13,
     alignItems: 'center',
     justifyContent: 'center',
@@ -896,7 +898,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     backgroundColor: isDarkMode ? '#1E1E2E' : '#FFFFFF',
     borderWidth: 1,
     borderColor: isDarkMode ? '#3E3C5E' : '#D1D5DB',
-    borderRadius: 10,
+    borderRadius: 14,
     paddingHorizontal: 12,
     paddingVertical: 8,
     fontSize: 15,
@@ -906,7 +908,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   },
   submitUtrBtn: {
     backgroundColor: '#6C47FF',
-    borderRadius: 10,
+    borderRadius: 16,
     width: 44,
     height: 44,
     justifyContent: 'center',

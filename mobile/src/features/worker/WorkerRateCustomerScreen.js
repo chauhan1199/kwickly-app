@@ -3,20 +3,20 @@ import {
   View, 
   StyleSheet, 
   ScrollView,
-  Text, 
-  TouchableOpacity,
   StatusBar,
-  TextInput,
   KeyboardAvoidingView,
   Platform,
   TouchableWithoutFeedback,
   Keyboard,
   Alert
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import { TouchableOpacity } from '../../components/ui/Touchable';
+import { TextInput } from '../../components/ui/TextField';
 import Button from '../../components/ui/Button';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
-import { Star } from 'lucide-react-native';
+import { ChevronLeft, Star } from 'lucide-react-native';
 import { jobService } from '../../services/jobService';
 
 const WorkerRateCustomerScreen = ({ route, navigation }) => {
@@ -62,7 +62,7 @@ const WorkerRateCustomerScreen = ({ route, navigation }) => {
       
       <View style={styles.appBar}>
         <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-          <Text style={styles.backBtnText}>‹</Text>
+          <ChevronLeft size={22} color={theme.colors.text} />
         </TouchableOpacity>
         <View style={{ flex: 1, marginLeft: 12 }}>
           <Text style={styles.appBarTitle}>Rate the Customer</Text>
@@ -82,7 +82,7 @@ const WorkerRateCustomerScreen = ({ route, navigation }) => {
           <View style={styles.centerBox}>
             
             <View style={styles.avatar}>
-              <Text style={styles.avatarText}>{customerName ? customerName[0] : 'C'}</Text>
+              <Text initial style={styles.avatarText}>{customerName || 'C'}</Text>
             </View>
 
             <Text style={styles.customerName} numberOfLines={1}>{customerName || 'Customer'}</Text>
@@ -104,14 +104,13 @@ const WorkerRateCustomerScreen = ({ route, navigation }) => {
             <TextInput
               style={styles.textInput}
               placeholder="Optional note..."
-              placeholderTextColor={theme.colors.textDim}
-              value={note}
+              translated value={note}
               onChangeText={setNote}
               multiline
               textAlignVertical="top"
             />
 
-            <Button title={submitting ? "Submitting..." : "Submit Rating"} onPress={handleSubmit} disabled={submitting} />
+            <Button wrapperStyle={{ alignSelf: 'stretch' }} title={submitting ? "Submitting..." : "Submit Rating"} onPress={handleSubmit} disabled={submitting} />
 
           </View>
         </TouchableWithoutFeedback>
@@ -131,9 +130,8 @@ const createStyles = (theme, isDarkMode, safeTop = 16) => StyleSheet.create({
   },
   backBtn: {
     width: 36, height: 36, justifyContent: 'center', alignItems: 'center',
-    borderRadius: 18, backgroundColor: isDarkMode ? theme.colors.surface : '#f1f5f9',
+    borderRadius: 11, backgroundColor: isDarkMode ? theme.colors.surface : '#f1f5f9',
   },
-  backBtnText: { fontSize: 24, color: theme.colors.text, lineHeight: 28 },
   appBarTitle: { fontSize: 20, fontWeight: '800', color: theme.colors.text },
   content: {
     flex: 1,
@@ -193,11 +191,11 @@ const createStyles = (theme, isDarkMode, safeTop = 16) => StyleSheet.create({
     backgroundColor: theme.colors.primary,
     width: '100%',
     paddingVertical: 16,
-    borderRadius: 12,
+    borderRadius: 16,
     alignItems: 'center',
   },
   submitBtnText: {
-    color: '#001016',
+    color: '#FFFFFF',
     fontSize: 16,
     fontWeight: '800',
   },

@@ -1,17 +1,17 @@
 import React, { useState } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   ScrollView,
-  TextInput,
-  TouchableOpacity,
   Alert,
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Image,
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import { TouchableOpacity } from '../../components/ui/Touchable';
+import { TextInput } from '../../components/ui/TextField';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { launchImageLibrary, launchCamera } from 'react-native-image-picker';
 import LeafletMapPicker from '../../components/LeafletMapPicker';
@@ -48,7 +48,7 @@ export default function CreateShopScreen({ navigation }) {
       'Choose an option to upload shop logo',
       [
         {
-          text: '📷 Take Photo (Camera)',
+          text: 'Take Photo (Camera)',
           onPress: async () => {
             try {
               const r = await launchCamera({ mediaType: 'photo', quality: 0.8 });
@@ -59,7 +59,7 @@ export default function CreateShopScreen({ navigation }) {
           },
         },
         {
-          text: '🖼️ Choose from Gallery',
+          text: 'Choose from Gallery',
           onPress: async () => {
             try {
               const r = await launchImageLibrary({ mediaType: 'photo', quality: 0.8 });
@@ -142,23 +142,23 @@ export default function CreateShopScreen({ navigation }) {
 
             {/* Shop Name */}
             <Text style={s.label}>Shop Name *</Text>
-            <TextInput style={s.input} value={form.name} onChangeText={t => setForm(p => ({ ...p, name: t }))} placeholder="e.g. Sharma Grocery Store" placeholderTextColor={c.textDim} />
+            <TextInput style={s.input} translated value={form.name} onChangeText={t => setForm(p => ({ ...p, name: t }))} placeholder="e.g. Sharma Grocery Store" />
 
             {/* Category & Address row */}
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <View style={{ flex: 1 }}>
                 <Text style={s.label}>Category *</Text>
-                <TextInput style={s.input} value={form.category} onChangeText={t => setForm(p => ({ ...p, category: t }))} placeholder="e.g. Grocery" placeholderTextColor={c.textDim} />
+                <TextInput style={s.input} translated value={form.category} onChangeText={t => setForm(p => ({ ...p, category: t }))} placeholder="e.g. Grocery" />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={s.label}>Address *</Text>
-                <TextInput style={s.input} value={form.address} onChangeText={t => setForm(p => ({ ...p, address: t }))} placeholder="e.g. Sector 5, Noida" placeholderTextColor={c.textDim} />
+                <TextInput style={s.input} translated value={form.address} onChangeText={t => setForm(p => ({ ...p, address: t }))} placeholder="e.g. Sector 5, Noida" />
               </View>
             </View>
 
             {/* Description */}
             <Text style={s.label}>Description</Text>
-            <TextInput style={[s.input, { height: 80, textAlignVertical: 'top', paddingTop: 12 }]} multiline value={form.description} onChangeText={t => setForm(p => ({ ...p, description: t }))} placeholder="Brief description of your shop..." placeholderTextColor={c.textDim} />
+            <TextInput style={[s.input, { height: 80, textAlignVertical: 'top', paddingTop: 12 }]} multiline translated value={form.description} onChangeText={t => setForm(p => ({ ...p, description: t }))} placeholder="What does your shop sell?" />
 
             {/* Location */}
             <Text style={s.label}>GPS Location</Text>
@@ -179,7 +179,7 @@ export default function CreateShopScreen({ navigation }) {
             ].map(({ label, key }) => (
               <View key={key} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
                 <Text style={{ width: 80, fontSize: 13, fontWeight: '700', color: c.text }}>{label}</Text>
-                <TextInput style={[s.input, { flex: 1, height: 40, marginBottom: 0 }]} value={hours[key]} onChangeText={t => setHours(p => ({ ...p, [key]: t }))} placeholder="e.g. 9 AM – 9 PM" placeholderTextColor={c.textDim} />
+                <TextInput style={[s.input, { flex: 1, height: 40, marginBottom: 0 }]} translated value={hours[key]} onChangeText={t => setHours(p => ({ ...p, [key]: t }))} placeholder="e.g. 9 AM – 9 PM" />
               </View>
             ))}
 
@@ -188,21 +188,21 @@ export default function CreateShopScreen({ navigation }) {
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <View style={{ flex: 1 }}>
                 <Text style={s.label}>Radius (km)</Text>
-                <TextInput style={s.input} keyboardType="numeric" value={delivery.radiusKm} onChangeText={t => setDelivery(p => ({ ...p, radiusKm: t }))} placeholder="3" placeholderTextColor={c.textDim} />
+                <TextInput style={s.input} keyboardType="numeric" value={delivery.radiusKm} onChangeText={t => setDelivery(p => ({ ...p, radiusKm: t }))} placeholder="3" />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={s.label}>Fee (₹)</Text>
-                <TextInput style={s.input} keyboardType="numeric" value={delivery.fee} onChangeText={t => setDelivery(p => ({ ...p, fee: t }))} placeholder="40" placeholderTextColor={c.textDim} />
+                <TextInput style={s.input} keyboardType="numeric" value={delivery.fee} onChangeText={t => setDelivery(p => ({ ...p, fee: t }))} placeholder="40" />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={s.label}>Free Above (₹)</Text>
-                <TextInput style={s.input} keyboardType="numeric" value={delivery.freeAbove} onChangeText={t => setDelivery(p => ({ ...p, freeAbove: t }))} placeholder="1000" placeholderTextColor={c.textDim} />
+                <TextInput style={s.input} keyboardType="numeric" value={delivery.freeAbove} onChangeText={t => setDelivery(p => ({ ...p, freeAbove: t }))} placeholder="1000" />
               </View>
             </View>
 
             {/* Create Button */}
             <TouchableOpacity style={[s.primaryBtn, { marginTop: 24 }]} onPress={handleCreate} disabled={saving}>
-              {saving ? <ActivityIndicator color="#001016" /> : <Text style={s.primaryBtnText}>Create Shop</Text>}
+              {saving ? <ActivityIndicator color="#FFFFFF" /> : <Text style={s.primaryBtnText}>Create Shop</Text>}
             </TouchableOpacity>
 
             <View style={{ height: 40 }} />
@@ -254,9 +254,9 @@ export default function CreateShopScreen({ navigation }) {
 const createStyles = (theme) => StyleSheet.create({
   logoBox: { width: 80, height: 80, borderRadius: 20, backgroundColor: '#4ADE80', justifyContent: 'center', alignItems: 'center', alignSelf: 'center', overflow: 'hidden' },
   label: { fontSize: 13, fontWeight: '600', color: theme.colors.textDim, marginBottom: 6, marginTop: 12 },
-  input: { borderWidth: 1, borderColor: theme.colors.border, borderRadius: 12, paddingHorizontal: 16, height: 50, fontSize: 15, color: theme.colors.text, backgroundColor: theme.colors.surface, marginBottom: 2 },
+  input: { borderWidth: 1, borderColor: theme.colors.border, borderRadius: 14, paddingHorizontal: 16, height: 50, fontSize: 15, color: theme.colors.text, backgroundColor: theme.colors.surface, marginBottom: 2 },
   outlineBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 12, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surface },
   outlineBtnText: { color: theme.colors.text, fontSize: 13, fontWeight: '700' },
-  primaryBtn: { backgroundColor: theme.colors.primary, paddingVertical: 16, borderRadius: 12, alignItems: 'center' },
-  primaryBtnText: { color: '#001016', fontSize: 15, fontWeight: '800' },
+  primaryBtn: { backgroundColor: theme.colors.primary, paddingVertical: 16, borderRadius: 16, alignItems: 'center' },
+  primaryBtnText: { color: '#FFFFFF', fontSize: 15, fontWeight: '800' },
 });

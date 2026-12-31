@@ -4,11 +4,8 @@ import {
   View, 
   StyleSheet, 
   SafeAreaView, 
-  Text, 
-  TouchableOpacity, 
   StatusBar, 
   Modal, 
-  TextInput, 
   Alert, 
   ActivityIndicator, 
   Image, 
@@ -17,6 +14,13 @@ import {
   Dimensions,
   KeyboardAvoidingView
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import { LanguageRow } from '../../components/LanguageSwitch';
+import { Stagger } from '../../components/ui/Reveal';
+import IsoIcon from '../../components/iso/IsoIcon';
+import { TouchableOpacity } from '../../components/ui/Touchable';
+import { SkeletonScreen } from '../../components/ui/Skeleton';
+import { TextInput } from '../../components/ui/TextField';
 import { launchImageLibrary, launchCamera } from 'react-native-image-picker';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -30,13 +34,8 @@ import {
   Camera, 
   Bell,
   ChevronRight, 
-  ShieldCheck, 
   Building2, 
-  Star, 
-  Wrench, 
   Wallet, 
-  LifeBuoy, 
-  LogOut, 
   X, 
   UploadCloud, 
   MapPin, 
@@ -54,14 +53,12 @@ import {
   FileText, 
   AlertCircle, 
   Clock, 
-  Moon, 
-  Sun,
   User,
   Mail,
   Lock
 } from 'lucide-react-native';
 import LinearGradient from 'react-native-linear-gradient';
-import { getImageUrl } from '../../utils/helpers';
+import { getImageUrl, formatDate, countOf } from '../../utils/helpers';
 
 const ADDR_LABELS = ['Home', 'Work', 'Office', 'Shop', 'Other'];
 const DOC_TYPES = ['AADHAR', 'PAN', 'LICENSE', 'VOTER_ID', 'PASSPORT'];
@@ -75,6 +72,8 @@ const WorkerProfileScreen = ({ navigation }) => {
   const safeTop = Math.max(insets.top, androidHeight) > 0 ? Math.max(insets.top, androidHeight) : 16;
   const styles = createStyles(theme, isDarkMode);
 
+  const [profile, setProfile] = useState(null);
+
   const primaryAddress = user?.addresses?.find(a => a.isPrimary) || user?.addresses?.[0];
   const displayLocation = primaryAddress 
     ? `${primaryAddress.area ? primaryAddress.area + ', ' : ''}${primaryAddress.city || ''}`
@@ -87,7 +86,6 @@ const WorkerProfileScreen = ({ navigation }) => {
   const [activeModal, setActiveModal] = useState(null); // 'kyc', 'bank', 'editProfile', 'addresses', 'editAddress'
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [profile, setProfile] = useState(null);
 
   // Form states for Edit Profile
   const [editName, setEditName] = useState('');
@@ -179,7 +177,7 @@ const WorkerProfileScreen = ({ navigation }) => {
         city: editCity.trim() || undefined,
         bio: editBio.trim() || undefined
       });
-      Alert.alert('Profile Updated 🎉', `Your details have been saved successfully.`);
+      Alert.alert('Profile Updated', `Your details have been saved successfully.`);
       setActiveModal(null);
       await fetchProfile();
       if (fetchUser) await fetchUser('WORKER');
@@ -199,7 +197,7 @@ const WorkerProfileScreen = ({ navigation }) => {
       'Choose how you would like to select your photo',
       [
         {
-          text: '📷 Take Photo (Camera)',
+          text: 'Take Photo (Camera)',
           onPress: async () => {
             const options = { mediaType: 'photo', quality: 0.8, includeBase64: true, maxWidth: 1024, maxHeight: 1024 };
             const response = await launchCamera(options);
@@ -207,7 +205,7 @@ const WorkerProfileScreen = ({ navigation }) => {
           }
         },
         {
-          text: '🖼️ Choose from Gallery',
+          text: 'Choose from Gallery',
           onPress: async () => {
             const options = { mediaType: 'photo', quality: 0.8, includeBase64: true, maxWidth: 1024, maxHeight: 1024 };
             const response = await launchImageLibrary(options);
@@ -233,7 +231,7 @@ const WorkerProfileScreen = ({ navigation }) => {
           profileImageBase64: `data:${asset.type || 'image/jpeg'};base64,${asset.base64}`
         };
         await workerService.updateProfilePhoto(payload);
-        Alert.alert('Success 🎉', 'Profile photo updated successfully!');
+        Alert.alert('Success', 'Profile photo updated successfully!');
         fetchProfile();
         if (fetchUser) fetchUser('WORKER');
       } catch (error) {
@@ -292,7 +290,7 @@ const WorkerProfileScreen = ({ navigation }) => {
       }
 
       await workerService.updateBank(payload);
-      Alert.alert('Success ✅', 'Payout account details updated successfully.');
+      Alert.alert('Success', 'Payout account details updated successfully.');
       setActiveModal(null);
       fetchProfile();
     } catch (error) {
@@ -319,7 +317,7 @@ const WorkerProfileScreen = ({ navigation }) => {
               setAccountNumber('');
               setIfscCode('');
               fetchProfile();
-              Alert.alert('Removed ✅', 'Bank account details removed successfully.');
+              Alert.alert('Removed', 'Bank account details removed successfully.');
             } catch (e) {
               Alert.alert('Error', e.response?.data?.message || 'Failed to remove bank details.');
             } finally {
@@ -346,7 +344,7 @@ const WorkerProfileScreen = ({ navigation }) => {
               await workerService.updateBank({ upiId: '' });
               setUpiId('');
               fetchProfile();
-              Alert.alert('Removed ✅', 'UPI ID removed successfully.');
+              Alert.alert('Removed', 'UPI ID removed successfully.');
             } catch (e) {
               Alert.alert('Error', e.response?.data?.message || 'Failed to remove UPI ID.');
             } finally {
@@ -381,7 +379,7 @@ const WorkerProfileScreen = ({ navigation }) => {
           if (a.postcode && /^[1-9][0-9]{5}$/.test(a.postcode)) setAddrPincode(a.postcode);
         })
         .catch(() => {});
-      Alert.alert('GPS Location Captured 📍', `Coordinates: ${latitude.toFixed(4)}, ${longitude.toFixed(4)}`);
+      Alert.alert('GPS Location Captured', `Coordinates: ${latitude.toFixed(4)}, ${longitude.toFixed(4)}`);
     } catch (e) {
       // No default city is set as the pin: the worker drags the map to their location instead
       Alert.alert('GPS Notice', `${e.message} You can drag and pin your exact location on the map below.`);
@@ -441,7 +439,7 @@ const WorkerProfileScreen = ({ navigation }) => {
         setAddressList(res.data?.data || res.data || []);
       }
 
-      Alert.alert('Success 🎉', 'Address saved successfully.');
+      Alert.alert('Success', 'Address saved successfully.');
       setActiveModal('addresses');
       fetchProfile();
     } catch (e) {
@@ -519,7 +517,7 @@ const WorkerProfileScreen = ({ navigation }) => {
       'Choose an option to upload document',
       [
         {
-          text: '📷 Take Photo (Camera)',
+          text: 'Take Photo (Camera)',
           onPress: async () => {
             const options = { mediaType: 'photo', quality: 0.8, includeBase64: true, maxWidth: 1200, maxHeight: 1200 };
             const response = await launchCamera(options);
@@ -529,7 +527,7 @@ const WorkerProfileScreen = ({ navigation }) => {
           }
         },
         {
-          text: '🖼️ Choose from Gallery',
+          text: 'Choose from Gallery',
           onPress: async () => {
             const options = { mediaType: 'photo', quality: 0.8, includeBase64: true, maxWidth: 1200, maxHeight: 1200 };
             const response = await launchImageLibrary(options);
@@ -556,7 +554,7 @@ const WorkerProfileScreen = ({ navigation }) => {
         documentBase64: `data:${docUrl.type || 'image/jpeg'};base64,${docUrl.base64}`
       };
       await workerService.updateKyc(payload);
-      Alert.alert('Success 🎉', `${kycType} document uploaded for admin verification!`);
+      Alert.alert('Success', `${kycType} document uploaded for admin verification!`);
       setDocUrl(null);
       fetchProfile();
       if (fetchUser) fetchUser('WORKER');
@@ -596,7 +594,7 @@ const WorkerProfileScreen = ({ navigation }) => {
 
   const renderMenuItem = (icon, title, subtitle, onPress, showArrow = true, danger = false) => (
     <TouchableOpacity style={styles.menuItem} onPress={onPress} activeOpacity={0.75}>
-      <View style={[styles.menuIconBox, danger && { backgroundColor: '#FEE2E2' }]}>
+      <View style={[styles.menuIconBox, danger && { backgroundColor: isDarkMode ? 'rgba(239, 68, 68, 0.16)' : '#FEE2E2' }]}>
         {icon}
       </View>
       <View style={styles.menuItemTextContainer}>
@@ -609,8 +607,8 @@ const WorkerProfileScreen = ({ navigation }) => {
 
   if (loading) {
     return (
-      <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
-        <ActivityIndicator size="large" color="#6C47FF" />
+      <View style={styles.container}>
+        <SkeletonScreen topInset={48} />
       </View>
     );
   }
@@ -625,6 +623,7 @@ const WorkerProfileScreen = ({ navigation }) => {
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#6C47FF" />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 16 }}>
+        <Stagger>
         
         {/* Top Gradient Profile Header */}
         <LinearGradient
@@ -683,7 +682,7 @@ const WorkerProfileScreen = ({ navigation }) => {
                 onPress={() => setActiveModal('editProfile')}
                 activeOpacity={0.85}
               >
-                <Text style={styles.profileNameNew} numberOfLines={1}>{displayName}</Text>
+                <Text style={[styles.profileNameNew, { flexShrink: 1 }]} numberOfLines={1}>{displayName}</Text>
                 <View style={styles.editPencilBadge}>
                   <Edit2 size={10} color="#FFFFFF" />
                 </View>
@@ -720,7 +719,7 @@ const WorkerProfileScreen = ({ navigation }) => {
                         : '#FDE68A' 
                     }
                   ]}>
-                    {isKycApproved ? 'KYC Verified ✓' : isKycRejected ? 'KYC Rejected ✕' : 'KYC Pending ⏳'}
+                    {isKycApproved ? 'KYC Verified ✓' : isKycRejected ? 'KYC Rejected ✕' : 'KYC Pending'}
                   </Text>
                 </View>
               </View>
@@ -741,7 +740,7 @@ const WorkerProfileScreen = ({ navigation }) => {
                   />
                 ) : (
                   <View style={styles.avatarFallback}>
-                    <Text style={styles.avatarFallbackText}>{displayName[0]?.toUpperCase()}</Text>
+                    <Text initial style={styles.avatarFallbackText}>{displayName}</Text>
                   </View>
                 )}
               </View>
@@ -764,7 +763,7 @@ const WorkerProfileScreen = ({ navigation }) => {
           <Text style={styles.sectionHeading}>Personal Profile</Text>
           <View style={styles.menuCard}>
             {renderMenuItem(
-              <User size={20} color="#6C47FF" />,
+              <IsoIcon name="user" size={28} />,
               'Edit Personal Details',
               `${displayName} · ${profile?.phone || user?.phone || ''}${profile?.city || user?.city ? ' · ' + (profile?.city || user?.city) : ''}`,
               () => setActiveModal('editProfile')
@@ -775,14 +774,14 @@ const WorkerProfileScreen = ({ navigation }) => {
           <Text style={styles.sectionHeading}>Financial & Locations</Text>
           <View style={styles.menuCard}>
             {renderMenuItem(
-              <Landmark size={20} color="#6C47FF" />,
+              <IsoIcon name="bank" size={28} />,
               'Bank Account & UPI',
               hasBank ? 'Active payout destinations configured' : 'Add Bank account or UPI ID for payouts',
               () => setActiveModal('bank')
             )}
             <View style={styles.divider} />
             {renderMenuItem(
-              <MapPin size={20} color="#6C47FF" />,
+              <IsoIcon name="location" size={28} />,
               'Manage Addresses',
               `${addressList.length} saved addresses (GPS & Map Pins)`,
               () => setActiveModal('addresses')
@@ -793,14 +792,14 @@ const WorkerProfileScreen = ({ navigation }) => {
           <Text style={styles.sectionHeading}>Professional Profile</Text>
           <View style={styles.menuCard}>
             {renderMenuItem(
-              <Wrench size={20} color="#6C47FF" />,
+              <IsoIcon name="wrench" size={28} />,
               'My Services & Radius',
-              `${profile?.services?.length || 0} active categories configured`,
+              `${countOf(profile?.services?.length || 0, 'active category', 'active categories')}`,
               () => navigation.navigate('Services')
             )}
             <View style={styles.divider} />
             {renderMenuItem(
-              <ShieldCheck size={20} color={isKycApproved ? '#10B981' : isKycRejected ? '#EF4444' : '#F59E0B'} />,
+              <IsoIcon name={isKycApproved ? 'shield' : isKycRejected ? 'cancelled' : 'clock'} size={28} />,
               'KYC Verification',
               isKycApproved 
                 ? 'Identity verified & approved ✓' 
@@ -809,7 +808,7 @@ const WorkerProfileScreen = ({ navigation }) => {
             )}
             <View style={styles.divider} />
             {renderMenuItem(
-              <Star size={20} color="#F59E0B" />,
+              <IsoIcon name="star" size={28} />,
               'My Ratings & Reviews',
               profile?.rating?.count > 0 && profile?.rating?.average > 0
                 ? `${Number(profile.rating.average).toFixed(1)} ★ (${profile.rating.count} ${profile.rating.count === 1 ? 'review' : 'reviews'})`
@@ -828,7 +827,7 @@ const WorkerProfileScreen = ({ navigation }) => {
           <View style={styles.menuCard}>
             <View style={[styles.menuItem, { paddingVertical: 14 }]}>
               <View style={[styles.menuIconBox, { backgroundColor: isDarkMode ? 'rgba(108, 71, 255, 0.2)' : 'rgba(245, 158, 11, 0.15)' }]}>
-                {isDarkMode ? <Moon size={20} color="#8B6FFF" /> : <Sun size={20} color="#F59E0B" />}
+                <IsoIcon name={isDarkMode ? 'moon' : 'sun'} size={28} />
               </View>
               <View style={styles.menuItemTextContainer}>
                 <Text style={styles.menuItemTitle}>Dark Theme</Text>
@@ -842,8 +841,10 @@ const WorkerProfileScreen = ({ navigation }) => {
               />
             </View>
             <View style={styles.divider} />
+            <LanguageRow style={styles.languageItem} />
+            <View style={styles.divider} />
             {renderMenuItem(
-              <LifeBuoy size={20} color="#6C47FF" />,
+              <IsoIcon name="chat" size={28} />,
               'Help & Support',
               'FAQs, contact support & worker assistance',
               () => navigation.navigate('HelpSupport')
@@ -854,7 +855,7 @@ const WorkerProfileScreen = ({ navigation }) => {
           <Text style={styles.sectionHeading}>Account</Text>
           <View style={styles.menuCard}>
             {renderMenuItem(
-              <LogOut size={20} color="#EF4444" />,
+              <IsoIcon name="door" size={28} />,
               'Log Out',
               'Sign out of your worker account',
               () => {
@@ -868,6 +869,7 @@ const WorkerProfileScreen = ({ navigation }) => {
             )}
           </View>
         </View>
+        </Stagger>
       </ScrollView>
 
       {/* ═══════════════════════════════════════════
@@ -899,8 +901,7 @@ const WorkerProfileScreen = ({ navigation }) => {
                 <TextInput
                   style={[styles.modalInput, styles.modalInputWithIcon]}
                   placeholder="Enter your full name"
-                  placeholderTextColor="#94A3B8"
-                  value={editName}
+                  translated value={editName}
                   onChangeText={setEditName}
                   autoCapitalize="words"
                   maxLength={50}
@@ -930,7 +931,6 @@ const WorkerProfileScreen = ({ navigation }) => {
                 <TextInput
                   style={[styles.modalInput, styles.modalInputWithIcon]}
                   placeholder="worker@example.com (optional)"
-                  placeholderTextColor="#94A3B8"
                   value={editEmail}
                   onChangeText={setEditEmail}
                   keyboardType="email-address"
@@ -945,8 +945,7 @@ const WorkerProfileScreen = ({ navigation }) => {
                 <TextInput
                   style={[styles.modalInput, styles.modalInputWithIcon]}
                   placeholder="e.g. Ahmedabad, Gandhinagar"
-                  placeholderTextColor="#94A3B8"
-                  value={editCity}
+                  translated value={editCity}
                   onChangeText={setEditCity}
                   autoCapitalize="words"
                 />
@@ -956,9 +955,8 @@ const WorkerProfileScreen = ({ navigation }) => {
               <Text style={styles.inputLabel}>About Me / Bio</Text>
               <TextInput
                 style={[styles.modalInput, { height: 75, textAlignVertical: 'top', paddingTop: 10, paddingBottom: 10 }]}
-                placeholder="Briefly describe your experience, specialization, and tools..."
-                placeholderTextColor="#94A3B8"
-                value={editBio}
+                placeholder="Your experience, skills and tools"
+                translated value={editBio}
                 onChangeText={setEditBio}
                 multiline
                 numberOfLines={3}
@@ -1024,7 +1022,6 @@ const WorkerProfileScreen = ({ navigation }) => {
                 <TextInput
                   style={styles.modalInput}
                   placeholder="e.g. State Bank of India, HDFC"
-                  placeholderTextColor="#94A3B8"
                   value={bankName}
                   onChangeText={setBankName}
                 />
@@ -1033,7 +1030,6 @@ const WorkerProfileScreen = ({ navigation }) => {
                 <TextInput
                   style={styles.modalInput}
                   placeholder="e.g. 123456789012"
-                  placeholderTextColor="#94A3B8"
                   keyboardType="numeric"
                   value={accountNumber}
                   onChangeText={setAccountNumber}
@@ -1043,7 +1039,6 @@ const WorkerProfileScreen = ({ navigation }) => {
                 <TextInput
                   style={styles.modalInput}
                   placeholder="e.g. SBIN0001234"
-                  placeholderTextColor="#94A3B8"
                   autoCapitalize="characters"
                   value={ifscCode}
                   onChangeText={(t) => setIfscCode(t.toUpperCase())}
@@ -1066,7 +1061,6 @@ const WorkerProfileScreen = ({ navigation }) => {
                 <TextInput
                   style={styles.modalInput}
                   placeholder="e.g. mobile-number@oksbi, name@paytm"
-                  placeholderTextColor="#94A3B8"
                   autoCapitalize="none"
                   value={upiId}
                   onChangeText={setUpiId}
@@ -1235,7 +1229,7 @@ const WorkerProfileScreen = ({ navigation }) => {
                 
                 {addrCoordinate && (
                   <Text style={styles.pinnedCoordsText}>
-                    📍 Pinned: {addrCoordinate.latitude.toFixed(4)}, {addrCoordinate.longitude.toFixed(4)}
+                    Pinned: {addrCoordinate.latitude.toFixed(4)}, {addrCoordinate.longitude.toFixed(4)}
                   </Text>
                 )}
               </View>
@@ -1261,8 +1255,7 @@ const WorkerProfileScreen = ({ navigation }) => {
               <TextInput
                 style={styles.modalInput}
                 placeholder="e.g. Dwarkesh Heavens, Flat 402"
-                placeholderTextColor="#94A3B8"
-                value={addrStreet}
+                translated value={addrStreet}
                 onChangeText={setAddrStreet}
               />
 
@@ -1270,8 +1263,7 @@ const WorkerProfileScreen = ({ navigation }) => {
               <TextInput
                 style={styles.modalInput}
                 placeholder="e.g. Chandkheda"
-                placeholderTextColor="#94A3B8"
-                value={addrArea}
+                translated value={addrArea}
                 onChangeText={setAddrArea}
               />
 
@@ -1281,8 +1273,7 @@ const WorkerProfileScreen = ({ navigation }) => {
                   <TextInput
                     style={styles.modalInput}
                     placeholder="Ahmedabad"
-                    placeholderTextColor="#94A3B8"
-                    value={addrCity}
+                    translated value={addrCity}
                     onChangeText={setAddrCity}
                   />
                 </View>
@@ -1291,7 +1282,6 @@ const WorkerProfileScreen = ({ navigation }) => {
                   <TextInput
                     style={styles.modalInput}
                     placeholder="382424"
-                    placeholderTextColor="#94A3B8"
                     keyboardType="numeric"
                     maxLength={6}
                     value={addrPincode}
@@ -1430,7 +1420,7 @@ const WorkerProfileScreen = ({ navigation }) => {
                             {doc.name || `${doc.type || 'ID'} Document`}
                           </Text>
                           <Text style={styles.docItemDate}>
-                            {doc.uploadedAt ? new Date(doc.uploadedAt).toLocaleDateString() : 'Uploaded'}
+                            {doc.uploadedAt ? formatDate(doc.uploadedAt) : 'Uploaded'}
                           </Text>
                         </View>
                       </View>
@@ -1631,9 +1621,9 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   },
   bellBtn: {
     position: 'relative',
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 36,
+    height: 36,
+    borderRadius: 11,
     backgroundColor: 'rgba(255, 255, 255, 0.18)',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.25)',
@@ -1656,7 +1646,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   },
   badgeText: {
     color: '#FFFFFF',
-    fontSize: 9,
+    fontSize: 10,
     fontWeight: '900',
   },
   heroMiddleRow: {
@@ -1666,6 +1656,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     marginBottom: 4,
   },
   nameEditTouchable: {
+    maxWidth: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
@@ -1848,6 +1839,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     marginBottom: 18,
     overflow: 'hidden',
   },
+  languageItem: { padding: 14 },
   menuItem: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1964,10 +1956,10 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF',
     borderWidth: 1.2,
     borderColor: isDarkMode ? '#334155' : '#E2E8F0',
-    borderRadius: 12,
+    borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '600',
     color: isDarkMode ? '#F8FAFC' : '#1E293B',
   },
@@ -2022,7 +2014,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   primaryBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#ECFDF5',
+    backgroundColor: isDarkMode ? 'rgba(16, 185, 129, 0.16)' : '#ECFDF5',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
@@ -2081,7 +2073,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: '#6C47FF',
     paddingVertical: 14,
-    borderRadius: 14,
+    borderRadius: 16,
     marginTop: 14,
   },
   addNewAddrBtnText: {
@@ -2181,16 +2173,16 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     marginBottom: 12,
   },
   kycStatusApproved: {
-    backgroundColor: '#ECFDF5',
-    borderColor: '#A7F3D0',
+    backgroundColor: isDarkMode ? 'rgba(16, 185, 129, 0.16)' : '#ECFDF5',
+    borderColor: isDarkMode ? 'rgba(16, 185, 129, 0.35)' : '#A7F3D0',
   },
   kycStatusPending: {
-    backgroundColor: '#FFFBEB',
-    borderColor: '#FDE68A',
+    backgroundColor: isDarkMode ? 'rgba(245, 158, 11, 0.16)' : '#FFFBEB',
+    borderColor: isDarkMode ? 'rgba(245, 158, 11, 0.35)' : '#FDE68A',
   },
   kycStatusRejected: {
-    backgroundColor: '#FEF2F2',
-    borderColor: '#FECACA',
+    backgroundColor: isDarkMode ? 'rgba(239, 68, 68, 0.16)' : '#FEF2F2',
+    borderColor: isDarkMode ? 'rgba(239, 68, 68, 0.35)' : '#FECACA',
   },
   kycStatusTitle: {
     fontSize: 14,

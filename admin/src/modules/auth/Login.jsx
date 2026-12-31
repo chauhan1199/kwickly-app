@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import useAbortableRequest from '../../hooks/useAbortableRequest'
+import { LanguageSwitch } from '../../components/LanguageSwitch'
 
 export default function Login({ onLogin }) {
   const api = useAbortableRequest();
@@ -57,11 +58,10 @@ export default function Login({ onLogin }) {
             <img src={settings.logoUrl} alt="Logo" style={{ maxWidth: '240px', maxHeight: '60px', objectFit: 'contain', marginBottom: '16px' }} />
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
-              <img src="/logo.jpeg" alt="Kwickly" style={{ width: 64, height: 64, borderRadius: 16, objectFit: 'contain' }} />
+              <img src="/logo-mark.png" alt="" style={{ width: 104, height: 62, objectFit: 'contain' }} />
               <div className="login-logo-text">{settings.appName || 'Kwickly'}</div>
             </div>
           )}
-          {!settings.logoUrl && <div className="login-logo-text">{settings.appName}</div>}
           <div className="login-subtitle">Admin Control Panel</div>
         </div>
 
@@ -107,8 +107,8 @@ export default function Login({ onLogin }) {
           </button>
         </form>
 
-        <div style={{ marginTop: 20, textAlign: 'center', fontSize: 12, color: 'var(--light)', fontFamily: 'var(--font-body)' }}>
-          System Credentials Active
+        <div style={{ marginTop: 20, display: 'flex', justifyContent: 'center' }}>
+          <LanguageSwitch />
         </div>
       </div>
     </div>

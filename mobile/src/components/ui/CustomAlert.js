@@ -1,24 +1,19 @@
 import React from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   Modal,
-  TouchableOpacity,
   Dimensions,
   TouchableWithoutFeedback,
   ScrollView,
 } from 'react-native';
+import { Text } from './Text';
+import IsoIcon from '../iso/IsoIcon';
+import { TouchableOpacity } from './Touchable';
 import { useTheme } from '../../context/ThemeContext';
 import LinearGradient from 'react-native-linear-gradient';
 import {
-  CheckCircle2,
-  AlertTriangle,
-  AlertCircle,
-  Trash2,
-  Sparkles,
   X,
-  LogOut,
 } from 'lucide-react-native';
 
 /**
@@ -79,6 +74,9 @@ export const detectAlertType = (title = '', message = '', buttons = []) => {
   return 'info';
 };
 
+// The 3D icon already shows the mood, so emojis in titles and button labels are left out
+const cleanText = (value) => String(value || '').replace(/\p{Extended_Pictographic}|\uFE0F|\u200D/gu, '').replace(/\s{2,}/g, ' ').trim();
+
 /**
  * CustomAlert - Modern, themed modal dialog for Kwickly
  * Replaces native Alert.alert() with rich, themed, icon-based popups with visible 'X' close button and working buttons.
@@ -124,7 +122,7 @@ const CustomAlert = ({
     switch (activeType) {
       case 'success':
         return {
-          icon: <CheckCircle2 size={36} color="#10B981" strokeWidth={2.4} />,
+          icon: <IsoIcon name="success" size={58} />,
           haloBg: 'rgba(16, 185, 129, 0.08)',
           bgBadge: 'rgba(16, 185, 129, 0.16)',
           borderBadge: 'rgba(16, 185, 129, 0.32)',
@@ -134,7 +132,7 @@ const CustomAlert = ({
         };
       case 'logout':
         return {
-          icon: <LogOut size={34} color="#EF4444" strokeWidth={2.4} />,
+          icon: <IsoIcon name="door" size={56} />,
           haloBg: 'rgba(239, 68, 68, 0.08)',
           bgBadge: 'rgba(239, 68, 68, 0.16)',
           borderBadge: 'rgba(239, 68, 68, 0.32)',
@@ -146,8 +144,8 @@ const CustomAlert = ({
       case 'danger':
         return {
           icon: activeType === 'delete' 
-            ? <Trash2 size={34} color="#EF4444" strokeWidth={2.4} /> 
-            : <AlertCircle size={36} color="#EF4444" strokeWidth={2.4} />,
+            ? <IsoIcon name="trash" size={56} />
+            : <IsoIcon name="warning" size={58} />,
           haloBg: 'rgba(239, 68, 68, 0.08)',
           bgBadge: 'rgba(239, 68, 68, 0.16)',
           borderBadge: 'rgba(239, 68, 68, 0.32)',
@@ -157,7 +155,7 @@ const CustomAlert = ({
         };
       case 'error':
         return {
-          icon: <AlertCircle size={36} color="#EF4444" strokeWidth={2.4} />,
+          icon: <IsoIcon name="cancelled" size={58} />,
           haloBg: 'rgba(239, 68, 68, 0.08)',
           bgBadge: 'rgba(239, 68, 68, 0.16)',
           borderBadge: 'rgba(239, 68, 68, 0.32)',
@@ -168,7 +166,7 @@ const CustomAlert = ({
       case 'confirm':
       case 'warning':
         return {
-          icon: <AlertTriangle size={36} color="#F59E0B" strokeWidth={2.4} />,
+          icon: <IsoIcon name="warning" size={58} />,
           haloBg: 'rgba(245, 158, 11, 0.08)',
           bgBadge: 'rgba(245, 158, 11, 0.16)',
           borderBadge: 'rgba(245, 158, 11, 0.32)',
@@ -179,7 +177,7 @@ const CustomAlert = ({
       case 'info':
       default:
         return {
-          icon: <Sparkles size={36} color="#7447FF" strokeWidth={2.4} />,
+          icon: <IsoIcon name="bell" size={58} />,
           haloBg: 'rgba(116, 71, 255, 0.08)',
           bgBadge: 'rgba(116, 71, 255, 0.16)',
           borderBadge: 'rgba(116, 71, 255, 0.32)',
@@ -191,7 +189,7 @@ const CustomAlert = ({
   };
 
   const config = getConfig();
-  const displayTitle = title || config.defaultTitle;
+  const displayTitle = cleanText(title) || config.defaultTitle;
 
   const closeAlert = () => {
     if (onRequestClose) {
@@ -315,7 +313,7 @@ const CustomAlert = ({
                           activeOpacity={0.75}
                         >
                           <Text style={[styles.cancelBtnText, { color: isDarkMode ? '#CBD5E1' : '#475569' }]}>
-                            {btn.text}
+                            {cleanText(btn.text)}
                           </Text>
                         </TouchableOpacity>
                       );
@@ -338,7 +336,7 @@ const CustomAlert = ({
                           end={{ x: 1, y: 0 }}
                           style={styles.btnGradient}
                         >
-                          <Text style={styles.confirmBtnText}>{btn.text}</Text>
+                          <Text style={styles.confirmBtnText}>{cleanText(btn.text)}</Text>
                         </LinearGradient>
                       </TouchableOpacity>
                     );
@@ -367,7 +365,7 @@ const CustomAlert = ({
                           activeOpacity={0.75}
                         >
                           <Text style={[styles.cancelBtnText, { color: isDarkMode ? '#CBD5E1' : '#64748B' }]}>
-                            {btn.text}
+                            {cleanText(btn.text)}
                           </Text>
                         </TouchableOpacity>
                       );
@@ -387,7 +385,7 @@ const CustomAlert = ({
                             end={{ x: 1, y: 0 }}
                             style={styles.btnGradient}
                           >
-                            <Text style={styles.confirmBtnText}>{btn.text}</Text>
+                            <Text style={styles.confirmBtnText}>{cleanText(btn.text)}</Text>
                           </LinearGradient>
                         </TouchableOpacity>
                       );
@@ -407,7 +405,7 @@ const CustomAlert = ({
                         activeOpacity={0.8}
                       >
                         <Text style={[styles.stackedSecondaryBtnText, { color: isDarkMode ? '#A78BFA' : '#6C47FF' }]}>
-                          {btn.text}
+                          {cleanText(btn.text)}
                         </Text>
                       </TouchableOpacity>
                     );
@@ -427,7 +425,7 @@ const CustomAlert = ({
                       end={{ x: 1, y: 0 }}
                       style={styles.btnGradient}
                     >
-                      <Text style={styles.confirmBtnText}>{activeButtons[0]?.text || 'OK'}</Text>
+                      <Text style={styles.confirmBtnText}>{cleanText(activeButtons[0]?.text) || 'OK'}</Text>
                     </LinearGradient>
                   </TouchableOpacity>
                 </View>
@@ -469,9 +467,9 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 14,
     right: 14,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 30,
+    height: 30,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 10,
@@ -532,7 +530,7 @@ const styles = StyleSheet.create({
   cancelBtn: {
     flex: 1,
     height: 48,
-    borderRadius: 15,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.2,
@@ -572,13 +570,13 @@ const styles = StyleSheet.create({
   stackedBtn: {
     width: '100%',
     height: 48,
-    borderRadius: 15,
+    borderRadius: 16,
     overflow: 'hidden',
   },
   stackedSecondaryBtn: {
     width: '100%',
     height: 48,
-    borderRadius: 15,
+    borderRadius: 16,
     borderWidth: 1.2,
     alignItems: 'center',
     justifyContent: 'center',
@@ -590,7 +588,7 @@ const styles = StyleSheet.create({
   stackedCancelBtn: {
     width: '100%',
     height: 46,
-    borderRadius: 15,
+    borderRadius: 16,
     borderWidth: 1.2,
     alignItems: 'center',
     justifyContent: 'center',

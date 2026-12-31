@@ -1,22 +1,21 @@
 import React, { useState } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   ScrollView,
-  TouchableOpacity,
   StatusBar,
   Alert,
   ActivityIndicator,
   Dimensions,
   DeviceEventEmitter,
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import IsoScene from '../../components/iso/IsoScene';
+import IsoIcon from '../../components/iso/IsoIcon';
+import { TouchableOpacity } from '../../components/ui/Touchable';
 import LinearGradient from 'react-native-linear-gradient';
 import {
   MapPin,
-  Home,
-  Briefcase,
-  Building,
   Plus,
   Trash2,
   Edit3,
@@ -130,9 +129,9 @@ export const SavedAddressesScreen = ({ route, navigation }) => {
 
   const getAddressIcon = (label) => {
     const l = (label || '').toLowerCase();
-    if (l.includes('home')) return Home;
-    if (l.includes('office') || l.includes('work')) return Briefcase;
-    return Building;
+    if (l.includes('home')) return 'home';
+    if (l.includes('office') || l.includes('work')) return 'office';
+    return 'location';
   };
 
   const styles = createStyles(theme, isDarkMode);
@@ -189,9 +188,7 @@ export const SavedAddressesScreen = ({ route, navigation }) => {
         {/* Saved Address Cards */}
         {addresses.length === 0 ? (
           <View style={styles.emptyState}>
-            <View style={styles.emptyIconCircle}>
-              <MapPin size={36} color="#6C47FF" />
-            </View>
+            <IsoScene name="location" size={180} pieces="cubes" />
             <Text style={styles.emptyTitle}>No Saved Addresses Yet</Text>
             <Text style={styles.emptySub}>
               Add your home, office, or other locations on the map for fast, one-tap orders.
@@ -202,7 +199,7 @@ export const SavedAddressesScreen = ({ route, navigation }) => {
           </View>
         ) : (
           addresses.map((addr) => {
-            const IconComp = getAddressIcon(addr.label);
+            const addressIcon = getAddressIcon(addr.label);
             const isPrimary = !!addr.isPrimary;
             const isActionLoading = loadingActionId === addr._id;
 
@@ -214,7 +211,7 @@ export const SavedAddressesScreen = ({ route, navigation }) => {
                 {/* Header Row: Icon, Label, Primary Badge */}
                 <View style={styles.cardHeader}>
                   <View style={[styles.labelIconBox, isPrimary && styles.labelIconBoxPrimary]}>
-                    <IconComp size={18} color={isPrimary ? '#6C47FF' : '#64748B'} />
+                    <IsoIcon name={addressIcon} size={28} />
                   </View>
 
                   <View style={{ flex: 1, marginLeft: 10 }}>
@@ -460,12 +457,12 @@ const createStyles = (theme, isDarkMode) =>
     primaryBadge: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: '#FEF3C7',
+      backgroundColor: isDarkMode ? 'rgba(245, 158, 11, 0.16)' : '#FEF3C7',
       paddingHorizontal: 8,
       paddingVertical: 3,
       borderRadius: 6,
       borderWidth: 1,
-      borderColor: '#FDE68A'
+      borderColor: isDarkMode ? 'rgba(245, 158, 11, 0.35)' : '#FDE68A'
     },
     primaryBadgeText: {
       fontSize: 10,
@@ -520,12 +517,12 @@ const createStyles = (theme, isDarkMode) =>
     defaultPill: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: '#ECFDF5',
+      backgroundColor: isDarkMode ? 'rgba(16, 185, 129, 0.16)' : '#ECFDF5',
       paddingHorizontal: 8,
       paddingVertical: 5,
       borderRadius: 8,
       borderWidth: 1,
-      borderColor: '#A7F3D0'
+      borderColor: isDarkMode ? 'rgba(16, 185, 129, 0.35)' : '#A7F3D0'
     },
     defaultPillText: {
       fontSize: 11.5,
@@ -567,7 +564,7 @@ const createStyles = (theme, isDarkMode) =>
       color: isDarkMode ? '#CBD5E1' : '#475569'
     },
     deleteActionBtn: {
-      backgroundColor: '#FEF2F2'
+      backgroundColor: isDarkMode ? 'rgba(239, 68, 68, 0.16)' : '#FEF2F2'
     },
     deleteActionBtnText: {
       fontSize: 11.5,

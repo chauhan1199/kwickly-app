@@ -1,10 +1,8 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { 
   View, 
-  Text, 
   StyleSheet, 
   ScrollView, 
-  TouchableOpacity, 
   StatusBar, 
   ActivityIndicator, 
   Animated, 
@@ -14,6 +12,10 @@ import {
   Image,
   Modal
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import { formatMinutes } from '../../utils/helpers';
+import IsoIcon from '../../components/iso/IsoIcon';
+import { TouchableOpacity } from '../../components/ui/Touchable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { useTheme } from '../../context/ThemeContext';
@@ -333,7 +335,7 @@ const LiveBidsScreen = ({ route, navigation }) => {
           value={searchQuery}
           onChangeText={setSearchQuery}
           theme={theme}
-          placeholder="Search bids, workers..."
+          placeholder="Search bids or workers"
         />
       </View>
 
@@ -390,7 +392,7 @@ const LiveBidsScreen = ({ route, navigation }) => {
             {jobStatus === 'CANCELLED' ? (
               <>
                 <View style={[styles.radarContainer, { backgroundColor: 'rgba(255, 71, 87, 0.1)', borderRadius: 50 }]}>
-                  <Text style={styles.radarIcon}>❌</Text>
+                  <IsoIcon name="cancelled" size={56} />
                 </View>
                 <Text style={styles.waitingTitle}>Job Cancelled</Text>
                 <Text style={styles.waitingSub}>
@@ -444,7 +446,7 @@ const LiveBidsScreen = ({ route, navigation }) => {
                     }
                   ]} />
                   <View style={styles.radarCenter}>
-                    <Text style={styles.radarIcon}>📡</Text>
+                    <IsoIcon name="radar" size={52} />
                   </View>
                 </View>
                 <Text style={styles.waitingTitle}>Searching for Workers...</Text>
@@ -469,11 +471,11 @@ const LiveBidsScreen = ({ route, navigation }) => {
             <View key={bid._id || bid.quoteId} style={styles.workerCard}>
               <View style={styles.row}>
                 <View style={styles.workerAvatar}>
-                  <Text style={styles.workerAvatarText}>{worker.name ? worker.name[0] : 'W'}</Text>
+                  <Text initial style={styles.workerAvatarText}>{worker.name || 'W'}</Text>
                 </View>
                 <View style={{ flex: 1, marginLeft: 12 }}>
-                  <View style={[styles.row, { gap: 6 }]}>
-                    <Text style={styles.workerName}>{worker.name || 'Worker'}</Text>
+                  <View style={[styles.row, { gap: 6, flexWrap: 'wrap', paddingRight: 8 }]}>
+                    <Text style={[styles.workerName, { flexShrink: 1 }]}>{worker.name || 'Worker'}</Text>
                     {worker.kyc?.status === 'APPROVED' && (
                       <View style={styles.kycChip}>
                         <Text style={styles.kycChipText}>✓ KYC</Text>
@@ -486,8 +488,8 @@ const LiveBidsScreen = ({ route, navigation }) => {
                     const jobs = Number(worker.completedJobs ?? worker.jobsCompleted) || 0;
                     const etaText = bid.timeToReach ? String(bid.timeToReach).replace(/\s*mins?$/i, '') : null;
                     const locBits = [
-                      bid.distanceKm ? `📍 ${formatDistance(Number(bid.distanceKm))}` : null,
-                      etaText ? `⏱ ${etaText} min away` : null,
+                      bid.distanceKm ? `${formatDistance(Number(bid.distanceKm))}` : null,
+                      etaText ? `${Number(etaText) ? formatMinutes(etaText) : etaText} away` : null,
                     ].filter(Boolean);
                     return (
                       <>
@@ -521,7 +523,7 @@ const LiveBidsScreen = ({ route, navigation }) => {
                     onPress={() => handleAccept(bid)}
                     disabled={isAccepting}
                   >
-                    {isAccepting ? <ActivityIndicator color="#001016" size="small" /> : <Text style={styles.acceptBtnText}>Accept</Text>}
+                    {isAccepting ? <ActivityIndicator color="#FFFFFF" size="small" /> : <Text style={styles.acceptBtnText}>Accept</Text>}
                   </TouchableOpacity>
                   )}
                 </View>
@@ -569,7 +571,7 @@ const createStyles = (theme, isDarkMode, insets) => StyleSheet.create({
   backBtn: {
     width: 36,
     height: 36,
-    borderRadius: 18,
+    borderRadius: 11,
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
     justifyContent: 'center',
     alignItems: 'center',
@@ -585,7 +587,7 @@ const createStyles = (theme, isDarkMode, insets) => StyleSheet.create({
   bellBtn: {
     width: 36,
     height: 36,
-    borderRadius: 18,
+    borderRadius: 11,
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
     justifyContent: 'center',
     alignItems: 'center',
@@ -822,7 +824,7 @@ const createStyles = (theme, isDarkMode, insets) => StyleSheet.create({
   acceptBtnText: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#001016',
+    color: '#FFFFFF',
   },
   photoModalOverlay: {
     flex: 1,
@@ -835,9 +837,9 @@ const createStyles = (theme, isDarkMode, insets) => StyleSheet.create({
     top: Platform.OS === 'android' ? StatusBar.currentHeight + 16 : 48,
     right: 20,
     zIndex: 10,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 36,
+    height: 36,
+    borderRadius: 11,
     backgroundColor: 'rgba(255,255,255,0.2)',
     justifyContent: 'center',
     alignItems: 'center',

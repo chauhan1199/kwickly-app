@@ -1,17 +1,21 @@
 import React, { useEffect, useState } from 'react';
 import { 
   View, 
-  Text, 
   StyleSheet, 
   SafeAreaView, 
   ScrollView, 
-  TouchableOpacity, 
   StatusBar,
   Image,
   Platform,
   Switch
 } from 'react-native';
-import { Moon, Sun } from 'lucide-react-native';
+import { Text } from '../../components/ui/Text';
+import { useLanguage } from '../../i18n';
+import { LanguageRow } from '../../components/LanguageSwitch';
+import { Stagger } from '../../components/ui/Reveal';
+import IsoIcon from '../../components/iso/IsoIcon';
+import { TouchableOpacity } from '../../components/ui/Touchable';
+import { } from 'lucide-react-native';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import { useTheme } from '../../context/ThemeContext';
@@ -47,6 +51,8 @@ const ProfileScreen = ({ navigation }) => {
 
   const styles = createStyles(theme, isDarkMode);
 
+  const lang = useLanguage();
+
   // Generate initials
   const getInitials = (name) => {
     if (!name) return 'C';
@@ -56,13 +62,13 @@ const ProfileScreen = ({ navigation }) => {
   };
 
   const menuItems = [
-    { id: 8, title: 'My Bookings', sub: 'Service jobs, payments & ratings', icon: '🛠️', color: '#10B981' },
-    { id: 7, title: 'My Orders', sub: 'Shop orders & delivery', icon: '📦', color: '#6C47FF' },
-    { id: 1, title: 'Saved Addresses', sub: `${user?.addresses?.length || 0} saved`, icon: '📍', color: '#ef4444' },
-    { id: 2, title: 'Payment Methods', sub: `${pmCount} saved`, icon: '💳', color: '#3b82f6' },
-    { id: 3, title: 'Share App', sub: 'Invite friends & family', icon: '📢', color: '#f5b300' },
-    { id: 4, title: 'Help & Support', sub: '24/7 available', icon: '💬', color: '#ec4899' },
-    { id: 5, title: 'T&C / Privacy', sub: '', icon: '📄', color: '#f97316' },
+    { id: 8, title: 'My Bookings', sub: 'Service jobs, payments & ratings', icon: 'toolbox', color: '#10B981' },
+    { id: 7, title: 'My Orders', sub: 'Shop orders & delivery', icon: 'parcel', color: '#6C47FF' },
+    { id: 1, title: 'Saved Addresses', sub: `${user?.addresses?.length || 0} saved`, icon: 'location', color: '#ef4444' },
+    { id: 2, title: 'Payment Methods', sub: `${pmCount} saved`, icon: 'card', color: '#3b82f6' },
+    { id: 3, title: 'Share App', sub: 'Invite friends & family', icon: 'gift', color: '#f5b300' },
+    { id: 4, title: 'Help & Support', sub: '24/7 available', icon: 'chat', color: '#ec4899' },
+    { id: 5, title: 'T&C / Privacy', sub: '', icon: 'doc', color: '#f97316' },
   ];
 
   return (
@@ -93,6 +99,7 @@ const ProfileScreen = ({ navigation }) => {
       </LinearGradient>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+        <Stagger>
         
         {/* Profile Card */}
         <View style={styles.profileCard}>
@@ -101,11 +108,11 @@ const ProfileScreen = ({ navigation }) => {
               <Image source={{ uri: getImageUrl(user.profileImage) }} style={styles.avatar} />
             ) : (
               <View style={styles.avatar}>
-                <Text style={styles.avatarText}>{getInitials(user?.name)}</Text>
+                <Text initial={lang !== 'en'} style={styles.avatarText}>{lang === 'en' ? getInitials(user?.name) : user?.name || 'U'}</Text>
               </View>
             )}
             <View style={styles.proBadge}>
-              <Text style={{fontSize: 10}}>👑</Text>
+              <IsoIcon name="crown" size={14} />
             </View>
           </View>
           
@@ -118,7 +125,7 @@ const ProfileScreen = ({ navigation }) => {
               <Text style={styles.statLabel}>Jobs</Text>
             </View>
             <View style={styles.statBox}>
-              <Text style={styles.statVal}>{user?.rating?.average || '0.0'}★</Text>
+              <Text style={styles.statVal}>{user?.rating?.average ? `${user.rating.average}★` : 'New'}</Text>
               <Text style={styles.statLabel}>Rating</Text>
             </View>
             <View style={styles.statBox}>
@@ -131,7 +138,7 @@ const ProfileScreen = ({ navigation }) => {
             style={styles.editBtn}
             onPress={() => navigation.navigate('EditProfile')}
           >
-            <Text style={styles.editBtnText}>✏️ Edit Profile</Text>
+            <Text style={styles.editBtnText}>Edit Profile</Text>
           </TouchableOpacity>
         </View>
 
@@ -145,7 +152,7 @@ const ProfileScreen = ({ navigation }) => {
           >
             <View style={styles.menuRow}>
               <View style={[styles.menuIconBox, { backgroundColor: isDarkMode ? 'rgba(108, 71, 255, 0.2)' : 'rgba(245, 158, 11, 0.15)' }]}>
-                {isDarkMode ? <Moon size={20} color="#8B6FFF" /> : <Sun size={20} color="#F59E0B" />}
+                <IsoIcon name={isDarkMode ? 'moon' : 'sun'} size={30} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.menuTitle}>Dark Mode</Text>
@@ -159,6 +166,8 @@ const ProfileScreen = ({ navigation }) => {
               />
             </View>
           </TouchableOpacity>
+
+          <LanguageRow style={styles.menuItem} />
 
           {menuItems.map((item, index) => (
             <TouchableOpacity 
@@ -186,7 +195,7 @@ const ProfileScreen = ({ navigation }) => {
             >
               <View style={styles.menuRow}>
                 <View style={[styles.menuIconBox, { backgroundColor: item.color + '1A' }]}>
-                  <Text style={{fontSize: 20}}>{item.icon}</Text>
+                  <IsoIcon name={item.icon} size={32} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.menuTitle}>{item.title}</Text>
@@ -202,7 +211,7 @@ const ProfileScreen = ({ navigation }) => {
           <View style={styles.menuItem}>
             <View style={styles.menuRow}>
               <View style={[styles.menuIconBox, { backgroundColor: '#ef44441A' }]}>
-                <Text style={{fontSize: 20}}>🚪</Text>
+                <IsoIcon name="door" size={30} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.menuTitle, { color: '#ef4444' }]}>Log Out</Text>
@@ -211,6 +220,7 @@ const ProfileScreen = ({ navigation }) => {
             </View>
           </View>
         </TouchableOpacity>
+        </Stagger>
       </ScrollView>
     </View>
   );

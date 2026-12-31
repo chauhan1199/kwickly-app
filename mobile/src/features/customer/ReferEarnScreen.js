@@ -1,24 +1,27 @@
 import React from 'react';
 import { 
   View, 
-  Text, 
   StyleSheet, 
   ScrollView, 
-  TouchableOpacity, 
   StatusBar,
   Share,
   Linking,
   Alert
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import IsoIcon from '../../components/iso/IsoIcon';
+import IsoScene from '../../components/iso/IsoScene';
+import { TouchableOpacity } from '../../components/ui/Touchable';
 import LinearGradient from 'react-native-linear-gradient';
 import AppBar from '../../components/AppBar';
 import { useTheme } from '../../context/ThemeContext';
+import { tr } from '../../i18n';
 
 const ReferEarnScreen = ({ navigation }) => {
   const { theme, isDarkMode } = useTheme();
   const styles = createStyles(theme, isDarkMode);
 
-  const messageToShare = `Hey! Check out Kwickly! It's the best app for booking local services. Let's make life easier! 🚀`;
+  const messageToShare = tr("Hey! Check out Kwickly! It's the best app for booking local services. Let's make life easier! 🚀");
 
   const handleShareWhatsApp = async () => {
     try {
@@ -74,7 +77,7 @@ const ReferEarnScreen = ({ navigation }) => {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
         
         <View style={styles.heroBox}>
-          <Text style={{fontSize: 70, marginBottom: 20}}>📢</Text>
+          <IsoScene name="gift" size={190} pieces="coins" />
           <Text style={styles.heroTitle}>Share Kwickly</Text>
           <Text style={styles.heroSub}>Share the Kwickly app with your friends and family to make booking local services easier than ever.</Text>
         </View>
@@ -91,15 +94,15 @@ const ReferEarnScreen = ({ navigation }) => {
           <Text style={styles.sectionTitle}>Why Share Kwickly?</Text>
           
           <View style={styles.stepRow}>
-            <View style={styles.stepNum}><Text style={styles.stepNumText}>✨</Text></View>
+            <View style={styles.stepNum}><IsoIcon name="star" size={22} /></View>
             <Text style={styles.stepText}>Easy access to local services</Text>
           </View>
           <View style={styles.stepRow}>
-            <View style={styles.stepNum}><Text style={styles.stepNumText}>🛡️</Text></View>
+            <View style={styles.stepNum}><IsoIcon name="shield" size={22} /></View>
             <Text style={styles.stepText}>Verified professionals at your doorstep</Text>
           </View>
           <View style={styles.stepRow}>
-            <View style={styles.stepNum}><Text style={styles.stepNumText}>⚡</Text></View>
+            <View style={styles.stepNum}><IsoIcon name="bolt" size={22} /></View>
             <Text style={styles.stepText}>Fast and reliable bookings</Text>
           </View>
         </View>
@@ -116,9 +119,9 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   heroTitle: { fontSize: 24, fontWeight: '800', color: theme.colors.text, marginBottom: 10 },
   heroSub: { fontSize: 14, color: theme.colors.textDim, textAlign: 'center', lineHeight: 20, paddingHorizontal: 20 },
   shareBtn: {
-    backgroundColor: theme.colors.primary, borderRadius: 12, paddingVertical: 16, alignItems: 'center', marginBottom: 40
+    backgroundColor: theme.colors.primary, borderRadius: 16, paddingVertical: 16, alignItems: 'center', marginBottom: 40
   },
-  shareBtnText: { color: '#001016', fontSize: 16, fontWeight: '800' },
+  shareBtnText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
   howItWorks: { paddingBottom: 40 },
   sectionTitle: { fontSize: 18, fontWeight: '800', color: theme.colors.text, marginBottom: 20 },
   stepRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 16 },

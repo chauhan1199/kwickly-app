@@ -44,7 +44,7 @@ const SupportChats = () => {
 
   const setupSocket = () => {
     const token = localStorage.getItem('kwickly_admin_token');
-    const socket = io(SOCKET_URL, { auth: { token } });
+    const socket = io(SOCKET_URL, { auth: { token }, transports: ['websocket', 'polling'], tryAllTransports: true });
     
     socket.on('connect', () => {
       socket.emit('JOIN_ADMIN_ROOM');
@@ -187,7 +187,7 @@ const SupportChats = () => {
   const pagedThreads = filteredThreads.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   return (
-    <div className="support-chats-container">
+    <div className={`support-chats-container${activeThread ? ' chat-open' : ''}`}>
       {toast && <Toast message={toast.msg} type={toast.type} onClose={() => setToast(null)} />}
       <div className="threads-sidebar">
         <div className="threads-header">
@@ -223,7 +223,7 @@ const SupportChats = () => {
                       <span className="thread-time">{formatTime(thread.latestMessage?.createdAt)}</span>
                     </div>
                     <div className="thread-bottom">
-                      <span className="thread-preview">{thread.latestMessage?.text || 'Sent an attachment'}</span>
+                      <span className="thread-preview" data-no-i18n={thread.latestMessage?.text ? true : undefined}>{thread.latestMessage?.text || 'Sent an attachment'}</span>
                       {thread.unreadCount > 0 && (
                         <span className="unread-badge">{thread.unreadCount}</span>
                       )}
@@ -244,6 +244,7 @@ const SupportChats = () => {
           <>
             <div className="chat-header">
               <div className="chat-header-info">
+                <button type="button" className="chat-back-btn" onClick={() => { activeThreadRef.current = null; setActiveThread(null) }} aria-label="Back to inbox">←</button>
                 <img src={activeThread.user.profileImage || `https://ui-avatars.com/api/?name=${activeThread.user.name}&background=random`} alt="avatar" className="chat-header-avatar" />
                 <div>
                   <h3 className="chat-header-name">{activeThread.user.name}</h3>
@@ -271,7 +272,7 @@ const SupportChats = () => {
                             onClick={() => setFullScreenImage(getImageUrl(msg.mediaUrl))}
                           />
                         )}
-                        {msg.text && <p className="message-text">{msg.text}</p>}
+                        {msg.text && <p className="message-text" data-no-i18n>{msg.text}</p>}
                         <span className="message-time">{formatTime(msg.createdAt)}</span>
                       </div>
                     </div>

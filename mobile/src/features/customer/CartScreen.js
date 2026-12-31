@@ -1,9 +1,15 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
-  View, Text, StyleSheet, SafeAreaView,
-  TouchableOpacity, StatusBar, FlatList, TextInput,
-  ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, Modal, Linking, AppState
+  View, StyleSheet, SafeAreaView,
+  StatusBar, FlatList, 
+  KeyboardAvoidingView, ScrollView, Modal, Linking, AppState
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import IsoIcon from '../../components/iso/IsoIcon';
+import IsoScene from '../../components/iso/IsoScene';
+import { TouchableOpacity } from '../../components/ui/Touchable';
+import { SkeletonScreen } from '../../components/ui/Skeleton';
+import { TextInput } from '../../components/ui/TextField';
 import LinearGradient from 'react-native-linear-gradient';
 import Clipboard from '@react-native-clipboard/clipboard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -21,7 +27,7 @@ import {
   GooglePayIcon, PhonePeIcon, PaytmIcon, BhimIcon, CredIcon
 } from '../../components/ui/UpiBrandIcons';
 import {
-  ShoppingCart, Minus, Plus, Trash2, MapPin, CreditCard,
+  Minus, Plus, Trash2, MapPin, CreditCard,
   Tag, Clock, ChevronRight, Check, X, Truck, Zap, Shield, Smartphone, QrCode, ArrowRight, ExternalLink, Copy, CheckCircle2, ChevronDown, ChevronUp
 } from 'lucide-react-native';
 import ProductImage from '../../components/ui/ProductImage';
@@ -225,7 +231,7 @@ const CartScreen = ({ route, navigation }) => {
     if (result.success) {
       showAlert({
         type: 'success',
-        title: 'Promo Applied! 🎉',
+        title: 'Promo Applied!',
         message: `You saved ₹${result.discount} with coupon code ${promoInput.trim().toUpperCase()}.`
       });
       setPromoInput('');
@@ -641,8 +647,8 @@ const CartScreen = ({ route, navigation }) => {
 
   if (loading && !cart && !orderSuccessModal) {
     return (
-      <SafeAreaView style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
-        <ActivityIndicator size="large" color={theme.colors.primary} />
+      <SafeAreaView style={styles.container}>
+        <SkeletonScreen />
       </SafeAreaView>
     );
   }
@@ -672,7 +678,7 @@ const CartScreen = ({ route, navigation }) => {
 
       {!cart || !cart.items?.length ? (
         <View style={styles.emptyState}>
-          <ShoppingCart size={56} color={theme.colors.textDim} />
+          <IsoScene name="bag" size={200} pieces="coins" />
           <Text style={styles.emptyTitle}>Your cart is empty</Text>
           <Text style={styles.emptyDesc}>Add items from a nearby shop to get started</Text>
           <TouchableOpacity style={styles.browseBtn} onPress={() => navigation?.navigate('Shop', { screen: 'ShopMain' })}>
@@ -690,7 +696,7 @@ const CartScreen = ({ route, navigation }) => {
             ListHeaderComponent={
               <View style={styles.shopBadge}>
                 <Text style={styles.shopBadgeText}>
-                  🏪 Ordering from: {typeof cart.shopId === 'object' ? cart.shopId.name : 'Shop'}
+                  Ordering from: {typeof cart.shopId === 'object' ? cart.shopId.name : 'Shop'}
                 </Text>
               </View>
             }
@@ -714,7 +720,7 @@ const CartScreen = ({ route, navigation }) => {
                     <View style={styles.freeDeliveryUnlockedCard}>
                       <Check size={16} color="#059669" />
                       <Text style={styles.freeDeliveryUnlockedText}>
-                        🎉 Congratulations! You unlocked <Text style={{ fontWeight: '800' }}>FREE Delivery</Text>
+                        Congratulations! You unlocked <Text style={{ fontWeight: '800' }}>FREE Delivery</Text>
                       </Text>
                     </View>
                   )
@@ -723,7 +729,7 @@ const CartScreen = ({ route, navigation }) => {
                 {/* Min Order Notice */}
                 {minOrderAmount > 0 && subtotal < minOrderAmount && (
                   <View style={styles.minOrderNoticeCard}>
-                    <Text style={styles.minOrderNoticeEmoji}>ℹ️</Text>
+                    <IsoIcon name="bag" size={26} style={{ marginRight: 8 }} />
                     <Text style={styles.minOrderNoticeText}>
                       Min order for this shop is <Text style={{ fontWeight: '800' }}>₹{minOrderAmount}</Text>. Add ₹{minOrderAmount - subtotal} more to checkout.
                     </Text>
@@ -758,7 +764,6 @@ const CartScreen = ({ route, navigation }) => {
                   <TextInput
                     style={styles.promoInput}
                     placeholder="Enter promo code"
-                    placeholderTextColor={theme.colors.textDim}
                     value={promoInput}
                     onChangeText={setPromoInput}
                     autoCapitalize="characters"
@@ -790,7 +795,7 @@ const CartScreen = ({ route, navigation }) => {
                   <View style={styles.promoSuccess}>
                     <Check size={14} color="#059669" />
                     <Text style={styles.promoSuccessText}>
-                      Code <Text style={{ fontWeight: '800' }}>{promoCode}</Text> applied! You save ₹{promoDiscount}
+                      Code <Text raw style={{ fontWeight: '800' }}>{promoCode}</Text> applied! You save ₹{promoDiscount}
                     </Text>
                   </View>
                 )}
@@ -865,9 +870,9 @@ const CartScreen = ({ route, navigation }) => {
             <Text style={styles.paymentTitle}>Select Payment Method</Text>
             <View style={styles.paymentRow}>
               {[
-                { key: 'UPI', icon: '⚡', label: 'UPI Payment', sub: 'GPay, PhonePe, Paytm' },
-                { key: 'WALLET', icon: '💳', label: 'Wallet', sub: `₹${Number(user?.wallet?.balance || 0).toFixed(2)}` },
-                { key: 'COD', icon: '💵', label: 'Cash on Delivery', sub: total > 1500 ? 'Max ₹1.5k' : 'Pay at door' },
+                { key: 'UPI', icon: 'phone', label: 'UPI Payment', sub: 'GPay, PhonePe, Paytm' },
+                { key: 'WALLET', icon: 'wallet', label: 'Wallet', sub: `₹${Number(user?.wallet?.balance || 0).toFixed(2)}` },
+                { key: 'COD', icon: 'cash', label: 'Cash on Delivery', sub: total > 1500 ? 'Max ₹1.5k' : 'Pay at door' },
               ].map(m => {
                 const isCodBlocked = m.key === 'COD' && total > 1500;
                 return (
@@ -891,7 +896,7 @@ const CartScreen = ({ route, navigation }) => {
                     }}
                     activeOpacity={0.8}
                   >
-                    <Text style={{ fontSize: 20, marginBottom: 4 }}>{m.icon}</Text>
+                    <IsoIcon name={m.icon} size={38} style={{ marginBottom: 6 }} />
                     <Text style={styles.methodLabel} numberOfLines={1}>{m.label}</Text>
                     <Text style={[styles.methodSub, isCodBlocked && { color: '#EF4444' }]} numberOfLines={1}>{m.sub}</Text>
                   </TouchableOpacity>
@@ -911,7 +916,7 @@ const CartScreen = ({ route, navigation }) => {
               disabled={isProcessing}
               onPress={handlePlaceOrder}
             >
-              {paymentMethod === 'UPI' ? <Zap size={18} color="#001016" /> : <CreditCard size={18} color="#001016" />}
+              {paymentMethod === 'UPI' ? <Zap size={18} color="#FFFFFF" /> : <CreditCard size={18} color="#FFFFFF" />}
               <Text style={styles.checkoutText}>
                 {isProcessing ? 'Processing...' : paymentMethod === 'UPI' ? `Pay ₹${total} with UPI` : `Pay ₹${total} via Wallet`}
               </Text>
@@ -993,11 +998,11 @@ const CartScreen = ({ route, navigation }) => {
               onPress={() => handleOpenUpiApp(selectedUpiApp || 'generic')}
               activeOpacity={0.85}
             >
-              <Zap size={18} color="#001016" />
+              <Zap size={18} color="#FFFFFF" />
               <Text style={styles.openAppPrimaryText}>
                 Pay ₹{total} via {selectedUpiApp === 'gpay' ? 'Google Pay' : selectedUpiApp === 'phonepe' ? 'PhonePe' : selectedUpiApp === 'paytm' ? 'Paytm' : selectedUpiApp === 'cred' ? 'CRED' : selectedUpiApp === 'bhim' ? 'BHIM' : 'any UPI app'}
               </Text>
-              <ArrowRight size={18} color="#001016" />
+              <ArrowRight size={18} color="#FFFFFF" />
             </TouchableOpacity>
 
             <TouchableOpacity style={styles.cancelUpiBtn} onPress={handleCancelPayment}>
@@ -1083,7 +1088,7 @@ const CartScreen = ({ route, navigation }) => {
                       </Text>
                       {passed && (
                         <Text style={{ fontSize: 11, color: '#ef4444', fontWeight: '700', marginTop: 2 }}>
-                          ❌ Passed for today
+                          Passed for today
                         </Text>
                       )}
                     </View>
@@ -1109,14 +1114,9 @@ const CartScreen = ({ route, navigation }) => {
               <X size={20} color={theme.colors.textDim} />
             </TouchableOpacity>
 
-            <LinearGradient
-              colors={['#10B981', '#059669']}
-              style={styles.successBadgeCircle}
-            >
-              <Check size={36} color="#FFFFFF" strokeWidth={3} />
-            </LinearGradient>
+            <IsoScene name={orderSuccessModal?.isPaid ? 'success' : 'clock'} size={150} pieces="stars" />
 
-            <Text style={styles.successModalTitle}>{orderSuccessModal?.isPaid ? 'Order Placed! 🎉' : 'Payment Received'}</Text>
+            <Text style={styles.successModalTitle}>{orderSuccessModal?.isPaid ? 'Order Placed!' : 'Payment Received'}</Text>
             <Text style={styles.successModalSub}>
               {orderSuccessModal?.isPaid ? (
                 <>Order <Text style={{ fontWeight: '900', color: theme.colors.text }}>{orderSuccessModal?.orderNumber}</Text> has been created successfully.</>
@@ -1137,7 +1137,7 @@ const CartScreen = ({ route, navigation }) => {
                 <Text style={styles.successDetailKey}>Payment Method</Text>
                 <View style={styles.paymentMethodPill}>
                   <Text style={styles.paymentMethodPillText}>
-                    {orderSuccessModal?.method === 'Wallet' ? '💳 Kwickly Wallet' : '⚡ Direct UPI'}
+                    {orderSuccessModal?.method === 'Wallet' ? 'Kwickly Wallet' : 'Direct UPI'}
                   </Text>
                 </View>
               </View>
@@ -1152,7 +1152,7 @@ const CartScreen = ({ route, navigation }) => {
                     styles.paymentStatusBadgeText,
                     orderSuccessModal?.isPaid ? styles.statusTextPaid : styles.statusTextPending
                   ]}>
-                    {orderSuccessModal?.isPaid ? '✓ Paid' : '⏳ Awaiting Confirmation'}
+                    {orderSuccessModal?.isPaid ? '✓ Paid' : 'Awaiting Confirmation'}
                   </Text>
                 </View>
               </View>
@@ -1185,7 +1185,7 @@ const CartScreen = ({ route, navigation }) => {
                 navigation.navigate('ShopOrderDetails', { orderId: oid });
               }}
             >
-              <Text style={styles.trackOrderBtnText}>📍 Track Order</Text>
+              <Text style={styles.trackOrderBtnText}>Track Order</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -1273,7 +1273,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   promoCard:      { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.colors.surface, borderRadius: 14, padding: 12, marginBottom: 8, borderWidth: 1, borderColor: theme.colors.border, gap: 10 },
   promoInput:     { flex: 1, fontSize: 14, fontWeight: '600', color: theme.colors.text, paddingVertical: 4 },
   promoApplyBtn:  { backgroundColor: theme.colors.primary, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 8 },
-  promoApplyText: { color: '#001016', fontSize: 13, fontWeight: '800' },
+  promoApplyText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
   promoRemove:    { padding: 6 },
   promoSuccess:   { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 10, paddingHorizontal: 4 },
   promoSuccessText: { fontSize: 13, color: '#059669', fontWeight: '600' },
@@ -1300,13 +1300,13 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   footer:         { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, paddingBottom: 24, backgroundColor: theme.colors.surface, borderTopWidth: 1, borderTopColor: theme.colors.border, width: '100%', maxWidth: 720, alignSelf: 'center' },
   totalLabel:     { fontSize: 11, color: theme.colors.textDim, fontWeight: '600' },
   totalValue:     { fontSize: 22, fontWeight: '900', color: theme.colors.text },
-  checkoutBtn:    { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: theme.colors.primary, paddingHorizontal: 22, paddingVertical: 14, borderRadius: 14 },
-  checkoutText:   { fontSize: 15, fontWeight: '800', color: '#001016' },
+  checkoutBtn:    { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: theme.colors.primary, paddingHorizontal: 22, paddingVertical: 14, borderRadius: 16 },
+  checkoutText:   { fontSize: 15, fontWeight: '800', color: '#FFFFFF' },
   emptyState:     { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 40, gap: 12 },
   emptyTitle:     { fontSize: 20, fontWeight: '800', color: theme.colors.text },
   emptyDesc:      { fontSize: 14, color: theme.colors.textDim, textAlign: 'center' },
   browseBtn:      { marginTop: 12, backgroundColor: theme.colors.primary, paddingHorizontal: 32, paddingVertical: 14, borderRadius: 14 },
-  browseBtnText:  { fontSize: 15, fontWeight: '800', color: '#001016' },
+  browseBtnText:  { fontSize: 15, fontWeight: '800', color: '#FFFFFF' },
   modalOverlay:   { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
   modalBackdrop:  { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 },
   modalContent:   { backgroundColor: theme.colors.background, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, maxHeight: '60%', width: '100%', maxWidth: 540, alignSelf: 'center' },
@@ -1353,7 +1353,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   copyVpaText: { fontSize: 12, fontWeight: '800', color: '#6C47FF' },
   
   openAppPrimaryBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: theme.colors.primary, paddingVertical: 16, borderRadius: 16, marginBottom: 10 },
-  openAppPrimaryText: { fontSize: 15, fontWeight: '900', color: '#001016' },
+  openAppPrimaryText: { fontSize: 15, fontWeight: '900', color: '#FFFFFF' },
 
   confirmUpiBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#10B981', paddingVertical: 16, borderRadius: 16, marginBottom: 10 },
   confirmUpiBtnText: { fontSize: 15, fontWeight: '900', color: '#FFFFFF' },
@@ -1385,9 +1385,9 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   statusTextPending: { color: '#D97706' },
   utrBadgeBox: { backgroundColor: isDarkMode ? 'rgba(245,158,11,0.12)' : '#FEF3C7', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, borderWidth: 1, borderColor: '#F59E0B40' },
   utrBadgeText: { fontSize: 12, fontWeight: '900', color: isDarkMode ? '#FDE68A' : '#B45309', letterSpacing: 0.8 },
-  trackOrderBtn: { width: '100%', backgroundColor: theme.colors.primary, paddingVertical: 15, borderRadius: 14, alignItems: 'center', marginBottom: 10 },
-  trackOrderBtnText: { fontSize: 15, fontWeight: '900', color: '#001016' },
-  continueShopBtn: { width: '100%', backgroundColor: theme.colors.background, paddingVertical: 13, borderRadius: 14, alignItems: 'center', borderWidth: 1, borderColor: theme.colors.border },
+  trackOrderBtn: { width: '100%', backgroundColor: theme.colors.primary, paddingVertical: 15, borderRadius: 16, alignItems: 'center', marginBottom: 10 },
+  trackOrderBtnText: { fontSize: 15, fontWeight: '900', color: '#FFFFFF' },
+  continueShopBtn: { width: '100%', backgroundColor: theme.colors.background, paddingVertical: 13, borderRadius: 16, alignItems: 'center', borderWidth: 1, borderColor: theme.colors.border },
   continueShopBtnText: { fontSize: 14, fontWeight: '700', color: theme.colors.text },
 });
 

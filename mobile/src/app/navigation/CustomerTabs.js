@@ -1,7 +1,11 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Platform, Dimensions } from 'react-native';
+import { View, StyleSheet, Platform, Dimensions } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import TabIcon from '../../components/iso/TabIcon';
+import { TouchableOpacity } from '../../components/ui/Touchable';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createStackNavigator } from '@react-navigation/stack';
+import { tabFadeLayout, useStackOptions } from './motion';
 import { Home, ShoppingBag, Plus, MessageSquare, User, Wallet } from 'lucide-react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -48,7 +52,7 @@ const Stack = createStackNavigator();
    Per-tab Stack navigators so goBack() works
 ────────────────────────────────────────────── */
 const HomeStack = () => (
-  <Stack.Navigator screenOptions={{ headerShown: false }}>
+  <Stack.Navigator screenOptions={useStackOptions()}>
     <Stack.Screen name="HomeMain"           component={HomeScreen} />
     {/* Booking flow — accessible from Home service cards */}
     <Stack.Screen name="SubCategories"      component={SubCategoriesScreen} />
@@ -71,7 +75,7 @@ const HomeStack = () => (
 );
 
 const ShopStack = () => (
-  <Stack.Navigator screenOptions={{ headerShown: false }}>
+  <Stack.Navigator screenOptions={useStackOptions()}>
     <Stack.Screen name="ShopMain"         component={ShopScreen} />
     <Stack.Screen name="CustomerShopOrders" component={CustomerShopOrdersScreen} />
     <Stack.Screen name="ShopDetail"       component={ShopDetailScreen} />
@@ -83,7 +87,7 @@ const ShopStack = () => (
 );
 
 const BookStack = () => (
-  <Stack.Navigator screenOptions={{ headerShown: false }}>
+  <Stack.Navigator screenOptions={useStackOptions()}>
     <Stack.Screen name="BookMain"           component={BookServiceScreen} />
     <Stack.Screen name="SubCategories"      component={SubCategoriesScreen} />
     <Stack.Screen name="DescribeJob"        component={DescribeJobScreen} />
@@ -102,7 +106,7 @@ const BookStack = () => (
 );
 
 const WalletStack = () => (
-  <Stack.Navigator screenOptions={{ headerShown: false }}>
+  <Stack.Navigator screenOptions={useStackOptions()}>
     <Stack.Screen name="WalletMain"         component={CustomerWalletScreen} />
     <Stack.Screen name="WalletTopup"        component={WalletTopupScreen} />
     <Stack.Screen name="CustomerShopOrders" component={CustomerShopOrdersScreen} />
@@ -113,7 +117,7 @@ const WalletStack = () => (
 );
 
 const ProfileStack = () => (
-  <Stack.Navigator screenOptions={{ headerShown: false }}>
+  <Stack.Navigator screenOptions={useStackOptions()}>
     <Stack.Screen name="ProfileMain"         component={ProfileScreen} />
     <Stack.Screen name="MyBookings"          component={MyBookingsScreen} />
     <Stack.Screen name="PastJobDetails"      component={PastJobDetailsScreen} />
@@ -209,10 +213,10 @@ const CustomTabBar = ({ state, descriptors, navigation }) => {
         }
 
         let Icon = Home;
-        if (route.name === 'Home')    Icon = Home;
-        if (route.name === 'Shop')    Icon = ShoppingBag;
-        if (route.name === 'Wallet')  Icon = Wallet;
-        if (route.name === 'Profile') Icon = User;
+        let iso = 'home';
+        if (route.name === 'Shop')    { Icon = ShoppingBag; iso = 'bag'; }
+        if (route.name === 'Wallet')  { Icon = Wallet; iso = 'wallet'; }
+        if (route.name === 'Profile') { Icon = User; iso = 'user'; }
 
         return (
           <TouchableOpacity
@@ -222,7 +226,7 @@ const CustomTabBar = ({ state, descriptors, navigation }) => {
             onPress={onPress}
             style={[styles.tabItem, isFocused && styles.tabItemActive]}
           >
-            <Icon size={22} color={isFocused ? '#6C47FF' : theme.colors.textMuted} strokeWidth={isFocused ? 2.4 : 1.8} />
+            <TabIcon focused={isFocused} icon={Icon} iso={iso} color={theme.colors.textMuted} />
             <Text
               style={[
                 styles.tabLabel,
@@ -248,6 +252,7 @@ const CustomTabBar = ({ state, descriptors, navigation }) => {
 const CustomerTabs = () => (
   <Tab.Navigator
     tabBar={(props) => <CustomTabBar {...props} />}
+    screenLayout={tabFadeLayout}
     screenOptions={{ headerShown: false }}
   >
     <Tab.Screen name="Home"    component={HomeStack} />

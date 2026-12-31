@@ -1,12 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
-  TouchableOpacity,
   Platform,
   StatusBar,
-  TextInput,
   ActivityIndicator,
   Keyboard,
   Dimensions,
@@ -16,6 +13,10 @@ import {
   Pressable,
   Image,
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import IsoIcon from '../../components/iso/IsoIcon';
+import { TouchableOpacity } from '../../components/ui/Touchable';
+import { TextInput } from '../../components/ui/TextField';
 import LinearGradient from 'react-native-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
@@ -189,7 +190,7 @@ const SetMpinScreen = ({ navigation, route }) => {
                 </Text>
                 <View style={[styles.safeShieldPill, isSmallScreen && { paddingVertical: 2, paddingHorizontal: 6, marginTop: 3 }, isTallScreen && { marginTop: 6 }]}>
                   <ShieldCheck size={isSmallScreen ? 12 : 14} color={PURPLE} />
-                  <Text style={[styles.safeShieldText, isSmallScreen && { fontSize: 9.5 }]}>Your data is safe with us</Text>
+                  <Text style={[styles.safeShieldText, isSmallScreen && { fontSize: 10 }]}>Your data is safe with us</Text>
                 </View>
               </View>
               <Image
@@ -232,7 +233,7 @@ const SetMpinScreen = ({ navigation, route }) => {
 
                 {/* ── 4-DIGIT MPIN SECTION ── */}
                 <View style={[styles.fieldHeader, isSmallScreen && { marginBottom: 4 }]}>
-                  <Text style={[styles.fieldLabel, { color: textSub, fontSize: isSmallScreen ? 9.5 : 10.5 }]}>ENTER 4-DIGIT MPIN</Text>
+                  <Text style={[styles.fieldLabel, { color: textSub, fontSize: isSmallScreen ? 10 : 10.5 }]}>ENTER 4-DIGIT MPIN</Text>
                   <TouchableOpacity onPress={() => setShowMpin(!showMpin)} style={styles.toggleRow} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
                     {showMpin ? <EyeOff size={13} color={PURPLE} /> : <Eye size={13} color={PURPLE} />}
                     <Text style={[styles.toggleText, { color: PURPLE, fontSize: isSmallScreen ? 11 : 12 }]}>{showMpin ? 'Hide PIN' : 'Show PIN'}</Text>
@@ -298,7 +299,7 @@ const SetMpinScreen = ({ navigation, route }) => {
 
                 {/* Security hint */}
                 <View style={[styles.hintBox, { backgroundColor: isDarkMode ? 'rgba(108, 71, 255, 0.08)' : '#F8FAFC', borderColor: inputBorder }, isSmallScreen && { paddingVertical: 6, paddingHorizontal: 8, marginTop: 4 }, isTallScreen && { paddingVertical: 12, paddingHorizontal: 14, marginTop: 12 }]}>
-                  <Text style={styles.hintIcon}>💡</Text>
+                  <IsoIcon name="shield" size={24} style={{ marginRight: 8 }} />
                   <Text style={[styles.hintText, { color: textSub, fontSize: isSmallScreen ? 10.5 : 11.5 }]}>
                     Never share your MPIN. Avoid simple sequences like 1234 or 0000.
                   </Text>
@@ -312,7 +313,7 @@ const SetMpinScreen = ({ navigation, route }) => {
                         <Zap size={13} color={PURPLE} />
                       </View>
                       <View style={styles.benefitContent}>
-                        <Text style={[styles.benefitTitle, { color: textMain }]}>Instant 1-Tap Login</Text>
+                        <Text style={[styles.benefitTitle, { color: textMain }]}>Quick login</Text>
                         <Text style={[styles.benefitDesc, { color: textSub }]}>No waiting for SMS OTP on your trusted device</Text>
                       </View>
                     </View>
@@ -321,8 +322,8 @@ const SetMpinScreen = ({ navigation, route }) => {
                         <ShieldCheck size={13} color="#10B981" />
                       </View>
                       <View style={styles.benefitContent}>
-                        <Text style={[styles.benefitTitle, { color: textMain }]}>Bank-Grade 256-Bit Protection</Text>
-                        <Text style={[styles.benefitDesc, { color: textSub }]}>Hardware-backed security for all transactions</Text>
+                        <Text style={[styles.benefitTitle, { color: textMain }]}>Only you know your MPIN</Text>
+                        <Text style={[styles.benefitDesc, { color: textSub }]}>Kwickly will never ask you for it</Text>
                       </View>
                     </View>
                   </View>
@@ -367,7 +368,7 @@ const SetMpinScreen = ({ navigation, route }) => {
               ]}>
                 <View style={styles.trustBadgeItem}>
                   <ShieldCheck size={14} color="#10B981" />
-                  <Text style={[styles.trustTitle, { color: textMain, fontSize: isSmallScreen ? 10 : 11 }]}>100% Secure</Text>
+                  <Text style={[styles.trustTitle, { color: textMain, fontSize: isSmallScreen ? 10 : 11 }]}>Secure</Text>
                 </View>
 
                 <View style={styles.trustDividerDot} />
@@ -388,7 +389,7 @@ const SetMpinScreen = ({ navigation, route }) => {
               <View style={[styles.reassuranceRow, isSmallScreen && { marginTop: 3 }]}>
                 <ShieldCheck size={13} color="#10B981" />
                 <Text style={[styles.reassuranceText, { color: textSub, fontSize: isSmallScreen ? 10 : 11 }]}>
-                  Bank-grade 256-bit encryption · Quick PIN login enabled
+                  Use this MPIN the next time you sign in
                 </Text>
               </View>
             </View>
@@ -679,7 +680,7 @@ const styles = StyleSheet.create({
   },
   ctaBtn: {
     height: 46,
-    borderRadius: 14,
+    borderRadius: 16,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

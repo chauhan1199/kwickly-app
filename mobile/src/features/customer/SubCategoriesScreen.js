@@ -1,26 +1,28 @@
 import React, { useState, useCallback } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   ScrollView,
-  TouchableOpacity,
   Dimensions,
   Image,
   Modal,
-  TextInput,
   Alert,
   ActivityIndicator,
   RefreshControl,
   DeviceEventEmitter,
   KeyboardAvoidingView,
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import { matchesSearch } from '../../i18n';
+import { TouchableOpacity } from '../../components/ui/Touchable';
+import { TextInput } from '../../components/ui/TextField';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import api from '../../services/api';
 import { jobService } from '../../services/jobService';
 import { useTheme } from '../../context/ThemeContext';
+import { useAuth } from '../../context/AuthContext';
 import LinearGradient from 'react-native-linear-gradient';
-import { ChevronRight, Clock, IndianRupee, X } from 'lucide-react-native';
+import { ChevronLeft, ChevronRight, Clock, IndianRupee, X } from 'lucide-react-native';
 import { SearchBar } from '../../components/ui/SearchBar';
 import { getImageUrl } from '../../utils/helpers';
 import { getCategoryIcon, getCategoryLocalImage } from '../../utils/categoryTheme';
@@ -87,6 +89,7 @@ const SubCategoryCardItem = React.memo(({ sub, index, category, displayIcon, fin
 const SubCategoriesScreen = ({ route, navigation }) => {
   const { theme, isDarkMode } = useTheme();
   const insets = useSafeAreaInsets();
+  const { userToken } = useAuth(); // guests can browse, but not send suggestions
   
   const [modalVisible, setModalVisible] = useState(false);
   const [suggestionName, setSuggestionName] = useState('');
@@ -116,15 +119,6 @@ const SubCategoriesScreen = ({ route, navigation }) => {
 
   const loadSubs = useCallback(async () => {
     try {
-      if (id) {
-        const res = await jobService.getCategoryById(id);
-        if (res.data?.status === 'success' && res.data.data) {
-          const cat = res.data.data;
-          if (cat.subcategories?.length) setLocalSubs(cat.subcategories);
-          if (cat.imageUrl) setCategoryImageUrl(cat.imageUrl);
-          return;
-        }
-      }
       const res = await jobService.getCategories();
       if (res.data?.status === 'success') {
         const cat = res.data.data.find(c => (id && c._id === id) || c.name === name);
@@ -180,8 +174,17 @@ const SubCategoriesScreen = ({ route, navigation }) => {
 
         {/* Content row: Left details, Right framed image */}
         <View style={styles.heroContentRow}>
+          <TouchableOpacity
+            style={styles.heroBackBtn}
+            onPress={() => navigation.goBack()}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <ChevronLeft size={20} color="#FFFFFF" />
+          </TouchableOpacity>
           <View style={styles.heroTextCol}>
-            <Text style={styles.heroTitle} numberOfLines={2}>{name}</Text>
+            <Text style={styles.heroTitle} numberOfLines={3}>{name}</Text>
             <View style={styles.servicesBadge}>
               <Clock size={12} color="#E0E7FF" style={{ marginRight: 4 }} />
               <Text style={styles.heroSubtitle}>{sortedSubs.length} service{sortedSubs.length !== 1 ? 's' : ''} available</Text>
@@ -206,7 +209,7 @@ const SubCategoriesScreen = ({ route, navigation }) => {
           value={searchQuery}
           onChangeText={setSearchQuery}
           theme={theme}
-          placeholder="Search services..."
+          placeholder="Search services"
         />
 
       </View>
@@ -222,7 +225,7 @@ const SubCategoriesScreen = ({ route, navigation }) => {
         <Text style={styles.listHeading}>Choose a service type</Text>
 
         {sortedSubs
-          .filter(sub => !searchQuery || sub.name.toLowerCase().includes(searchQuery.toLowerCase()))
+          .filter(sub => !searchQuery || matchesSearch(sub.name, searchQuery))
           .map((sub, index) => (
             <SubCategoryCardItem
               key={sub._id || sub.id || index}
@@ -238,10 +241,16 @@ const SubCategoriesScreen = ({ route, navigation }) => {
             />
           ))}
 
+        {sortedSubs.length === 0 && (
+          <Text style={styles.emptyText}>Services for {name} are being added. Please check again soon.</Text>
+        )}
+
         {/* Suggest missing */}
-        <TouchableOpacity style={styles.suggestBtn} activeOpacity={0.75} onPress={() => setModalVisible(true)}>
-          <Text style={styles.suggestBtnText}>+ Missing a service? Suggest one</Text>
-        </TouchableOpacity>
+        {userToken ? (
+          <TouchableOpacity style={styles.suggestBtn} activeOpacity={0.75} onPress={() => setModalVisible(true)}>
+            <Text style={styles.suggestBtnText}>+ Missing a service? Suggest one</Text>
+          </TouchableOpacity>
+        ) : null}
 
         <View style={{ height: 40 }} />
       </ScrollView>
@@ -270,17 +279,15 @@ const SubCategoriesScreen = ({ route, navigation }) => {
 
             <TextInput
               style={[styles.input, { color: theme.colors.text, borderColor: theme.colors.border }]}
-              placeholder="E.g., Window Cleaning"
-              placeholderTextColor={theme.colors.textDim}
-              value={suggestionName}
+              placeholder="e.g. Window Cleaning"
+              translated value={suggestionName}
               onChangeText={setSuggestionName}
             />
 
             <TextInput
               style={[styles.input, { color: theme.colors.text, borderColor: theme.colors.border, height: 80, textAlignVertical: 'top' }]}
               placeholder="Additional details (optional)"
-              placeholderTextColor={theme.colors.textDim}
-              value={suggestionDesc}
+              translated value={suggestionDesc}
               onChangeText={setSuggestionDesc}
               multiline
             />
@@ -372,6 +379,14 @@ const createStyles = (theme, isDarkMode, insets) =>
       justifyContent: 'space-between',
       gap: 14,
     },
+    heroBackBtn: {
+      width: 36,
+      height: 36,
+      borderRadius: 11,
+      backgroundColor: 'rgba(255,255,255,0.18)',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
     heroTextCol: {
       flex: 1,
       marginRight: 10,
@@ -449,6 +464,14 @@ const createStyles = (theme, isDarkMode, insets) =>
       width: '100%',
       maxWidth: 720,
       alignSelf: 'center',
+    },
+    emptyText: {
+      fontSize: 14,
+      lineHeight: 21,
+      color: theme.colors.textMuted,
+      textAlign: 'center',
+      paddingHorizontal: 24,
+      marginVertical: 18,
     },
     listHeading: {
       fontSize: 14,
@@ -532,7 +555,7 @@ const createStyles = (theme, isDarkMode, insets) =>
       alignSelf: 'center',
       paddingHorizontal: 22,
       paddingVertical: 13,
-      borderRadius: 14,
+      borderRadius: 16,
       borderWidth: 1.5,
       borderColor: theme.colors.primary,
       borderStyle: 'dashed',
@@ -570,7 +593,7 @@ const createStyles = (theme, isDarkMode, insets) =>
     },
     input: {
       borderWidth: 1,
-      borderRadius: 12,
+      borderRadius: 14,
       padding: 14,
       fontWeight: '500',
       fontSize: 15,
@@ -584,7 +607,7 @@ const createStyles = (theme, isDarkMode, insets) =>
     modalBtn: {
       flex: 1,
       paddingVertical: 14,
-      borderRadius: 12,
+      borderRadius: 16,
       alignItems: 'center',
       justifyContent: 'center',
     },

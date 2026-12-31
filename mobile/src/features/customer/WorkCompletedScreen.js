@@ -1,13 +1,10 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { 
   View, 
-  Text, 
   StyleSheet, 
   ScrollView, 
-  TouchableOpacity, 
   StatusBar,
   Platform,
-  TextInput,
   Image,
   Modal,
   ActivityIndicator,
@@ -15,6 +12,10 @@ import {
   KeyboardAvoidingView,
   AppState
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import IsoIcon from '../../components/iso/IsoIcon';
+import { TouchableOpacity } from '../../components/ui/Touchable';
+import { TextInput } from '../../components/ui/TextField';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
 import LinearGradient from 'react-native-linear-gradient';
@@ -34,7 +35,7 @@ import {
   ShieldCheck,
   Tag,
   Lock,
-  DollarSign,
+  IndianRupee,
   CreditCard,
   Banknote,
   ImageIcon,
@@ -176,7 +177,7 @@ const WorkCompletedScreen = ({ route, navigation }) => {
         setPromoDiscount(discount);
         showAlert({
           type: 'success',
-          title: 'Promo Applied! 🎉',
+          title: 'Promo Applied!',
           message: `Coupon ${promoInput.trim().toUpperCase()} applied! You saved ₹${discount}.`
         });
       }
@@ -202,9 +203,9 @@ const WorkCompletedScreen = ({ route, navigation }) => {
     paidAlertShownRef.current = true;
     showAlert({
       type: 'success',
-      title: 'Payment Successful! 🎉',
+      title: 'Payment Successful!',
       message: `Payment of ₹${Math.max(0, totalAmount - promoDiscount)} authorized. ₹${workerEarning} credited directly to ${workerName}'s wallet.`,
-      confirmText: 'Rate Experience ⭐',
+      confirmText: 'Rate Experience',
       onConfirm: () => navigation.navigate('RateExperience', { 
         worker: { name: workerName }, 
         job: paidJob || activeJob, 
@@ -326,7 +327,7 @@ const WorkCompletedScreen = ({ route, navigation }) => {
           if (res.data.data) setCurrentJob(res.data.data);
           showAlert({
             type: 'info',
-            title: 'Cash Payment Requested 💵',
+            title: 'Cash Payment Requested',
             message: `Please hand ₹${finalPayable.toFixed(2)} in physical cash to ${workerName}. Once received, they will confirm on their app.`
           });
         }
@@ -501,7 +502,7 @@ const WorkCompletedScreen = ({ route, navigation }) => {
         <View style={styles.card}>
           <View style={styles.cardHeaderRow}>
             <View style={[styles.sectionIconWrap, { backgroundColor: 'rgba(16, 185, 129, 0.12)' }]}>
-              <DollarSign size={18} color="#10B981" />
+              <IndianRupee size={18} color="#10B981" />
             </View>
             <Text style={styles.cardTitle}>Bill & Payment Details</Text>
           </View>
@@ -526,7 +527,7 @@ const WorkCompletedScreen = ({ route, navigation }) => {
           {promoCode && (
             <View style={[styles.invoiceRow, { marginTop: 4 }]}>
               <Text style={{ color: '#059669', fontWeight: '600', fontSize: 13.5 }}>
-                Promo Discount ({promoCode})
+                Promo Discount <Text raw>({promoCode})</Text>
               </Text>
               <Text style={{ color: '#059669', fontWeight: '800', fontSize: 14 }}>
                 -₹{promoDiscount.toFixed(2)}
@@ -568,7 +569,6 @@ const WorkCompletedScreen = ({ route, navigation }) => {
             <TextInput
               style={styles.promoInput}
               placeholder="Enter discount code"
-              placeholderTextColor={theme.colors.textDim}
               value={promoInput}
               onChangeText={setPromoInput}
               editable={!promoCode}
@@ -627,7 +627,7 @@ const WorkCompletedScreen = ({ route, navigation }) => {
                 end={{ x: 1, y: 1 }}
                 style={[styles.onlineBtnGradient, { justifyContent: 'center' }]}
               >
-                <Text style={styles.onlineBtnText}>Rate Technician Experience ⭐</Text>
+                <Text style={styles.onlineBtnText}>Rate Technician Experience</Text>
               </LinearGradient>
             </TouchableOpacity>
           </View>
@@ -635,7 +635,7 @@ const WorkCompletedScreen = ({ route, navigation }) => {
           <View style={[styles.card, { borderColor: '#F59E0B40', backgroundColor: isDarkMode ? '#2A1F0C' : '#FEF3C7' }]}>
             <View style={styles.cardHeaderRow}>
               <View style={[styles.sectionIconWrap, { backgroundColor: '#F59E0B20' }]}>
-                <Text style={{ fontSize: 18 }}>⏳</Text>
+                <IsoIcon name="clock" size={26} />
               </View>
               <Text style={[styles.cardTitle, { color: '#B45309' }]}>Payment Under Verification</Text>
             </View>
@@ -647,7 +647,7 @@ const WorkCompletedScreen = ({ route, navigation }) => {
           <View style={[styles.card, { borderColor: '#F59E0B40', backgroundColor: isDarkMode ? '#2A1F0C' : '#FEF3C7' }]}>
             <View style={styles.cardHeaderRow}>
               <View style={[styles.sectionIconWrap, { backgroundColor: '#F59E0B20' }]}>
-                <Text style={{ fontSize: 20 }}>💵</Text>
+                <IsoIcon name="cash" size={28} />
               </View>
               <Text style={[styles.cardTitle, { color: '#B45309' }]}>Awaiting Cash Confirmation</Text>
             </View>
@@ -669,7 +669,7 @@ const WorkCompletedScreen = ({ route, navigation }) => {
           <View style={[styles.card, { borderColor: '#3B82F640', backgroundColor: isDarkMode ? '#1E293B' : '#EFF6FF' }]}>
             <View style={styles.cardHeaderRow}>
               <View style={[styles.sectionIconWrap, { backgroundColor: '#3B82F620' }]}>
-                <Text style={{ fontSize: 18 }}>🔨</Text>
+                <IsoIcon name="toolbox" size={26} />
               </View>
               <Text style={[styles.cardTitle, { color: '#2563EB' }]}>Work In Progress</Text>
             </View>
@@ -695,7 +695,6 @@ const WorkCompletedScreen = ({ route, navigation }) => {
               <TextInput
                 style={styles.otpInput}
                 placeholder="• • • •"
-                placeholderTextColor={theme.colors.textDim}
                 keyboardType="numeric"
                 maxLength={4}
                 value={otp}
@@ -836,11 +835,11 @@ const createStyles = (theme, isDarkMode, insets) => StyleSheet.create({
     borderBottomColor: isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)',
   },
   backBtn: {
-    width: 38,
-    height: 38,
+    width: 36,
+    height: 36,
     justifyContent: 'center',
     alignItems: 'center',
-    borderRadius: 12,
+    borderRadius: 11,
     backgroundColor: isDarkMode ? 'rgba(255,255,255,0.08)' : '#F1F5F9',
   },
   headerTitleWrap: {
@@ -860,11 +859,11 @@ const createStyles = (theme, isDarkMode, insets) => StyleSheet.create({
     fontWeight: '500',
   },
   iconBtn: {
-    width: 38,
-    height: 38,
+    width: 36,
+    height: 36,
     justifyContent: 'center',
     alignItems: 'center',
-    borderRadius: 12,
+    borderRadius: 11,
     backgroundColor: isDarkMode ? 'rgba(255,255,255,0.08)' : '#F1F5F9',
     marginLeft: 8,
     position: 'relative',
@@ -1058,7 +1057,7 @@ const createStyles = (theme, isDarkMode, insets) => StyleSheet.create({
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 11,
-    fontSize: 14,
+    fontSize: 15,
     color: theme.colors.text,
     backgroundColor: isDarkMode ? '#141828' : '#F8FAFC',
     fontWeight: '600',
@@ -1179,9 +1178,9 @@ const createStyles = (theme, isDarkMode, insets) => StyleSheet.create({
     position: 'absolute',
     top: 50,
     right: 20,
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 40,
+    height: 40,
+    borderRadius: 13,
     backgroundColor: 'rgba(255,255,255,0.18)',
     justifyContent: 'center',
     alignItems: 'center',

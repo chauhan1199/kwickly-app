@@ -1,11 +1,9 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { 
   View, 
-  Text, 
   StyleSheet, 
   SafeAreaView, 
   ScrollView, 
-  TouchableOpacity,
   StatusBar,
   ActivityIndicator,
   Dimensions,
@@ -15,10 +13,15 @@ import {
   RefreshControl,
   Modal
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import { matchesSearch } from '../../i18n';
+import { Stagger } from '../../components/ui/Reveal';
+import IsoIcon from '../../components/iso/IsoIcon';
+import { TouchableOpacity } from '../../components/ui/Touchable';
+import { SkeletonList } from '../../components/ui/Skeleton';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
 import { 
-  Search, 
   Star, 
   MapPin, 
   Clock, 
@@ -41,7 +44,7 @@ import BannerCarousel from '../../components/ui/BannerCarousel';
 import GlassCard from '../../components/ui/GlassCard';
 import { SearchBar } from '../../components/ui/SearchBar';
 import { getCategoryIcon, getCategoryLocalImage } from '../../utils/categoryTheme';
-import { getImageUrl } from '../../utils/helpers';
+import { getImageUrl, formatMinutes } from '../../utils/helpers';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import api from '../../services/api';
 import { formatDistance, estimateEtaMinutes, getRealRating } from '../../utils/geo';
@@ -399,12 +402,11 @@ const BookServiceScreen = ({ navigation, route }) => {
   const filteredCategories = useMemo(() => {
     if (!isSearching) return categories;
     return categories.filter(cat => {
-      const catName = (cat.name || cat.label || '').toLowerCase();
-      if (catName.includes(q)) return true;
+      if (matchesSearch(cat.name || cat.label, q)) return true;
       const subs = Array.isArray(cat.subs) ? cat.subs : [];
       return subs.some(s => {
         const sName = typeof s === 'string' ? s : (s.name || '');
-        return sName.toLowerCase().includes(q);
+        return matchesSearch(sName, q);
       });
     });
   }, [categories, isSearching, q]);
@@ -419,7 +421,7 @@ const BookServiceScreen = ({ navigation, route }) => {
       subs.forEach(s => {
         const sName = typeof s === 'string' ? s : (s.name || '');
         const sImage = typeof s === 'object' ? s.imageUrl : null;
-        if (sName.toLowerCase().includes(q) || catName.toLowerCase().includes(q)) {
+        if (matchesSearch(sName, q) || matchesSearch(catName, q)) {
           results.push({
             id: (typeof s === 'object' && s.id) || `${cat.id || cat._id}_${sName}`,
             name: sName,
@@ -482,7 +484,7 @@ const BookServiceScreen = ({ navigation, route }) => {
 
         <AppBar 
           title="Book a Service" 
-          subtitle="Instant doorstep service booking"
+          subtitle="Doorstep service booking"
           transparent={true} 
           showBack={false} 
           showLogo={false}
@@ -496,9 +498,8 @@ const BookServiceScreen = ({ navigation, route }) => {
         <SearchBar 
           value={searchQuery}
           onChangeText={setSearchQuery}
-          placeholder="Search services, pros, repair..."
+          placeholder="Search services or experts"
           theme={theme}
-          onFilterPress={() => {}}
         />
       </View>
 
@@ -510,6 +511,7 @@ const BookServiceScreen = ({ navigation, route }) => {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#6C47FF']} />
         }
       >
+        <Stagger>
         {error && (
           <View style={styles.errorBanner}>
             <Text style={styles.errorText}>{error}</Text>
@@ -584,7 +586,7 @@ const BookServiceScreen = ({ navigation, route }) => {
               {isSearching ? `Matching Categories (${filteredCategories.length})` : 'Explore Service Categories'}
             </Text>
             <Text style={styles.sectionSubtitle}>
-              {isSearching ? 'Browse related category details' : 'Verified doorstep professionals & instant booking'}
+              {isSearching ? 'Browse related category details' : 'Pick a service to book a professional'}
             </Text>
           </View>
         </View>
@@ -651,7 +653,7 @@ const BookServiceScreen = ({ navigation, route }) => {
                   styles.filterPillText,
                   selectedCategoryFilter === 'ALL' && styles.filterPillTextActive
                 ]}>
-                  🔥 All Pros ({workers.length})
+                  All Pros ({workers.length})
                 </Text>
               </TouchableOpacity>
 
@@ -675,7 +677,7 @@ const BookServiceScreen = ({ navigation, route }) => {
                       styles.filterPillText,
                       selectedCategoryFilter === c.name && styles.filterPillTextActive
                     ]}>
-                      {c.icon} {c.name} {count > 0 ? `(${count})` : ''}
+                      {c.name} {count > 0 ? `(${count})` : ''}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -697,7 +699,7 @@ const BookServiceScreen = ({ navigation, route }) => {
         {/* Pros List */}
         <View style={styles.workersList}>
           {isLoading && workers.length === 0 ? (
-            <ActivityIndicator size="large" color="#6C47FF" style={{ marginVertical: 30 }} />
+            <SkeletonList count={3} style={{ padding: 0 }} />
           ) : filteredWorkers.length === 0 ? (
             <View style={styles.emptyCard}>
               <Sparkles size={32} color="#6C47FF" style={{ marginBottom: 8 }} />
@@ -724,8 +726,8 @@ const BookServiceScreen = ({ navigation, route }) => {
                         colors={['#8B6FFF', '#6C47FF']}
                         style={styles.proAvatarPlaceholder}
                       >
-                        <Text style={styles.proAvatarText}>
-                          {worker.name ? worker.name.trim().charAt(0).toUpperCase() : 'P'}
+                        <Text initial style={styles.proAvatarText}>
+                          {worker.name || 'P'}
                         </Text>
                       </LinearGradient>
                     )}
@@ -762,7 +764,7 @@ const BookServiceScreen = ({ navigation, route }) => {
                       {worker.dist ? (
                         <>
                           <Text style={styles.dotDivider}>·</Text>
-                          <Text style={styles.distanceText}>📍 {worker.dist}</Text>
+                          <Text style={styles.distanceText}>{worker.dist}</Text>
                         </>
                       ) : null}
                     </View>
@@ -801,7 +803,7 @@ const BookServiceScreen = ({ navigation, route }) => {
                   {worker.subcategories && worker.subcategories.length > 0 && (
                     <View style={styles.subSkillBadge}>
                       <Text style={styles.subSkillBadgeText} numberOfLines={1}>
-                        ⚡ {worker.subcategories.slice(0, 2).join(' · ')}
+                        {worker.subcategories.slice(0, 2).join(' · ')}
                       </Text>
                     </View>
                   )}
@@ -811,7 +813,7 @@ const BookServiceScreen = ({ navigation, route }) => {
                 <View style={styles.proCardFooter}>
                   <View style={styles.etaContainer}>
                     <Clock size={13} color="#10b981" />
-                    <Text style={styles.etaText}>{worker.eta ? `Arrives in ~${worker.eta} mins` : (worker.isOnline ? 'Available now' : 'Book ahead')}</Text>
+                    <Text style={styles.etaText}>{worker.eta ? `Arrives in ~${formatMinutes(worker.eta)}` : (worker.isOnline ? 'Available now' : 'Book ahead')}</Text>
                   </View>
 
                   <View style={styles.actionBtnGroup}>
@@ -841,6 +843,7 @@ const BookServiceScreen = ({ navigation, route }) => {
             ))
           )}
         </View>
+        </Stagger>
       </ScrollView>
 
       {/* ── Booking Pro Service Selection Modal ── */}
@@ -861,8 +864,8 @@ const BookServiceScreen = ({ navigation, route }) => {
                   <Image source={{ uri: bookingWorker.profileImage }} style={styles.modalAvatar} />
                 ) : (
                   <View style={styles.modalAvatarPlaceholder}>
-                    <Text style={styles.modalAvatarText}>
-                      {bookingWorker?.name ? bookingWorker.name.trim().charAt(0).toUpperCase() : 'P'}
+                    <Text initial style={styles.modalAvatarText}>
+                      {bookingWorker?.name || 'P'}
                     </Text>
                   </View>
                 )}
@@ -903,7 +906,7 @@ const BookServiceScreen = ({ navigation, route }) => {
                         {srvImg ? (
                           <Image source={srvImg} style={{ width: '100%', height: '100%', borderRadius: 10 }} resizeMode="cover" />
                         ) : (
-                          <Text style={{ fontSize: 18 }}>{srv.catIcon || '⚡'}</Text>
+                          <IsoIcon name="toolbox" size={28} />
                         )}
                       </View>
                       <View style={{ flex: 1, marginLeft: 10 }}>
@@ -1159,11 +1162,11 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     marginHorizontal: 14,
     marginBottom: 12,
     padding: 12,
-    backgroundColor: '#FEE2E2',
+    backgroundColor: isDarkMode ? 'rgba(239, 68, 68, 0.16)' : '#FEE2E2',
     borderRadius: 12,
   },
   errorText: {
-    color: '#991B1B',
+    color: isDarkMode ? '#FCA5A5' : '#991B1B',
     textAlign: 'center',
     fontWeight: '600',
     fontSize: 13,
@@ -1245,7 +1248,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     marginTop: 4,
   },
   categoryBadgeText: {
-    fontSize: 9,
+    fontSize: 10,
     color: theme.colors.textDim,
     fontWeight: '600',
   },
@@ -1387,7 +1390,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     flexShrink: 0,
   },
   kycBadgeText: {
-    fontSize: 9,
+    fontSize: 10,
     fontWeight: '800',
     color: '#10b981',
   },

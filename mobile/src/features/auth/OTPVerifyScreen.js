@@ -1,12 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
-  TouchableOpacity,
   KeyboardAvoidingView,
   Platform,
-  TextInput,
   StatusBar,
   ActivityIndicator,
   Keyboard,
@@ -15,6 +12,9 @@ import {
   useWindowDimensions,
   Image,
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import { TouchableOpacity } from '../../components/ui/Touchable';
+import { TextInput } from '../../components/ui/TextField';
 import LinearGradient from 'react-native-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
@@ -288,6 +288,8 @@ const OTPVerifyScreen = ({ navigation, route }) => {
                           isFocused && styles.codeBoxActiveGlow,
                         ]}
                         keyboardType="number-pad"
+                        textContentType={index === 0 ? 'oneTimeCode' : 'none'}
+                        autoComplete={index === 0 ? 'sms-otp' : 'off'}
                         maxLength={index === 0 ? 4 : 1}
                         value={code[index]}
                         onChangeText={(text) => handleChange(text, index)}
@@ -371,13 +373,13 @@ const OTPVerifyScreen = ({ navigation, route }) => {
                 <View style={[styles.trustFooter, isSmallScreen && { marginTop: 2 }]}>
                   <ShieldCheck size={13} color="#10B981" />
                   <Text style={[styles.trustText, { color: textSub, fontSize: isSmallScreen ? 10.5 : 11.5 }]}>
-                    Bank-grade 256-bit encryption · 100% Secure
+                    Never share this code with anyone
                   </Text>
                 </View>
                 <View style={[styles.supportRow, isSmallScreen && { marginTop: 3, marginBottom: 2 }]}>
                   <MessageSquare size={12} color={PURPLE} />
                   <Text style={[styles.supportText, { color: textSub, fontSize: isSmallScreen ? 10.5 : 11.5 }]}>
-                    Need help? <Text style={{ color: PURPLE, fontWeight: '700' }}>Kwickly Support is available 24/7</Text>
+                    Need help? <Text style={{ color: PURPLE, fontWeight: '700' }}>support@kwickly.com</Text>
                   </Text>
                 </View>
               </View>
@@ -551,7 +553,7 @@ const styles = StyleSheet.create({
   },
   ctaBtn: {
     height: 46,
-    borderRadius: 14,
+    borderRadius: 16,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

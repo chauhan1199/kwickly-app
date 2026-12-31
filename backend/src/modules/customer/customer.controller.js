@@ -12,6 +12,12 @@ const { triggerDashboardUpdate } = require('../../helpers/socket.helper');
 const WalletTxn = require('../wallet/wallet.model');
 const { buildReceiptPdf, jobReceiptData } = require('../../helpers/receiptPdf.helper');
 
+// The saved password/MPIN hash must never leave the server
+const withoutPassword = (user) => {
+    const { password, ...safe } = user.toObject();
+    return safe;
+};
+
 exports.getTopPros = catchAsync(async (req, res) => {
     const cacheKey = 'top_pros_list';
     const cached = await getCache(cacheKey);
@@ -64,7 +70,7 @@ exports.updateProfile = catchAsync(async (req, res) => {
         const { url } = await uploadImage(req.file.buffer, 'kwickly/customers');
         updateData.profileImage = url;
         if (existing?.profileImage && existing.profileImage !== url) {
-            cleanupImage(existing.profileImage);
+            cleanupImage(existing.profileImage, req.user._id);
         }
     }
 
@@ -96,7 +102,7 @@ exports.updateProfile = catchAsync(async (req, res) => {
         const { url } = await uploadImage(decoded.buffer, 'kwickly/customers');
         updateData.profileImage = url;
         if (existing?.profileImage && existing.profileImage !== url) {
-            cleanupImage(existing.profileImage);
+            cleanupImage(existing.profileImage, req.user._id);
         }
     }
 
@@ -319,7 +325,7 @@ exports.getJobReceipt = catchAsync(async (req, res) => {
     return successResponse(res, receipt, 'Receipt fetched');
 });
 
-// GET /customers/jobs/:id/receipt-pdf → { fileName, pdfBase64 }
+// GET /customers/jobs/:id/receipt-pdf → { fileName, pdfBase64, receipt } (receipt: the same data, drawn by the app in the user's language)
 exports.getJobReceiptPdf = catchAsync(async (req, res) => {
     const job = await Job.findById(req.params.id)
         .populate('workerId', 'name phone')
@@ -335,7 +341,7 @@ exports.getJobReceiptPdf = catchAsync(async (req, res) => {
         .select('createdAt').lean();
     const data = jobReceiptData(job, paymentTxn?.createdAt);
     const pdf = buildReceiptPdf(data);
-    return successResponse(res, { fileName: `Kwickly_Receipt_${data.receiptNo}.pdf`, pdfBase64: pdf.toString('base64') }, 'Receipt generated');
+    return successResponse(res, { fileName: `Kwickly_Receipt_${data.receiptNo}.pdf`, pdfBase64: pdf.toString('base64'), receipt: data }, 'Receipt generated');
 });
 
 exports.addAddress = catchAsync(async (req, res) => {
@@ -358,7 +364,7 @@ exports.addAddress = catchAsync(async (req, res) => {
     
     await notifyUser({ userId: req.user._id, entityType: 'OTHER', action: 'SYSTEM', title: 'Address Added', message: `New address '${label || 'Home'}' has been saved successfully.` });
     
-    return successResponse(res, user, 'Address added successfully');
+    return successResponse(res, withoutPassword(user), 'Address added successfully');
 });
 
 exports.updateAddress = catchAsync(async (req, res) => {
@@ -402,7 +408,7 @@ exports.updateAddress = catchAsync(async (req, res) => {
     
     await notifyUser({ userId: req.user._id, entityType: 'OTHER', action: 'SYSTEM', title: 'Address Updated', message: `Address '${address.label}' has been updated.` });
 
-    return successResponse(res, user, 'Address updated successfully');
+    return successResponse(res, withoutPassword(user), 'Address updated successfully');
 });
 
 exports.deleteAddress = catchAsync(async (req, res) => {
@@ -418,7 +424,7 @@ exports.deleteAddress = catchAsync(async (req, res) => {
     
     await notifyUser({ userId: req.user._id, entityType: 'OTHER', action: 'SYSTEM', title: 'Address Deleted', message: `Your address has been removed successfully.` });
 
-    return successResponse(res, user, 'Address deleted successfully');
+    return successResponse(res, withoutPassword(user), 'Address deleted successfully');
 });
 
 exports.setPrimaryAddress = catchAsync(async (req, res) => {
@@ -433,7 +439,7 @@ exports.setPrimaryAddress = catchAsync(async (req, res) => {
     });
 
     await user.save();
-    return successResponse(res, user, 'Primary address updated');
+    return successResponse(res, withoutPassword(user), 'Primary address updated');
 });
 
 exports.triggerNotification = catchAsync(async (req, res) => {

@@ -12,7 +12,7 @@ import { TextInput, validators } from '../../components/FormInput'
 import Table from '../../components/common/Table'
 import Badge from '../../components/common/Badge'
 import useAdminRefresh from '../../hooks/useAdminRefresh'
-import MapPicker from '../../components/MapPicker'
+import MapPicker from '../../components/LazyMapPicker'
 import { Search, Plus, RefreshCw, Eye, Edit3, Trash2, Ban, CheckCircle, Copy, MapPin, Upload, DollarSign, Briefcase, ShoppingBag, User, Home, CreditCard, AlertCircle } from 'lucide-react'
 
 const PAGE_SIZE = 15

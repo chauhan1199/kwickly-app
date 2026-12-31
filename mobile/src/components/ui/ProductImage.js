@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { View, Image, Text, StyleSheet } from 'react-native';
+import { View, Image, StyleSheet } from 'react-native';
+import { Text } from './Text';
 import { Package } from 'lucide-react-native';
 import { getImageUrl } from '../../utils/helpers';
 

@@ -1,19 +1,20 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { 
   View, 
-  Text, 
   StyleSheet, 
   SafeAreaView, 
   ScrollView, 
-  TouchableOpacity, 
   StatusBar, 
   Dimensions, 
   useWindowDimensions,
   Platform, 
   Image, 
-  ActivityIndicator, 
   RefreshControl 
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import { Stagger } from '../../components/ui/Reveal';
+import { TouchableOpacity } from '../../components/ui/Touchable';
+import { SkeletonList } from '../../components/ui/Skeleton';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
@@ -263,9 +264,8 @@ const ShopScreen = ({ navigation }) => {
         <SearchBar 
           value={searchQuery}
           onChangeText={setSearchQuery}
-          placeholder="Search shops & stores..."
+          placeholder="Search shops and stores"
           theme={theme}
-          onFilterPress={() => {}}
         />
       </View>
 
@@ -274,6 +274,7 @@ const ShopScreen = ({ navigation }) => {
         contentContainerStyle={styles.scrollContent}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#6C47FF" />}
       >
+        <Stagger>
         {/* Dynamic Banners */}
         {banners.length > 0 && !searchQuery && (
           <BannerCarousel 
@@ -323,7 +324,7 @@ const ShopScreen = ({ navigation }) => {
         {/* Shops Content */}
         <View style={styles.content}>
           {loading && shops.length === 0 ? (
-            <ActivityIndicator size="large" color="#6C47FF" style={{ marginTop: 40 }} />
+            <SkeletonList style={{ paddingHorizontal: 0 }} />
           ) : debugError && shops.length === 0 ? (
             <View style={styles.emptyContainer}>
               <Store size={48} color={theme.colors.textDim} />
@@ -433,6 +434,7 @@ const ShopScreen = ({ navigation }) => {
             ))
           )}
         </View>
+        </Stagger>
       </ScrollView>
     </View>
   );
@@ -650,12 +652,12 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   deliveryTimePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#ECFDF5',
+    backgroundColor: isDarkMode ? 'rgba(16, 185, 129, 0.16)' : '#ECFDF5',
     paddingHorizontal: 7,
     paddingVertical: 3,
     borderRadius: 7,
     borderWidth: 1,
-    borderColor: '#A7F3D0',
+    borderColor: isDarkMode ? 'rgba(16, 185, 129, 0.35)' : '#A7F3D0',
   },
   deliveryTimeText: {
     fontSize: 11,
@@ -663,12 +665,12 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     color: '#059669',
   },
   freeDeliveryPill: {
-    backgroundColor: '#F5F3FF',
+    backgroundColor: isDarkMode ? 'rgba(108, 71, 255, 0.22)' : '#F5F3FF',
     paddingHorizontal: 7,
     paddingVertical: 3,
     borderRadius: 7,
     borderWidth: 1,
-    borderColor: '#DDD6FE',
+    borderColor: isDarkMode ? 'rgba(108, 71, 255, 0.4)' : '#DDD6FE',
   },
   freeDeliveryText: {
     fontSize: 11,

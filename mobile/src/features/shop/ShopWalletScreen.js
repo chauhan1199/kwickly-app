@@ -3,11 +3,8 @@ import {
   ScrollView, 
   View, 
   StyleSheet, 
-  Text, 
-  TouchableOpacity, 
   StatusBar, 
   Modal, 
-  TextInput, 
   Alert, 
   KeyboardAvoidingView, 
   Platform,
@@ -16,6 +13,12 @@ import {
   AppState,
   RefreshControl
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import CountUp from '../../components/ui/CountUp';
+import { Stagger } from '../../components/ui/Reveal';
+import IsoScene from '../../components/iso/IsoScene';
+import { TouchableOpacity } from '../../components/ui/Touchable';
+import { TextInput } from '../../components/ui/TextField';
 import Clipboard from '@react-native-clipboard/clipboard';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
@@ -28,7 +31,6 @@ import {
   Landmark, 
   Smartphone, 
   Bell, 
-  ReceiptText, 
   CreditCard,
   CheckCircle2,
   AlertCircle,
@@ -494,7 +496,7 @@ const ShopWalletScreen = ({ navigation }) => {
         setWithdrawModalVisible(false);
         setWithdrawAmount('');
         Alert.alert(
-          'Withdrawal Initiated 🚀',
+          'Withdrawal Initiated',
           `Your withdrawal request for ₹${amt} to ${selectedAcc.detail} has been submitted for admin approval.`
         );
         fetchWallet();
@@ -554,7 +556,7 @@ const ShopWalletScreen = ({ navigation }) => {
       const res = await shopService.addPayoutMethod(payload);
       if (res.data?.status === 'success') {
         setAddAccountModalVisible(false);
-        Alert.alert('Success ✅', 'Payout method added successfully.');
+        Alert.alert('Success', 'Payout method added successfully.');
         fetchWallet();
       }
     } catch (e) {
@@ -726,6 +728,7 @@ const ShopWalletScreen = ({ navigation }) => {
             />
           }
         >
+          <Stagger>
           
           {/* Wallet Hero Card */}
           <LinearGradient
@@ -735,14 +738,14 @@ const ShopWalletScreen = ({ navigation }) => {
             style={styles.heroCard}
           >
             <View style={styles.heroTop}>
-              <Text style={styles.heroLabel}>TOTAL WALLET BALANCE</Text>
+              <Text style={styles.heroLabel}>WALLET BALANCE</Text>
               <View style={styles.livePill}>
                 <View style={styles.liveDot} />
                 <Text style={styles.livePillText}>Instant UPI</Text>
               </View>
             </View>
 
-            <Text style={styles.heroBalance} numberOfLines={1} adjustsFontSizeToFit>₹{numBalance.toFixed(2)}</Text>
+            <CountUp style={styles.heroBalance} numberOfLines={1} adjustsFontSizeToFit value={numBalance} format={(n) => `₹${n.toFixed(2)}`} />
 
             {/* Reserve breakdown */}
             <View style={styles.heroBreakdown}>
@@ -760,8 +763,8 @@ const ShopWalletScreen = ({ navigation }) => {
             {/* Action Buttons */}
             <View style={styles.heroActionsRow}>
               <TouchableOpacity style={styles.heroBtnTopUp} onPress={handleOpenTopUp} activeOpacity={0.85}>
-                <ArrowDown size={18} color="#6C47FF" />
-                <Text style={styles.heroBtnTopUpText}>+ Add Money</Text>
+                <Plus size={18} color="#6C47FF" />
+                <Text style={styles.heroBtnTopUpText}>Add Money</Text>
               </TouchableOpacity>
               <TouchableOpacity 
                 style={[styles.heroBtnWithdraw, numMaxWithdrawable <= 0 && { opacity: 0.6 }]} 
@@ -886,11 +889,12 @@ const ShopWalletScreen = ({ navigation }) => {
           ))
         ) : (
           <View style={styles.emptyTxCard}>
-            <ReceiptText size={32} color={theme.colors.textDim} />
+            <IsoScene name="coins" size={130} pieces="cubes" />
             <Text style={styles.emptyTxText}>No transactions recorded yet.</Text>
           </View>
         )}
 
+          </Stagger>
       </ScrollView>
       </View>
 
@@ -916,8 +920,7 @@ const ShopWalletScreen = ({ navigation }) => {
               <Text style={styles.rupeePrefix}>₹</Text>
               <TextInput
                 style={styles.amountInputText}
-                placeholder="500"
-                placeholderTextColor={theme.colors.textDim}
+                placeholder="0"
                 keyboardType="numeric"
                 value={topUpAmount}
                 onChangeText={setTopUpAmount}
@@ -925,7 +928,7 @@ const ShopWalletScreen = ({ navigation }) => {
             </View>
             {topUpAmount !== '' && parseFloat(topUpAmount) < 100 && (
               <Text style={{ fontSize: 12, color: '#EF4444', fontWeight: '700', marginTop: 4, marginBottom: 6 }}>
-                ⚠️ Minimum top-up amount is ₹100
+                Minimum top-up amount is ₹100
               </Text>
             )}
 
@@ -1089,7 +1092,6 @@ const ShopWalletScreen = ({ navigation }) => {
               <TextInput
                 style={styles.amountInputText}
                 placeholder="0"
-                placeholderTextColor={theme.colors.textDim}
                 keyboardType="numeric"
                 value={withdrawAmount}
                 onChangeText={setWithdrawAmount}
@@ -1169,7 +1171,6 @@ const ShopWalletScreen = ({ navigation }) => {
                 <TextInput
                   style={styles.modalTextInput}
                   placeholder="e.g. State Bank of India, HDFC Bank"
-                  placeholderTextColor={theme.colors.textDim}
                   value={newAccountBankName}
                   onChangeText={setNewAccountBankName}
                 />
@@ -1177,7 +1178,6 @@ const ShopWalletScreen = ({ navigation }) => {
                 <TextInput
                   style={styles.modalTextInput}
                   placeholder="e.g. 123456789012"
-                  placeholderTextColor={theme.colors.textDim}
                   keyboardType="numeric"
                   value={newAccountDetail}
                   onChangeText={setNewAccountDetail}
@@ -1186,7 +1186,6 @@ const ShopWalletScreen = ({ navigation }) => {
                 <TextInput
                   style={styles.modalTextInput}
                   placeholder="e.g. SBIN0001234"
-                  placeholderTextColor={theme.colors.textDim}
                   autoCapitalize="characters"
                   value={newAccountIfsc}
                   onChangeText={setNewAccountIfsc}
@@ -1198,7 +1197,6 @@ const ShopWalletScreen = ({ navigation }) => {
                 <TextInput
                   style={styles.modalTextInput}
                   placeholder="e.g. shopname@okhdfcbank"
-                  placeholderTextColor={theme.colors.textDim}
                   autoCapitalize="none"
                   value={newAccountDetail}
                   onChangeText={setNewAccountDetail}
@@ -1214,7 +1212,7 @@ const ShopWalletScreen = ({ navigation }) => {
               {savingAccount ? (
                 <ActivityIndicator color="#fff" size="small" />
               ) : (
-                <Text style={styles.primaryBtnText}>Save Account ✅</Text>
+                <Text style={styles.primaryBtnText}>Save Account</Text>
               )}
             </TouchableOpacity>
           </ScrollView>
@@ -1525,9 +1523,9 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     alignItems: 'center',
   },
   headerIconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 36,
+    height: 36,
+    borderRadius: 11,
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
     justifyContent: 'center',
     alignItems: 'center',
@@ -1549,7 +1547,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   },
   badgeText: {
     color: '#FFF',
-    fontSize: 9,
+    fontSize: 10,
     fontWeight: '900',
   },
 
@@ -1853,7 +1851,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     marginTop: 4,
   },
   txStatusText: {
-    fontSize: 9,
+    fontSize: 10,
     fontWeight: '800',
   },
   emptyTxCard: {
@@ -2159,12 +2157,12 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   },
   modalTextInput: {
     backgroundColor: isDarkMode ? '#1E293B' : '#F8FAFC',
-    borderRadius: 12,
+    borderRadius: 14,
     borderWidth: 1,
     borderColor: isDarkMode ? '#334155' : '#CBD5E1',
     paddingHorizontal: 12,
     paddingVertical: 10,
-    fontSize: 14,
+    fontSize: 15,
     color: theme.colors.text,
     marginBottom: 8,
   },
@@ -2251,7 +2249,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   },
   upiPayInput: {
     backgroundColor: isDarkMode ? '#0F172A' : '#F1F5F9',
-    borderRadius: 12,
+    borderRadius: 14,
     borderWidth: 1.5,
     borderColor: '#6C47FF',
     paddingHorizontal: 14,
@@ -2626,7 +2624,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     backgroundColor: isDarkMode ? '#0F172A' : '#FFFFFF',
     borderWidth: 1.5,
     borderColor: '#6C47FF50',
-    borderRadius: 12,
+    borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 16,

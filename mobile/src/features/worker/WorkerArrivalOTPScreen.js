@@ -1,15 +1,17 @@
 import React, { useState, useRef } from 'react';
 import { 
   View, 
-  Text, 
   StyleSheet, 
   ScrollView,
-  TouchableOpacity, 
   StatusBar,
-  TextInput,
   KeyboardAvoidingView,
   Platform
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import IsoScene from '../../components/iso/IsoScene';
+import { TouchableOpacity } from '../../components/ui/Touchable';
+import { ChevronLeft } from 'lucide-react-native';
+import { TextInput } from '../../components/ui/TextField';
 import { useTheme } from '../../context/ThemeContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { jobService } from '../../services/jobService';
@@ -69,8 +71,8 @@ const WorkerArrivalOTPScreen = ({ route, navigation }) => {
       <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} backgroundColor={theme.colors.background} />
       
       <View style={styles.appBar}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-          <Text style={styles.backBtnText}>‹</Text>
+        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Go back">
+          <ChevronLeft size={22} color={theme.colors.text} />
         </TouchableOpacity>
         <View style={{ flex: 1, marginLeft: 12 }}>
           <Text style={styles.appBarTitle}>Arrival OTP</Text>
@@ -88,7 +90,7 @@ const WorkerArrivalOTPScreen = ({ route, navigation }) => {
           showsVerticalScrollIndicator={false}
         >
         <View style={styles.centerBox}>
-          <Text style={styles.iconLarge}>🔐</Text>
+          <IsoScene name="lock" size={170} pieces="stars" />
           
           <Text style={styles.mainTitle}>Enter Arrival OTP</Text>
           <Text style={styles.subTitle}>
@@ -106,7 +108,6 @@ const WorkerArrivalOTPScreen = ({ route, navigation }) => {
                 value={digit}
                 onChangeText={v => handleOtpChange(v, index)}
                 onKeyPress={e => handleKeyPress(e, index)}
-                placeholderTextColor={theme.colors.textDim}
               />
             ))}
           </View>
@@ -134,9 +135,8 @@ const createStyles = (theme, isDarkMode, safeTop = 16) => StyleSheet.create({
   },
   backBtn: {
     width: 36, height: 36, justifyContent: 'center', alignItems: 'center',
-    borderRadius: 18, backgroundColor: isDarkMode ? theme.colors.surface : '#f1f5f9',
+    borderRadius: 11, backgroundColor: isDarkMode ? theme.colors.surface : '#f1f5f9',
   },
-  backBtnText: { fontSize: 24, color: theme.colors.text, lineHeight: 28 },
   appBarTitle: { fontSize: 20, fontWeight: '800', color: theme.colors.text },
   appBarSub: { fontSize: 13, color: theme.colors.textDim },
   content: {
@@ -194,11 +194,11 @@ const createStyles = (theme, isDarkMode, safeTop = 16) => StyleSheet.create({
     backgroundColor: theme.colors.primary,
     width: '100%',
     paddingVertical: 16,
-    borderRadius: 12,
+    borderRadius: 16,
     alignItems: 'center',
   },
   verifyBtnText: {
-    color: '#001016',
+    color: '#FFFFFF',
     fontSize: 16,
     fontWeight: '800',
   },

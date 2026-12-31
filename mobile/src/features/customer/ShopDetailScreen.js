@@ -1,20 +1,18 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { 
   View, 
-  Text, 
   StyleSheet, 
   FlatList, 
-  TouchableOpacity,
   StatusBar,
-  ActivityIndicator,
-  Image,
   Alert,
   BackHandler,
-  TextInput,
   Modal
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import { TouchableOpacity } from '../../components/ui/Touchable';
+import { SkeletonScreen } from '../../components/ui/Skeleton';
 import { useTheme } from '../../context/ThemeContext';
-import { ShoppingCart, Plus, Minus, ArrowLeft, Camera, Search, Zap, Star, X } from 'lucide-react-native';
+import { ShoppingCart, Plus, Minus, ArrowLeft, Camera, Zap, Star, X } from 'lucide-react-native';
 import { shopService } from '../../services/shopService';
 import LinearGradient from 'react-native-linear-gradient';
 import AppBar from '../../components/AppBar';
@@ -208,8 +206,8 @@ const ShopDetailScreen = ({ route, navigation }) => {
 
   if (loading) {
     return (
-      <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
-        <ActivityIndicator size="large" color={isDarkMode ? '#A78BFA' : '#6C47FF'} />
+      <View style={styles.container}>
+        <SkeletonScreen topInset={48} />
       </View>
     );
   }
@@ -245,7 +243,7 @@ const ShopDetailScreen = ({ route, navigation }) => {
           value={searchQuery}
           onChangeText={setSearchQuery}
           theme={theme}
-          placeholder="Search products in shop..."
+          placeholder="Search in this shop"
         />
 
       </View>
@@ -278,7 +276,7 @@ const ShopDetailScreen = ({ route, navigation }) => {
             style={[styles.filterPill, selectedFilter === 'Branded Substitute' && styles.filterPillActive]}
             onPress={() => setSelectedFilter('Branded Substitute')}
           >
-            <Text style={[styles.filterPillText, selectedFilter === 'Branded Substitute' && styles.filterPillTextActive]}>Branded Substitute 💊</Text>
+            <Text style={[styles.filterPillText, selectedFilter === 'Branded Substitute' && styles.filterPillTextActive]}>Branded Substitute</Text>
           </TouchableOpacity>
         </View>
       </View>

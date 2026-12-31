@@ -1,12 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
-  TouchableOpacity,
   Dimensions,
   useWindowDimensions,
-  TextInput,
   Image,
   StatusBar,
   ScrollView,
@@ -16,6 +13,9 @@ import {
   Keyboard,
   KeyboardAvoidingView,
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import { TouchableOpacity } from '../../components/ui/Touchable';
+import { TextInput } from '../../components/ui/TextField';
 import LinearGradient from 'react-native-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import CustomAlert from '../../components/ui/CustomAlert';
@@ -258,7 +258,7 @@ const RoleSelection = ({ navigation, route }) => {
             ]}>
               <View>
                 {/* Registering As */}
-                <Text style={[styles.fieldLabel, { color: textSub, fontSize: isSmallScreen ? 9.5 : 10.5, marginBottom: isSmallScreen ? 4 : 8 }]}>Registering As</Text>
+                <Text style={[styles.fieldLabel, { color: textSub, fontSize: isSmallScreen ? 10 : 10.5, marginBottom: isSmallScreen ? 4 : 8 }]}>Registering As</Text>
                 <View style={styles.roleTabsContainer}>
                   {ROLE_OPTIONS.map((r) => {
                     const Icon = r.icon;
@@ -288,7 +288,7 @@ const RoleSelection = ({ navigation, route }) => {
                         <Text style={[styles.roleCardLabel, { color: active ? PURPLE : textMain, fontSize: isSmallScreen ? 11 : 12.5 }]}>
                           {r.label}
                         </Text>
-                        <Text style={[styles.roleCardSub, { color: textSub, fontSize: isSmallScreen ? 8.5 : 10 }]} numberOfLines={1}>
+                        <Text style={[styles.roleCardSub, { color: textSub, fontSize: isSmallScreen ? 10 : 10.5 }]} numberOfLines={1}>
                           {r.sub}
                         </Text>
                       </TouchableOpacity>
@@ -297,7 +297,7 @@ const RoleSelection = ({ navigation, route }) => {
                 </View>
 
                 {/* Full Name Field */}
-                <Text style={[styles.fieldLabel, { color: textSub, marginTop: isSmallScreen ? 4 : 8, fontSize: isSmallScreen ? 9.5 : 10.5, marginBottom: isSmallScreen ? 3 : 6 }]}>Full Name</Text>
+                <Text style={[styles.fieldLabel, { color: textSub, marginTop: isSmallScreen ? 4 : 8, fontSize: isSmallScreen ? 10 : 10.5, marginBottom: isSmallScreen ? 3 : 6 }]}>Full Name</Text>
                 <TouchableOpacity
                   activeOpacity={1}
                   onPress={() => nameInputRef.current?.focus()}
@@ -316,7 +316,6 @@ const RoleSelection = ({ navigation, route }) => {
                     ref={nameInputRef}
                     style={[styles.inputText, { color: textMain, fontSize: isSmallScreen ? 13.5 : 15 }]}
                     placeholder="Enter your full name"
-                    placeholderTextColor={textSub}
                     autoCapitalize="words"
                     autoCorrect={false}
                     value={fullName}
@@ -330,7 +329,7 @@ const RoleSelection = ({ navigation, route }) => {
                 </TouchableOpacity>
 
                 {/* Mobile Number Field */}
-                <Text style={[styles.fieldLabel, { color: textSub, marginTop: isSmallScreen ? 4 : 8, fontSize: isSmallScreen ? 9.5 : 10.5, marginBottom: isSmallScreen ? 3 : 6 }]}>Mobile Number</Text>
+                <Text style={[styles.fieldLabel, { color: textSub, marginTop: isSmallScreen ? 4 : 8, fontSize: isSmallScreen ? 10 : 10.5, marginBottom: isSmallScreen ? 3 : 6 }]}>Mobile Number</Text>
                 <TouchableOpacity
                   activeOpacity={1}
                   onPress={() => phoneInputRef.current?.focus()}
@@ -353,7 +352,6 @@ const RoleSelection = ({ navigation, route }) => {
                     ref={phoneInputRef}
                     style={[styles.inputText, { color: textMain, fontSize: isSmallScreen ? 13.5 : 15 }]}
                     placeholder="10-digit number"
-                    placeholderTextColor={textSub}
                     keyboardType="phone-pad"
                     maxLength={15}
                     editable={!loading}
@@ -379,7 +377,7 @@ const RoleSelection = ({ navigation, route }) => {
                 </TouchableOpacity>
 
                 {/* OTP Delivery Method Selection */}
-                <Text style={[styles.fieldLabel, { color: textSub, marginTop: isSmallScreen ? 4 : 8, fontSize: isSmallScreen ? 9.5 : 10.5, marginBottom: isSmallScreen ? 3 : 6 }]}>Receive OTP Via</Text>
+                <Text style={[styles.fieldLabel, { color: textSub, marginTop: isSmallScreen ? 4 : 8, fontSize: isSmallScreen ? 10 : 10.5, marginBottom: isSmallScreen ? 3 : 6 }]}>Receive OTP Via</Text>
                 <View style={styles.methodRow}>
                   <TouchableOpacity
                     style={[
@@ -398,7 +396,7 @@ const RoleSelection = ({ navigation, route }) => {
                     </View>
                     <View style={styles.methodTextBox}>
                       <Text style={[styles.methodTitle, { color: textMain, fontSize: isSmallScreen ? 11 : 12.5 }]} numberOfLines={1}>SMS</Text>
-                      <Text style={[styles.methodSub, { color: textSub, fontSize: isSmallScreen ? 8.5 : 9.5 }]} numberOfLines={1}>Quick SMS</Text>
+                      <Text style={[styles.methodSub, { color: textSub, fontSize: isSmallScreen ? 10 : 10.5 }]} numberOfLines={1}>Quick SMS</Text>
                     </View>
                     <View style={[styles.checkCircle, isSmallScreen && { width: 14, height: 14 }, { backgroundColor: otpMethod === 'SMS' ? PURPLE : 'transparent', borderColor: otpMethod === 'SMS' ? PURPLE : inputBorder }]}>
                       {otpMethod === 'SMS' && <Check size={8} color="#FFF" strokeWidth={3} />}
@@ -429,7 +427,7 @@ const RoleSelection = ({ navigation, route }) => {
                       >
                         WhatsApp
                       </Text>
-                      <Text style={[styles.methodSub, { color: textSub, fontSize: isSmallScreen ? 8.5 : 9.5 }]} numberOfLines={1}>Instant</Text>
+                      <Text style={[styles.methodSub, { color: textSub, fontSize: isSmallScreen ? 10 : 10.5 }]} numberOfLines={1}>Instant</Text>
                     </View>
                     <View style={[styles.radioCircle, isSmallScreen && { width: 14, height: 14 }, { borderColor: otpMethod === 'WHATSAPP' ? '#10B981' : inputBorder }]}>
                       {otpMethod === 'WHATSAPP' && <View style={[styles.radioDot, isSmallScreen && { width: 7, height: 7, borderRadius: 3.5 }, { backgroundColor: '#10B981' }]} />}
@@ -515,8 +513,8 @@ const RoleSelection = ({ navigation, route }) => {
                       <ShieldCheck size={14} color="#10B981" />
                     </View>
                     <View style={styles.trustTextCol}>
-                      <Text style={[styles.trustTitle, { color: textMain, fontSize: isSmallScreen ? 9.5 : 10 }]} numberOfLines={1}>100% Safe</Text>
-                      <Text style={[styles.trustSub, { color: textSub, fontSize: isSmallScreen ? 8 : 8.5 }]} numberOfLines={1}>Data Safe</Text>
+                      <Text style={[styles.trustTitle, { color: textMain, fontSize: isSmallScreen ? 10 : 10.5 }]} numberOfLines={1}>Secure</Text>
+                      <Text style={[styles.trustSub, { color: textSub, fontSize: isSmallScreen ? 10 : 10.5 }]} numberOfLines={1}>OTP login</Text>
                     </View>
                   </View>
 
@@ -527,8 +525,8 @@ const RoleSelection = ({ navigation, route }) => {
                       <Zap size={14} color="#6C47FF" />
                     </View>
                     <View style={styles.trustTextCol}>
-                      <Text style={[styles.trustTitle, { color: textMain, fontSize: isSmallScreen ? 9.5 : 10 }]} numberOfLines={1}>Instant</Text>
-                      <Text style={[styles.trustSub, { color: textSub, fontSize: isSmallScreen ? 8 : 8.5 }]} numberOfLines={1}>Access</Text>
+                      <Text style={[styles.trustTitle, { color: textMain, fontSize: isSmallScreen ? 10 : 10.5 }]} numberOfLines={1}>Quick</Text>
+                      <Text style={[styles.trustSub, { color: textSub, fontSize: isSmallScreen ? 10 : 10.5 }]} numberOfLines={1}>Sign up</Text>
                     </View>
                   </View>
 
@@ -537,8 +535,8 @@ const RoleSelection = ({ navigation, route }) => {
                   <View style={styles.trustItem}>
                     <Text style={{ fontSize: isSmallScreen ? 14 : 16 }}>🇮🇳</Text>
                     <View style={styles.trustTextCol}>
-                      <Text style={[styles.trustTitle, { color: textMain, fontSize: isSmallScreen ? 9.5 : 10 }]} numberOfLines={1}>India App</Text>
-                      <Text style={[styles.trustSub, { color: textSub, fontSize: isSmallScreen ? 8 : 8.5 }]} numberOfLines={1}>Trusted App</Text>
+                      <Text style={[styles.trustTitle, { color: textMain, fontSize: isSmallScreen ? 10 : 10.5 }]} numberOfLines={1}>Made in</Text>
+                      <Text style={[styles.trustSub, { color: textSub, fontSize: isSmallScreen ? 10 : 10.5 }]} numberOfLines={1}>India</Text>
                     </View>
                   </View>
                 </View>
@@ -546,7 +544,7 @@ const RoleSelection = ({ navigation, route }) => {
                 <View style={[styles.reassuranceRow, isSmallScreen && { marginTop: 3 }]}>
                   <ShieldCheck size={isSmallScreen ? 12 : 13} color="#10B981" />
                   <Text style={[styles.reassuranceText, { color: textSub, fontSize: isSmallScreen ? 10 : 11 }]}>
-                    Bank-grade 256-bit encryption · Your data is never shared
+                    Never share your OTP with anyone
                   </Text>
                 </View>
               </View>
@@ -731,7 +729,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   roleCardSub: {
-    fontSize: 8.5,
+    fontSize: 10,
     fontWeight: '500',
     marginTop: 1,
   },
@@ -809,7 +807,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   methodSub: {
-    fontSize: 8.5,
+    fontSize: 10,
     fontWeight: '500',
     marginTop: 1,
   },
@@ -866,7 +864,7 @@ const styles = StyleSheet.create({
   },
   ctaBtn: {
     height: 46,
-    borderRadius: 14,
+    borderRadius: 16,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -941,7 +939,7 @@ const styles = StyleSheet.create({
     lineHeight: 13,
   },
   trustSub: {
-    fontSize: 8.5,
+    fontSize: 10,
     fontWeight: '600',
     lineHeight: 11,
   },

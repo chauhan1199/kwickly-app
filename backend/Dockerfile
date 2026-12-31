@@ -10,6 +10,7 @@ RUN npm install --omit=dev
 
 # Copy source code and configuration
 COPY src/ ./src/
+COPY public/translator/ ./public/translator/
 COPY ecosystem.config.js ./
 
 # Create logs and uploads directories

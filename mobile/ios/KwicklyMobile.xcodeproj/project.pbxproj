@@ -11,6 +11,11 @@
 		13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB51A68108700A75B9A /* Images.xcassets */; };
 		761780ED2CA45674006654EE /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EC2CA45674006654EE /* AppDelegate.swift */; };
 		81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */; };
+		F16733E0000000000000B001 /* Figtree-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F16733E0000000000000A001 /* Figtree-Regular.ttf */; };
+		F16733E0000000000000B002 /* Figtree-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F16733E0000000000000A002 /* Figtree-Medium.ttf */; };
+		F16733E0000000000000B003 /* Figtree-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F16733E0000000000000A003 /* Figtree-SemiBold.ttf */; };
+		F16733E0000000000000B004 /* Figtree-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F16733E0000000000000A004 /* Figtree-Bold.ttf */; };
+		F16733E0000000000000B005 /* Figtree-ExtraBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F16733E0000000000000A005 /* Figtree-ExtraBold.ttf */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -24,6 +29,11 @@
 		761780EC2CA45674006654EE /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = KwicklyMobile/AppDelegate.swift; sourceTree = "<group>"; };
 		81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = LaunchScreen.storyboard; path = KwicklyMobile/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
+		F16733E0000000000000A001 /* Figtree-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Figtree-Regular.ttf"; path = "../android/app/src/main/assets/fonts/Figtree-Regular.ttf"; sourceTree = "<group>"; };
+		F16733E0000000000000A002 /* Figtree-Medium.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Figtree-Medium.ttf"; path = "../android/app/src/main/assets/fonts/Figtree-Medium.ttf"; sourceTree = "<group>"; };
+		F16733E0000000000000A003 /* Figtree-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Figtree-SemiBold.ttf"; path = "../android/app/src/main/assets/fonts/Figtree-SemiBold.ttf"; sourceTree = "<group>"; };
+		F16733E0000000000000A004 /* Figtree-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Figtree-Bold.ttf"; path = "../android/app/src/main/assets/fonts/Figtree-Bold.ttf"; sourceTree = "<group>"; };
+		F16733E0000000000000A005 /* Figtree-ExtraBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Figtree-ExtraBold.ttf"; path = "../android/app/src/main/assets/fonts/Figtree-ExtraBold.ttf"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -45,6 +55,11 @@
 				761780EC2CA45674006654EE /* AppDelegate.swift */,
 				13B07FB61A68108700A75B9A /* Info.plist */,
 				81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */,
+				F16733E0000000000000A001 /* Figtree-Regular.ttf */,
+				F16733E0000000000000A002 /* Figtree-Medium.ttf */,
+				F16733E0000000000000A003 /* Figtree-SemiBold.ttf */,
+				F16733E0000000000000A004 /* Figtree-Bold.ttf */,
+				F16733E0000000000000A005 /* Figtree-ExtraBold.ttf */,
 				13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */,
 			);
 			name = KwicklyMobile;
@@ -159,6 +174,11 @@
 			files = (
 				81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */,
 				13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */,
+				F16733E0000000000000B001 /* Figtree-Regular.ttf in Resources */,
+				F16733E0000000000000B002 /* Figtree-Medium.ttf in Resources */,
+				F16733E0000000000000B003 /* Figtree-SemiBold.ttf in Resources */,
+				F16733E0000000000000B004 /* Figtree-Bold.ttf in Resources */,
+				F16733E0000000000000B005 /* Figtree-ExtraBold.ttf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -265,13 +285,13 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.9.25;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
 					"-lc++",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = "org.reactjs.native.example.$(PRODUCT_NAME:rfc1034identifier)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.kwicklymobile;
 				PRODUCT_NAME = KwicklyMobile;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
@@ -294,13 +314,13 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.9.25;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
 					"-lc++",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = "org.reactjs.native.example.$(PRODUCT_NAME:rfc1034identifier)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.kwicklymobile;
 				PRODUCT_NAME = KwicklyMobile;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_VERSION = 5.0;

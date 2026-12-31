@@ -466,7 +466,7 @@ exports.removeKycDocument = catchAsync(async (req, res) => {
     }
 
     const doc = worker.kyc.documents[docIndex];
-    cleanupImage(doc);
+    cleanupImage(doc, worker._id);
 
     worker.kyc.documents.splice(Number(docIndex), 1);
     await worker.save();
@@ -975,7 +975,7 @@ exports.updateShopAdminFull = catchAsync(async (req, res) => {
         const { url } = await uploadImage(req.file.buffer, 'kwickly/shops');
         shop.logoUrl = url;
         if (oldLogo && oldLogo !== url) {
-            cleanupImage(oldLogo);
+            cleanupImage(oldLogo, shop._id);
         }
     }
 
@@ -1005,7 +1005,7 @@ exports.deleteShopAdmin = catchAsync(async (req, res) => {
 
     // Clean up shop logo from Cloudinary
     if (shop.logoUrl) {
-        cleanupImage(shop.logoUrl);
+        cleanupImage(shop.logoUrl, shop._id);
     }
 
     await Shop.findByIdAndUpdate(req.params.id, { isDeleted: true, deletedAt: new Date(), isOnline: false }, { returnDocument: 'after' });
@@ -1175,7 +1175,7 @@ exports.deleteShopKycDoc = catchAsync(async (req, res) => {
     }
 
     const doc = shop.kyc.documents[docIndex];
-    cleanupImage(doc);
+    cleanupImage(doc, shop._id);
 
     const docName = doc.name;
     shop.kyc.documents.splice(docIndex, 1);
@@ -1201,7 +1201,7 @@ exports.editShopKycDoc = catchAsync(async (req, res) => {
 
     if (req.file) {
         const oldDoc = shop.kyc.documents[docIndex];
-        cleanupImage(oldDoc);
+        cleanupImage({ url: oldDoc.url, public_id: oldDoc.public_id }, shop._id);
         const { url: docUrl, public_id: docPublicId } = await uploadImage(req.file.buffer, 'kwickly/kyc');
         shop.kyc.documents[docIndex].url = docUrl;
         shop.kyc.documents[docIndex].public_id = docPublicId;

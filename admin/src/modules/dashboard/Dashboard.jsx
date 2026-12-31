@@ -1,8 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { io } from 'socket.io-client'
-import { SOCKET_URL } from '../../config'
 import useAbortableRequest from '../../hooks/useAbortableRequest'
+import useAdminRefresh from '../../hooks/useAdminRefresh'
 import { isAbortError } from '../../utils/errorUtils'
 import EmptyState from '../../components/EmptyState'
 import Toast from '../../components/Toast'
@@ -24,6 +23,7 @@ export default function Dashboard() {
     topWorkers: []
   })
   const [loading, setLoading] = useState(true)
+  const [loadedOnce, setLoadedOnce] = useState(false)
   const [fetchFailed, setFetchFailed] = useState(false)
   const [toast, setToast] = useState(null)
   const [showAllActivity, setShowAllActivity] = useState(false)
@@ -31,25 +31,17 @@ export default function Dashboard() {
 
   useEffect(() => {
     fetchStats()
-    let socket
-    try {
-      const token = localStorage.getItem('kwickly_admin_token')
-      socket = io(SOCKET_URL, {
-        auth: { token },
-        transports: ['websocket', 'polling'],
-        reconnectionAttempts: 3,
-      })
-      socket.on('DASHBOARD_UPDATE', () => fetchStats())
-    } catch {}
-    return () => { if (socket) socket.disconnect() }
   }, [range])
+
+  // AppLayout's socket rebroadcasts DASHBOARD_UPDATE, so no second connection is needed here.
+  useAdminRefresh(() => fetchStats())
 
   const fetchStats = async () => {
     try {
       setLoading(true)
       setFetchFailed(false)
       const res = await api.get(`/admin/stats?range=${range}`)
-      if (res.data.status === 'success') setStats(res.data.data)
+      if (res.data.status === 'success') { setStats(res.data.data); setLoadedOnce(true) }
       else setFetchFailed(true)
     } catch (err) {
       // Ignore aborted requests (caused by range change or component unmount)
@@ -62,7 +54,8 @@ export default function Dashboard() {
   const s = stats || { totalCustomers: 0, totalWorkers: 0, totalShops: 0, activeJobs: 0, totalRevenue: 0, activities: [], topWorkers: [], chartData: [] }
   const filteredActivities = useMemo(() => (s.activities || []).filter(a => !activitySearch || a.text?.toLowerCase().includes(activitySearch.toLowerCase())), [s.activities, activitySearch])
 
-  if (loading) return <div style={{ padding: 40, textAlign: 'center', color: 'var(--mid)' }}>Loading dashboard...</div>
+  // Only the first load blanks the page; live refreshes keep the current numbers on screen.
+  if (loading && !loadedOnce) return <div className="table-loading" role="status"><div className="spinner" />Loading dashboard...</div>
 
   if (fetchFailed) return (
     <div>
@@ -213,7 +206,7 @@ export default function Dashboard() {
                     <td>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                         <div className="avatar avatar-sm" style={{ background: `hsl(${i * 47 + 200}, 70%, 50%)` }}>
-                          {w.name?.split(' ').map(n => n[0]).join('')}
+                          {w.name?.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)}
                         </div>
                         <span style={{ fontWeight: 600 }}>{w.name}</span>
                       </div>

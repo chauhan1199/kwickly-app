@@ -5,16 +5,17 @@ import {
   ScrollView, 
   View, 
   StyleSheet, 
-  Text, 
-  TouchableOpacity,
   StatusBar,
   RefreshControl,
   Switch,
   Alert,
   Image,
   DeviceEventEmitter,
-  ActivityIndicator
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import { Stagger } from '../../components/ui/Reveal';
+import IsoIcon from '../../components/iso/IsoIcon';
+import { TouchableOpacity } from '../../components/ui/Touchable';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import useSocket from '../../hooks/useSocket';
@@ -25,10 +26,6 @@ import WorkerHeroHeader from '../../components/WorkerHeroHeader';
 import WorkerBalanceCard from '../../components/WorkerBalanceCard';
 import { getImageUrl, formatJobDay } from '../../utils/helpers';
 import { 
-  Briefcase, 
-  CheckCircle, 
-  Clock, 
-  XCircle, 
   ChevronRight, 
   Settings, 
   Radio, 
@@ -257,6 +254,7 @@ const WorkerDashboard = ({ navigation }) => {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={fetchData} colors={['#6C47FF']} tintColor="#6C47FF" />}
         contentContainerStyle={styles.scrollContent}
       >
+        <Stagger>
         {/* ═══════════════════════════════════════
             DUTY STATUS ROW
         ═══════════════════════════════════════ */}
@@ -293,7 +291,7 @@ const WorkerDashboard = ({ navigation }) => {
           {/* Today's Jobs */}
           <View style={[styles.statCard, styles.statCardToday]}>
             <View style={[styles.statIconWrapper, { backgroundColor: 'rgba(108, 71, 255, 0.15)' }]}>
-              <Briefcase size={17} color="#6C47FF" strokeWidth={2.2} />
+              <IsoIcon name="toolbox" size={26} />
             </View>
             <Text style={[styles.statValue, { color: '#6C47FF' }]}>{stats.todayJobs || 0}</Text>
             <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit>Today</Text>
@@ -302,7 +300,7 @@ const WorkerDashboard = ({ navigation }) => {
           {/* Completed */}
           <View style={[styles.statCard, styles.statCardCompleted]}>
             <View style={[styles.statIconWrapper, { backgroundColor: 'rgba(16, 185, 129, 0.15)' }]}>
-              <CheckCircle size={17} color="#10B981" strokeWidth={2.2} />
+              <IsoIcon name="success" size={26} />
             </View>
             <Text style={[styles.statValue, { color: '#10B981' }]}>{stats.completed || 0}</Text>
             <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit>Completed</Text>
@@ -311,7 +309,7 @@ const WorkerDashboard = ({ navigation }) => {
           {/* In Progress */}
           <View style={[styles.statCard, styles.statCardInProgress]}>
             <View style={[styles.statIconWrapper, { backgroundColor: 'rgba(245, 158, 11, 0.15)' }]}>
-              <Clock size={17} color="#F59E0B" strokeWidth={2.2} />
+              <IsoIcon name="clock" size={26} />
             </View>
             <Text style={[styles.statValue, { color: '#F59E0B' }]}>{stats.inProgress || 0}</Text>
             <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit>In Progress</Text>
@@ -320,7 +318,7 @@ const WorkerDashboard = ({ navigation }) => {
           {/* Cancelled */}
           <View style={[styles.statCard, styles.statCardCancelled]}>
             <View style={[styles.statIconWrapper, { backgroundColor: 'rgba(239, 68, 68, 0.15)' }]}>
-              <XCircle size={17} color="#EF4444" strokeWidth={2.2} />
+              <IsoIcon name="cancelled" size={26} />
             </View>
             <Text style={[styles.statValue, { color: '#EF4444' }]}>{stats.cancelled || 0}</Text>
             <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit>Cancelled</Text>
@@ -416,7 +414,7 @@ const WorkerDashboard = ({ navigation }) => {
                       {imageUri ? (
                         <Image source={{ uri: imageUri }} style={styles.catThumbnail} resizeMode="cover" />
                       ) : (
-                        <Sparkles size={20} color="#6C47FF" />
+                        <IsoIcon name="wrench" size={30} />
                       )}
                     </View>
                     <View style={styles.catBadge}>
@@ -526,7 +524,7 @@ const WorkerDashboard = ({ navigation }) => {
         ) : (
           <View style={styles.listeningRadarCard}>
             <View style={styles.radarIconWrapper}>
-              <Radio size={32} color="#6C47FF" />
+              <IsoIcon name="radar" size={50} />
             </View>
             <Text style={styles.radarTitle}>
               {errorMsg ? 'Action Required' : (!isOnline ? 'You Are Currently Offline' : 'Listening for Nearby Jobs...')}
@@ -550,6 +548,7 @@ const WorkerDashboard = ({ navigation }) => {
         )}
 
         <View style={{ height: 100 }} />
+        </Stagger>
       </ScrollView>
     </View>
   );
@@ -614,7 +613,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     marginBottom: 4,
   },
   dutyPillOnline: {
-    backgroundColor: '#ECFDF5',
+    backgroundColor: isDarkMode ? 'rgba(16, 185, 129, 0.16)' : '#ECFDF5',
   },
   dutyPillOffline: {
     backgroundColor: isDarkMode ? '#0F172A' : '#F1F5F9',
@@ -817,7 +816,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     borderRadius: 6,
   },
   catBadgeText: {
-    fontSize: 9.5,
+    fontSize: 10,
     fontWeight: '800',
     color: '#6C47FF',
   },
@@ -895,7 +894,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     marginBottom: 6,
   },
   newBadge: {
-    backgroundColor: '#ECFDF5',
+    backgroundColor: isDarkMode ? 'rgba(16, 185, 129, 0.16)' : '#ECFDF5',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,

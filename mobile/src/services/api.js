@@ -27,6 +27,18 @@ export const warmUpBackend = () => {
   axios.get(`${SERVER_BASE_URL}/health`, { timeout: COLD_START_TIMEOUT }).catch(() => {});
 };
 
+// The user's own lists stay readable without internet: when the request cannot reach the server, the last answer is
+// given again (the "No Internet Connection" bar is on the screen then). Kept in memory only, for one signed-in user.
+// Nothing about payments, OTPs or a single job is in this list: those must always be fresh.
+const READABLE_OFFLINE = ['/jobs/my', '/shoporders/customer', '/shoporders/shop', '/products/shop'];
+const lastAnswers = new Map();
+let answersOf = null;
+const offlineKey = (config) => (
+  (config?.method || 'get').toLowerCase() === 'get' && READABLE_OFFLINE.includes(config?.url)
+    ? `${config.url}${JSON.stringify(config.params || {})}`
+    : null
+);
+
 const isUploadRequest = (config) => {
   if (!config) return false;
   if (typeof FormData !== 'undefined' && config.data instanceof FormData) return true;
@@ -58,6 +70,11 @@ export const getApiErrorMessage = (error, fallback = 'Something went wrong. Plea
 api.interceptors.request.use(
   async (config) => {
     const token = await AsyncStorage.getItem('userToken');
+    if (token !== answersOf) {
+      lastAnswers.clear();
+      answersOf = token;
+    }
+    config.sentAs = token;
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -79,6 +96,8 @@ api.interceptors.response.use(
     if (response.data && response.data.status === 'error') {
       console.error('[API] Error response:', response.data);
     }
+    const key = offlineKey(response.config);
+    if (key && response.config.sentAs === answersOf && response.data?.status === 'success') lastAnswers.set(key, JSON.stringify(response.data));
     return response;
   },
   (error) => {
@@ -96,6 +115,10 @@ api.interceptors.response.use(
       config.__retried = true;
       config.timeout = COLD_START_TIMEOUT;
       return api(config);
+    }
+
+    if (config && !error.response && config.sentAs === answersOf && lastAnswers.has(offlineKey(config))) {
+      return { data: JSON.parse(lastAnswers.get(offlineKey(config))), status: 200, headers: {}, config, fromLastTime: true };
     }
 
     if (error.response?.status === 401) {

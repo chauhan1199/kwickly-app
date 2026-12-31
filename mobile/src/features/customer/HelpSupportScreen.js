@@ -1,21 +1,32 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { 
   View, 
-  Text, 
   StyleSheet, 
   ScrollView, 
-  TouchableOpacity, 
   StatusBar,
   Linking,
   ActivityIndicator,
-  RefreshControl
+  RefreshControl,
+  LayoutAnimation
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import { Stagger } from '../../components/ui/Reveal';
+import IsoIcon from '../../components/iso/IsoIcon';
+import { TouchableOpacity } from '../../components/ui/Touchable';
 import LinearGradient from 'react-native-linear-gradient';
 import AppBar from '../../components/AppBar';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import settingsService from '../../services/settingsService';
-import { MessageSquare, PhoneCall, Mail, ChevronRight, ChevronDown, ChevronUp } from 'lucide-react-native';
+import { ChevronRight, ChevronDown, ChevronUp } from 'lucide-react-native';
+
+// The licences of the map data require these names to stay available in the app, because the map
+// itself only shows them for a few seconds.
+const MAP_CREDITS = [
+  { name: '© OpenStreetMap contributors', url: 'https://www.openstreetmap.org/copyright' },
+  { name: '© OpenMapTiles', url: 'https://www.openmaptiles.org/' },
+  { name: 'OpenFreeMap', url: 'https://openfreemap.org' },
+];
 
 const HelpSupportScreen = ({ navigation }) => {
   const { theme, isDarkMode } = useTheme();
@@ -116,6 +127,7 @@ const HelpSupportScreen = ({ navigation }) => {
           />
         }
       >
+        <Stagger>
         
         <Text style={styles.headerTitle} numberOfLines={1}>Hi {user?.name ? user.name.split(' ')[0] : 'User'},</Text>
         <Text style={styles.headerSub}>How can we help you today?</Text>
@@ -126,22 +138,22 @@ const HelpSupportScreen = ({ navigation }) => {
             activeOpacity={0.7}
             onPress={() => navigation.navigate('Chat', { partnerId: 'admin', partnerName: 'Kwickly Support', partnerRole: 'Support Team' })}
           >
-            <View style={[styles.iconBox, { backgroundColor: '#e0e7ff' }]}>
-               <MessageSquare size={24} color="#4f46e5" />
+            <View style={[styles.iconBox, { backgroundColor: isDarkMode ? 'rgba(108, 71, 255, 0.22)' : '#e0e7ff' }]}>
+               <IsoIcon name="chat" size={34} />
             </View>
             <Text style={styles.contactTitle}>Chat Support</Text>
-            <Text style={styles.contactSub}>Usually responds in 5 mins</Text>
+            <Text style={styles.contactSub}>Chat with us in the app</Text>
           </TouchableOpacity>
           <TouchableOpacity 
             style={styles.contactCard} 
             activeOpacity={0.7}
             onPress={() => Linking.openURL('tel:18001234567')}
           >
-            <View style={[styles.iconBox, { backgroundColor: '#dcfce7' }]}>
-               <PhoneCall size={24} color="#16a34a" />
+            <View style={[styles.iconBox, { backgroundColor: isDarkMode ? 'rgba(16, 185, 129, 0.16)' : '#dcfce7' }]}>
+               <IsoIcon name="phone" size={34} />
             </View>
             <Text style={styles.contactTitle}>Call Us</Text>
-            <Text style={styles.contactSub}>Available 24/7</Text>
+            <Text style={styles.contactSub}>Talk to our team</Text>
           </TouchableOpacity>
         </View>
 
@@ -150,12 +162,12 @@ const HelpSupportScreen = ({ navigation }) => {
           activeOpacity={0.7}
           onPress={() => Linking.openURL('mailto:support@kwickly.com')}
         >
-          <View style={[styles.iconBox, { backgroundColor: '#fef3c7', marginRight: 16 }]}>
-            <Mail size={24} color="#d97706" />
+          <View style={[styles.iconBox, { backgroundColor: isDarkMode ? 'rgba(245, 158, 11, 0.16)' : '#fef3c7', marginRight: 16 }]}>
+            <IsoIcon name="mail" size={34} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.contactTitle}>Email Support</Text>
-            <Text style={styles.contactSub}>support@kwickly.com</Text>
+            <Text style={[styles.contactSub, { textAlign: 'left' }]}>support@kwickly.com</Text>
           </View>
           <ChevronRight size={20} color={theme.colors.textDim} />
         </TouchableOpacity>
@@ -172,11 +184,11 @@ const HelpSupportScreen = ({ navigation }) => {
         {/* Topic Filter Chips */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.topicScroll, { paddingRight: 24 }]}>
           {[
-            { id: 'ALL', label: '🌟 All' },
-            { id: 'BOOKING', label: '⚡ Services & Bids' },
-            { id: 'ORDERS', label: '🛍️ Shop Orders' },
-            { id: 'PAYMENTS', label: '💳 UPI & Wallet' },
-            { id: 'SAFETY', label: '🔒 OTP & Safety' },
+            { id: 'ALL', label: 'All' },
+            { id: 'BOOKING', label: 'Services & Bids' },
+            { id: 'ORDERS', label: 'Shop Orders' },
+            { id: 'PAYMENTS', label: 'UPI & Wallet' },
+            { id: 'SAFETY', label: 'OTP & Safety' },
           ].map(chip => {
             const isSelected = selectedTopic === chip.id;
             return (
@@ -214,7 +226,10 @@ const HelpSupportScreen = ({ navigation }) => {
                   key={index} 
                   style={[styles.faqItem, index === filteredFaqs.length - 1 && { borderBottomWidth: 0 }]}
                   activeOpacity={0.75}
-                  onPress={() => setExpandedIndex(isExpanded ? null : index)}
+                  onPress={() => {
+                    LayoutAnimation.configureNext(LayoutAnimation.create(220, 'easeInEaseOut', 'opacity'));
+                    setExpandedIndex(isExpanded ? null : index);
+                  }}
                 >
                   <View style={styles.faqHeader}>
                     <Text style={[styles.faqQ, isExpanded && { color: '#6C47FF' }]}>{qText}</Text>
@@ -233,6 +248,17 @@ const HelpSupportScreen = ({ navigation }) => {
           </View>
         )}
 
+          <View style={styles.licences}>
+            <Text style={styles.licencesTitle}>Map data licences</Text>
+            <Text style={styles.licencesText}>
+              {MAP_CREDITS.map(({ name, url }, i) => (
+                <Text key={url} accessibilityRole="link" onPress={() => Linking.openURL(url).catch(() => {})}>
+                  {i ? ' · ' : ''}{name}
+                </Text>
+              ))}
+            </Text>
+          </View>
+        </Stagger>
       </ScrollView>
     </View>
   );
@@ -292,6 +318,9 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   faqItem: { padding: 18, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
   faqHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   faqQ: { fontSize: 15, fontWeight: '700', color: theme.colors.text, flex: 1, paddingRight: 10 },
+  licences: { marginTop: 24, alignItems: 'center' },
+  licencesTitle: { fontSize: 11, fontWeight: '600', color: theme.colors.textDim },
+  licencesText: { fontSize: 11, color: theme.colors.textDim, marginTop: 3, textAlign: 'center' },
   faqA: { fontSize: 13.5, color: theme.colors.textDim, lineHeight: 22, marginTop: 10 },
 });
 

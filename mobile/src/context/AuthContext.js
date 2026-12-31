@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { authService } from '../services/authService';
 import { consumePendingDeepLink } from '../utils/deepLink';
 import { setCrashUserContext } from '../utils/crashReporter';
+import { forgetTranslations } from '../i18n';
 
 const AuthContext = createContext();
 
@@ -35,6 +36,7 @@ export const AuthProvider = ({ children }) => {
       await AsyncStorage.removeItem('userToken');
       await AsyncStorage.removeItem('userRole');
       await AsyncStorage.removeItem('userData');
+      await forgetTranslations();
       setUserToken(null);
       setUserRole(null);
       setUser(null);

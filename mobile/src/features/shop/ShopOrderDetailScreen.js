@@ -1,10 +1,15 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { formatStatus } from '../../utils/helpers';
 import {
-  View, Text, StyleSheet, ScrollView,
-  TouchableOpacity, StatusBar, ActivityIndicator, Alert, TextInput, Modal,
+  View, StyleSheet, ScrollView,
+  StatusBar, ActivityIndicator, Alert, Modal,
   KeyboardAvoidingView, Platform, Image
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import IsoScene from '../../components/iso/IsoScene';
+import { TouchableOpacity } from '../../components/ui/Touchable';
+import { SkeletonScreen } from '../../components/ui/Skeleton';
+import { TextInput } from '../../components/ui/TextField';
 import Clipboard from '@react-native-clipboard/clipboard';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
@@ -17,6 +22,7 @@ import {
   ChevronLeft, User, Phone, Plus,
   QrCode, Banknote, Copy, X
 } from 'lucide-react-native';
+import { TypedText } from '../../components/ui/TypedText';
 
 const ShopOrderDetailScreen = ({ route, navigation }) => {
   const { theme, isDarkMode } = useTheme();
@@ -224,8 +230,8 @@ const ShopOrderDetailScreen = ({ route, navigation }) => {
 
   if (loading) {
     return (
-      <SafeAreaView style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
-        <ActivityIndicator size="large" color={theme.colors.primary} />
+      <SafeAreaView style={styles.container}>
+        <SkeletonScreen />
       </SafeAreaView>
     );
   }
@@ -284,9 +290,7 @@ const ShopOrderDetailScreen = ({ route, navigation }) => {
         <ScrollView contentContainerStyle={styles.content}>
         {/* Status Card */}
         <View style={styles.statusCard}>
-          <Text style={styles.statusEmoji}>
-            {order.status === 'DELIVERED' ? '✅' : order.status === 'CANCELLED' ? '❌' : '📦'}
-          </Text>
+          <IsoScene name={order.status === 'DELIVERED' ? 'success' : order.status === 'CANCELLED' ? 'cancelled' : order.status === 'OUT_FOR_DELIVERY' ? 'truck' : 'parcel'} size={132} />
           <Text style={styles.statusText}>{String(order.status || '').replace(/_/g, ' ')}</Text>
           <Text style={styles.statusTime}>
             Placed {new Date(order.createdAt).toLocaleString('en-IN', {
@@ -382,7 +386,7 @@ const ShopOrderDetailScreen = ({ route, navigation }) => {
           {order.deliverySlot?.notes ? (
             <View style={styles.infoRow}>
               <Text style={styles.infoLabel}>Instructions</Text>
-              <Text style={styles.infoValue}>{order.deliverySlot.notes}</Text>
+              <TypedText style={styles.infoValue}>{order.deliverySlot.notes}</TypedText>
             </View>
           ) : null}
         </View>
@@ -471,7 +475,7 @@ const ShopOrderDetailScreen = ({ route, navigation }) => {
               disabled={updating}
               onPress={handleCancelOrder}
             >
-              <Text style={styles.cancelOrderBtnText}>Reject / Cancel</Text>
+              <Text style={styles.cancelOrderBtnText} numberOfLines={1} adjustsFontSizeToFit>{nextAction.status === 'CONFIRMED' ? 'Reject' : 'Cancel'}</Text>
             </TouchableOpacity>
           )}
           {upiUnverified ? (
@@ -507,8 +511,7 @@ const ShopOrderDetailScreen = ({ route, navigation }) => {
             <Text style={styles.modalDesc}>Ask the customer for the 4-digit OTP shown in their app</Text>
             <TextInput
               style={styles.otpInput}
-              placeholder="----"
-              placeholderTextColor={theme.colors.textDim}
+              placeholder="••••"
               value={otpInput}
               onChangeText={(t) => setOtpInput(t.replace(/\D/g, ''))}
               keyboardType="number-pad"
@@ -576,8 +579,7 @@ const ShopOrderDetailScreen = ({ route, navigation }) => {
                   <TextInput
                     style={styles.addStaffInput}
                     placeholder="Name"
-                    placeholderTextColor={theme.colors.textDim}
-                    value={newStaffName}
+                    translated value={newStaffName}
                     onChangeText={setNewStaffName}
                     maxLength={100}
                   />
@@ -587,7 +589,6 @@ const ShopOrderDetailScreen = ({ route, navigation }) => {
                   <TextInput
                     style={styles.addStaffInput}
                     placeholder="Mobile (optional)"
-                    placeholderTextColor={theme.colors.textDim}
                     value={newStaffPhone}
                     onChangeText={(t) => setNewStaffPhone(t.replace(/\D/g, ''))}
                     keyboardType="phone-pad"
@@ -668,7 +669,7 @@ const ShopOrderDetailScreen = ({ route, navigation }) => {
 
             <View style={styles.qrNotice}>
               <Text style={styles.qrNoticeText}>
-                💡 Once customer pays or gives cash, ask for their 4-digit Delivery OTP to complete delivery.
+                Once customer pays or gives cash, ask for their 4-digit Delivery OTP to complete delivery.
               </Text>
             </View>
 
@@ -730,9 +731,9 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     minHeight: 52,
   },
   backBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
+    width: 36,
+    height: 36,
+    borderRadius: 11,
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
     justifyContent: 'center',
     alignItems: 'center',
@@ -754,9 +755,9 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     alignItems: 'center',
   },
   appBarIconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 36,
+    height: 36,
+    borderRadius: 11,
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
     justifyContent: 'center',
     alignItems: 'center',
@@ -785,9 +786,9 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   historyStatus:{ fontSize: 13, fontWeight: '700', color: theme.colors.text },
   historyTime:  { fontSize: 11, color: theme.colors.textDim, marginTop: 2 },
   actionBar:    { position: 'absolute', bottom: 0, left: 0, right: 0, padding: 16, paddingBottom: 24, backgroundColor: theme.colors.surface, borderTopWidth: 1, borderTopColor: theme.colors.border, flexDirection: 'row', gap: 12 },
-  cancelOrderBtn:{ flex: 1, paddingVertical: 16, borderRadius: 14, borderWidth: 1, borderColor: '#ef4444', alignItems: 'center', justifyContent: 'center', backgroundColor: '#ef4444' + '10' },
+  cancelOrderBtn:{ flex: 1, paddingVertical: 16, borderRadius: 16, borderWidth: 1, borderColor: '#ef4444', alignItems: 'center', justifyContent: 'center', backgroundColor: '#ef4444' + '10' },
   cancelOrderBtnText:{ fontSize: 14, fontWeight: '700', color: '#ef4444' },
-  actionBtn:    { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingVertical: 16, borderRadius: 14 },
+  actionBtn:    { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingVertical: 16, borderRadius: 16 },
 
   actionBtnText:{ fontSize: 16, fontWeight: '800', color: '#fff' },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', padding: 16 },

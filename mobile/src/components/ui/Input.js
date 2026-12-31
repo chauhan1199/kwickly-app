@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { 
   View, 
-  TextInput, 
-  Text, 
   StyleSheet, 
-  TouchableOpacity 
 } from 'react-native';
+import { Text } from './Text';
+import { TouchableOpacity } from './Touchable';
+import { TextInput } from './TextField';
 import { useTheme } from '../../context/ThemeContext';
 import { Eye, EyeOff } from 'lucide-react-native';
 
@@ -38,7 +38,6 @@ const Input = ({
         
         <TextInput
           style={[styles.input, inputStyle]}
-          placeholderTextColor={theme.colors.textDim}
           onFocus={() => setIsFocused(true)}
           onBlur={() => setIsFocused(false)}
           secureTextEntry={isPassword && !showPassword}
@@ -79,17 +78,12 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: isDarkMode ? '#1a1a1a' : '#f9fafb',
-    borderRadius: 18,
+    backgroundColor: isDarkMode ? theme.colors.card : '#F8FAFC',
+    borderRadius: 16,
     borderWidth: 1.5,
-    borderColor: isDarkMode ? '#333333' : '#d1d5db',
+    borderColor: theme.colors.border,
     paddingHorizontal: 16,
     height: 54,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 2,
   },
   input: {
     flex: 1,

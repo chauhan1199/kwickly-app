@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, StyleSheet } from 'react-native';
+import { Text } from './ui/Text';
+import { TouchableOpacity } from './ui/Touchable';
 import { Eye, EyeOff, Plus, Landmark, Wallet } from 'lucide-react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import { useTheme } from '../context/ThemeContext';
@@ -72,7 +74,7 @@ const WorkerBalanceCard = ({ balance = 0, onTopUp, onWithdraw, showTopUpOnly = f
               end={{ x: 1, y: 0 }}
               style={styles.topUpBtn}
             >
-              <Plus size={16} color="#FFFFFF" strokeWidth={2.5} />
+              <Plus size={15} color="#FFFFFF" strokeWidth={2.5} />
               <Text style={styles.topUpText}>Add Money</Text>
             </LinearGradient>
           </TouchableOpacity>
@@ -187,7 +189,7 @@ const styles = StyleSheet.create({
   },
   topUpBtn: {
     paddingVertical: 11,
-    paddingHorizontal: 14,
+    paddingHorizontal: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -204,7 +206,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.2,
     borderRadius: 12,
     paddingVertical: 11,
-    paddingHorizontal: 14,
+    paddingHorizontal: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

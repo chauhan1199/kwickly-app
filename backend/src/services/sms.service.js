@@ -11,6 +11,9 @@
 const crypto = require('crypto');
 const logger = require('../helpers/logger.helper');
 
+// A provider that does not answer must not keep the person waiting on the login screen
+const PROVIDER_TIMEOUT_MS = 8000;
+
 exports.sendOTP = async (phone) => {
     // Generate a cryptographically secure 4-digit OTP
     const otp = String(crypto.randomInt(1000, 10000));
@@ -23,6 +26,7 @@ exports.sendOTP = async (phone) => {
         if (process.env.FAST2SMS_API_KEY) {
             try {
                 const res = await fetch('https://www.fast2sms.com/dev/bulkV2', {
+                    signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
                     method: 'POST',
                     headers: {
                         'authorization': process.env.FAST2SMS_API_KEY,
@@ -54,7 +58,7 @@ exports.sendOTP = async (phone) => {
                 const templateId = process.env.MSG91_TEMPLATE_ID || '';
                 const url = `https://api.msg91.com/api/v5/otp?template_id=${templateId}&mobile=91${cleanPhone}&authkey=${authKey}&otp=${otp}`;
 
-                const res = await fetch(url, { method: 'POST' });
+                const res = await fetch(url, { method: 'POST', signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS) });
                 const data = await res.json();
                 if (data?.type === 'success') {
                     logger.info(`[SMS] MSG91 OTP sent successfully to +91${cleanPhone}`);
@@ -82,6 +86,7 @@ exports.sendOTP = async (phone) => {
                 params.append('Body', `Your Kwickly verification code is: ${otp}. Valid for 5 minutes.`);
 
                 const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
+                    signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
                     method: 'POST',
                     headers: {
                         'Authorization': authHeader,
@@ -99,7 +104,7 @@ exports.sendOTP = async (phone) => {
         }
 
         if (!sent) {
-            logger.warn(`[SMS Warning] ENABLE_REAL_SMS is true but no SMS provider succeeded. OTP generated: ${otp}`);
+            logger.warn(`[SMS Warning] ENABLE_REAL_SMS is true but no SMS provider succeeded. The OTP was not delivered.`);
         }
         return otp;
     }

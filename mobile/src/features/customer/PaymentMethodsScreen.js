@@ -1,23 +1,22 @@
 import React, { useState, useEffect } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   SafeAreaView,
   ScrollView,
-  TouchableOpacity,
   StatusBar,
-  Alert,
   Modal,
-  TextInput,
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import IsoScene from '../../components/iso/IsoScene';
+import { TouchableOpacity } from '../../components/ui/Touchable';
+import { TextInput } from '../../components/ui/TextField';
 import { getDefaultPaymentMethod, setDefaultPaymentMethod } from '../../utils/paymentMethodPreference';
 import LinearGradient from 'react-native-linear-gradient';
 import {
-  CreditCard,
   Building2,
   Smartphone,
   Plus,
@@ -424,9 +423,7 @@ export const PaymentMethodsScreen = ({ navigation }) => {
         {/* Methods List */}
         {methods.length === 0 ? (
           <View style={styles.emptyState}>
-            <View style={styles.emptyIconCircle}>
-              <CreditCard size={36} color="#6C47FF" />
-            </View>
+            <IsoScene name="card" size={180} pieces="coins" />
             <Text style={styles.emptyTitle}>No Payment Methods Added</Text>
             <Text style={styles.emptySub}>
               Link your UPI ID or Bank Account for seamless refunds, cashback, and wallet withdrawals.
@@ -582,7 +579,6 @@ export const PaymentMethodsScreen = ({ navigation }) => {
                   <TextInput
                     style={[styles.modalInput, errors.upiId && styles.modalInputError]}
                     placeholder="e.g. mobile@okhdfcbank or user@paytm"
-                    placeholderTextColor="#94A3B8"
                     value={upiId}
                     onChangeText={(t) => {
                       setUpiId(t.toLowerCase().trim());
@@ -645,7 +641,6 @@ export const PaymentMethodsScreen = ({ navigation }) => {
                   <TextInput
                     style={[styles.modalInput, errors.accountNumber && styles.modalInputError]}
                     placeholder={editMethodId ? "Enter new account number (or keep existing)" : "e.g. 50100234567890"}
-                    placeholderTextColor="#94A3B8"
                     value={accountNumber}
                     onChangeText={(t) => {
                       setAccountNumber(t.replace(/\D/g, '').slice(0, 18));
@@ -668,7 +663,6 @@ export const PaymentMethodsScreen = ({ navigation }) => {
                       <TextInput
                         style={[styles.modalInput, errors.confirmAccountNumber && styles.modalInputError]}
                         placeholder="Re-enter account number"
-                        placeholderTextColor="#94A3B8"
                         value={confirmAccountNumber}
                         onChangeText={(t) => {
                           setConfirmAccountNumber(t.replace(/\D/g, '').slice(0, 18));
@@ -691,7 +685,6 @@ export const PaymentMethodsScreen = ({ navigation }) => {
                   <TextInput
                     style={[styles.modalInput, errors.ifscCode && styles.modalInputError]}
                     placeholder="e.g. HDFC0001234 or SBIN0001234"
-                    placeholderTextColor="#94A3B8"
                     value={ifscCode}
                     onChangeText={(t) => {
                       setIfscCode(t.toUpperCase().trim().slice(0, 11));
@@ -870,12 +863,12 @@ const createStyles = (theme, isDarkMode) =>
     defaultBadge: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: '#ECFDF5',
+      backgroundColor: isDarkMode ? 'rgba(16, 185, 129, 0.16)' : '#ECFDF5',
       paddingHorizontal: 8,
       paddingVertical: 3,
       borderRadius: 6,
       borderWidth: 1,
-      borderColor: '#A7F3D0'
+      borderColor: isDarkMode ? 'rgba(16, 185, 129, 0.35)' : '#A7F3D0'
     },
     defaultBadgeText: {
       fontSize: 10,
@@ -899,12 +892,12 @@ const createStyles = (theme, isDarkMode) =>
     defaultPill: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: '#ECFDF5',
+      backgroundColor: isDarkMode ? 'rgba(16, 185, 129, 0.16)' : '#ECFDF5',
       paddingHorizontal: 10,
       paddingVertical: 6,
       borderRadius: 8,
       borderWidth: 1,
-      borderColor: '#A7F3D0'
+      borderColor: isDarkMode ? 'rgba(16, 185, 129, 0.35)' : '#A7F3D0'
     },
     defaultPillText: {
       fontSize: 12,
@@ -945,7 +938,7 @@ const createStyles = (theme, isDarkMode) =>
       color: isDarkMode ? '#CBD5E1' : '#475569'
     },
     deleteActionBtn: {
-      backgroundColor: '#FEF2F2'
+      backgroundColor: isDarkMode ? 'rgba(239, 68, 68, 0.16)' : '#FEF2F2'
     },
     deleteActionBtnText: {
       fontSize: 12,
@@ -1017,9 +1010,9 @@ const createStyles = (theme, isDarkMode) =>
       color: isDarkMode ? '#F8FAFC' : '#1E293B'
     },
     modalCloseBtn: {
-      width: 32,
-      height: 32,
-      borderRadius: 16,
+      width: 30,
+      height: 30,
+      borderRadius: 10,
       backgroundColor: isDarkMode ? '#334155' : '#F1F5F9',
       justifyContent: 'center',
       alignItems: 'center'
@@ -1070,10 +1063,10 @@ const createStyles = (theme, isDarkMode) =>
       backgroundColor: isDarkMode ? '#0F172A' : '#F8FAFC',
       borderWidth: 1,
       borderColor: isDarkMode ? '#334155' : '#E2E8F0',
-      borderRadius: 12,
+      borderRadius: 14,
       paddingHorizontal: 14,
       paddingVertical: Platform.OS === 'ios' ? 12 : 10,
-      fontSize: 14,
+      fontSize: 15,
       color: isDarkMode ? '#F8FAFC' : '#0F172A',
       marginBottom: 4
     },
@@ -1148,7 +1141,7 @@ const createStyles = (theme, isDarkMode) =>
       flex: 1,
       paddingVertical: 13,
       alignItems: 'center',
-      borderRadius: 14,
+      borderRadius: 16,
       borderWidth: 1,
       borderColor: isDarkMode ? '#334155' : '#E2E8F0'
     },

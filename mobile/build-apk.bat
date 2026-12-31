@@ -1,6 +1,6 @@
 @echo off
-set "JAVA_HOME=C:\Program Files\Microsoft\jdk-17.0.20.8-hotspot"
-set "ANDROID_HOME=C:\Users\chauh\AppData\Local\Android\Sdk"
+if not defined JAVA_HOME set "JAVA_HOME=C:\Program Files\Microsoft\jdk-17.0.20.8-hotspot"
+if not defined ANDROID_HOME set "ANDROID_HOME=%LOCALAPPDATA%\Android\Sdk"
 set "PATH=%JAVA_HOME%\bin;%ANDROID_HOME%\platform-tools;%PATH%"
 
 echo ========================================================
@@ -10,7 +10,7 @@ echo JAVA_HOME: %JAVA_HOME%
 echo ANDROID_HOME: %ANDROID_HOME%
 echo.
 
-cd /d "D:\kwickly\11-4-26\mobile"
+cd /d "%~dp0"
 
 echo --------------------------------------------------------
 echo  STEP 1: Clearing Metro cache...
@@ -39,14 +39,14 @@ echo.
 echo --------------------------------------------------------
 echo  STEP 4: Building release APK with Gradle...
 echo --------------------------------------------------------
-cd /d "D:\kwickly\11-4-26\mobile\android"
+cd /d "%~dp0android"
 call gradlew.bat assembleRelease --no-daemon -PbundleInRelease=false
 if %ERRORLEVEL% neq 0 (
     echo ERROR: Gradle build failed!
     exit /b 1
 )
 
-cd /d "D:\kwickly\11-4-26\mobile"
+cd /d "%~dp0"
 set "APK_SRC="
 if exist "android\app\build\outputs\apk\release\app-universal-release.apk" set "APK_SRC=android\app\build\outputs\apk\release\app-universal-release.apk"
 if not defined APK_SRC if exist "android\app\build\outputs\apk\release\app-release.apk" set "APK_SRC=android\app\build\outputs\apk\release\app-release.apk"
@@ -59,8 +59,8 @@ if defined APK_SRC (
     echo ========================================================
     echo  SUCCESS: APK Created!
     echo  Source: %APK_SRC%
-    echo  Mobile: d:\kwickly\11-4-26\mobile\kwickly.apk
-    echo  Root:   d:\kwickly\11-4-26\kwickly.apk
+    echo  Mobile: %~dp0kwickly.apk
+    echo  Root:   %~dp0..\kwickly.apk
     echo ========================================================
 ) else (
     echo.

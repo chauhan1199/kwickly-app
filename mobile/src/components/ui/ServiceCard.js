@@ -1,76 +1,12 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, Image, StyleSheet, Dimensions, useWindowDimensions } from 'react-native';
+import { View, Image, StyleSheet, Dimensions, useWindowDimensions } from 'react-native';
+import { Text } from './Text';
+import { TouchableOpacity } from './Touchable';
 import { Star } from 'lucide-react-native';
 import { getImageUrl } from '../../utils/helpers';
+import { getServicePhoto } from '../../utils/serviceImages';
 
-// ── Local bundled service images (category-name matched) ──
-const SERVICE_IMAGES = {
-  cleaning:        require('../../assets/services/cleaning.jpeg'),
-  housekeeping:    require('../../assets/services/cleaning.jpeg'),
-  ac:              require('../../assets/services/ac_repair.jpeg'),
-  hvac:            require('../../assets/services/ac_repair.jpeg'),
-  plumb:           require('../../assets/services/plumbing.jpeg'),
-  car:             require('../../assets/services/car_wash.jpeg'),
-  wash:            require('../../assets/services/car_wash.jpeg'),
-  paint:           require('../../assets/services/painting.jpeg'),
-  salon:           require('../../assets/services/salon.jpeg'),
-  beauty:          require('../../assets/services/salon.jpeg'),
-  yoga:            require('../../assets/services/yoga_fitness.jpeg'),
-  fitness:         require('../../assets/services/yoga_fitness.jpeg'),
-  gym:             require('../../assets/services/yoga_fitness.jpeg'),
-  baby:            require('../../assets/services/babysitter.jpeg'),
-  child:           require('../../assets/services/babysitter.jpeg'),
-  nanny:           require('../../assets/services/babysitter.jpeg'),
-  tutor:           require('../../assets/services/home_tutor.jpeg'),
-  education:       require('../../assets/services/home_tutor.jpeg'),
-  electric:        require('../../assets/services/electrician.jpeg'),
-  carpenter:       require('../../assets/services/carpenter.jpeg'),
-  furniture:       require('../../assets/services/carpenter.jpeg'),
-  pest:            require('../../assets/services/pest_control.jpeg'),
-  sofa:            require('../../assets/services/sofa_cleaning.jpeg'),
-  laundry:         require('../../assets/services/laundry.jpeg'),
-  cctv:            require('../../assets/services/cctv.jpeg'),
-  security:        require('../../assets/services/security.jpeg'),
-  packer:          require('../../assets/services/packers_movers.jpeg'),
-  mover:           require('../../assets/services/packers_movers.jpeg'),
-  ro:              require('../../assets/services/ro_service.jpeg'),
-  water:           require('../../assets/services/ro_service.jpeg'),
-  laptop:          require('../../assets/services/laptop_repair.jpeg'),
-  computer:        require('../../assets/services/computer_repair.jpeg'),
-  mobile:          require('../../assets/services/laptop_repair.jpeg'),
-  repair:          require('../../assets/services/appliance_repair.jpeg'),
-  appliance:       require('../../assets/services/appliance_repair.jpeg'),
-  massage:         require('../../assets/services/massage_spa.jpeg'),
-  spa:             require('../../assets/services/massage_spa.jpeg'),
-  cook:            require('../../assets/services/home_cook.jpeg'),
-  chef:            require('../../assets/services/home_cook.jpeg'),
-  astro:           require('../../assets/services/astrology.jpeg'),
-  garden:          require('../../assets/services/gardening.jpeg'),
-  interior:        require('../../assets/services/interior_design.jpeg'),
-  waterproof:      require('../../assets/services/waterproofing.jpeg'),
-  elder:           require('../../assets/services/elder_care.jpeg'),
-  driver:          require('../../assets/services/driver.jpeg'),
-  photo:           require('../../assets/services/photography.jpeg'),
-  bike:            require('../../assets/services/car_repair_photo.png'),
-  wheeler:         require('../../assets/services/car_repair_photo.png'),
-  motorcycle:      require('../../assets/services/car_repair_photo.png'),
-  scooter:         require('../../assets/services/car_repair_photo.png'),
-  two:             require('../../assets/services/car_repair_photo.png'),
-  vehicle:         require('../../assets/services/car_service_3d.jpeg'),
-  mechanic:        require('../../assets/services/car_service_3d.jpeg'),
-  auto:            require('../../assets/services/car_service_3d.jpeg'),
-  dj:              require('../../assets/services/dj_event.jpeg'),
-  event:           require('../../assets/services/dj_event.jpeg'),
-};
-
-export const getServiceImage = (categoryName) => {
-  if (!categoryName) return null;
-  const lower = categoryName.toLowerCase();
-  for (const [key, img] of Object.entries(SERVICE_IMAGES)) {
-    if (lower.includes(key)) return img;
-  }
-  return null;
-};
+export const getServiceImage = getServicePhoto;
 
 // Real customer rating for a category, as sent by GET /categories ({ average, count }).
 // Returns null when the category has no reviews yet so callers show "New" instead of a number.

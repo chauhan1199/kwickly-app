@@ -817,7 +817,12 @@ exports.updateOrderStatus = catchAsync(async (req, res) => {
         return errorResponse(res, 'Your wallet has reached the -₹500 credit limit. Please top up to accept cash orders.', StatusCodes.PAYMENT_REQUIRED);
     }
 
-    order.statusHistory.push({ status, timestamp: new Date(), note: note || `Status changed to ${status}` });
+    // Every change is claimed on the status that was just validated, so of two parallel
+    // requests (deliver + cancel, two cancels, confirm + customer cancel) only one wins
+    // and money or stock can never move twice.
+    const fromStatus = order.status;
+    const historyEntry = { status, timestamp: new Date(), note: note || `Status changed to ${status}` };
+    const claimLost = () => errorResponse(res, 'This order was just updated by someone else. Please refresh and try again.', StatusCodes.CONFLICT);
 
     if (status === 'DELIVERED') {
         if (!otp) {
@@ -835,8 +840,11 @@ exports.updateOrderStatus = catchAsync(async (req, res) => {
             return errorResponse(res, 'Order is already being delivered or has already been delivered', StatusCodes.CONFLICT);
         }
         const revertClaim = async () => {
-            try { await ShopOrder.findByIdAndUpdate(order._id, { status: 'OUT_FOR_DELIVERY' }); } catch (e) { /* best-effort revert */ }
+            try { await ShopOrder.findOneAndUpdate({ _id: order._id, status: 'DELIVERED' }, { status: 'OUT_FOR_DELIVERY' }); } catch (e) { /* best-effort revert */ }
         };
+        // Work from the claimed copy: its OTP and attempt counter are current, so parallel
+        // guesses cannot slip under the limit.
+        order = claimed;
 
         // The OTP clock starts at dispatch (OUT_FOR_DELIVERY), not at order placement.
         const otpAge = (Date.now() - new Date(order.deliveryOtpGeneratedAt || order.createdAt).getTime()) / 1000;
@@ -870,7 +878,7 @@ exports.updateOrderStatus = catchAsync(async (req, res) => {
             throw settleErr;
         }
 
-        order.status = 'DELIVERED';
+        order.statusHistory.push(historyEntry);
         if (!order.payment) order.payment = {};
         // Cash is collected at the door, so it is paid now. Wallet orders are already
         // PAID, and UPI orders can't reach delivery unless verified as PAID.
@@ -887,8 +895,11 @@ exports.updateOrderStatus = catchAsync(async (req, res) => {
             );
         }
     } else if (status === 'OUT_FOR_DELIVERY') {
+        // Restart the OTP clock and attempt counter at dispatch.
+        const dispatch = { status, deliveryOtpGeneratedAt: new Date(), deliveryOtpAttempts: 0 };
+        let staff = null;
         if (deliveryStaffId) {
-            const staff = await DeliveryStaff.findOne({ _id: deliveryStaffId, shopId: order.shopId });
+            staff = await DeliveryStaff.findOne({ _id: deliveryStaffId, shopId: order.shopId });
             if (!staff) return errorResponse(res, 'Delivery staff not found for this shop', StatusCodes.NOT_FOUND);
             if (staff.activeOrderId && String(staff.activeOrderId) !== String(order._id)) {
                 const busyOn = await ShopOrder.findOne({ _id: staff.activeOrderId, status: 'OUT_FOR_DELIVERY' }).select('orderNumber').lean();
@@ -896,30 +907,49 @@ exports.updateOrderStatus = catchAsync(async (req, res) => {
                     return errorResponse(res, `${staff.name} is already delivering order #${busyOn.orderNumber || String(busyOn._id).slice(-6)}. Choose another rider.`, StatusCodes.CONFLICT);
                 }
             }
-            order.deliveryStaffId = staff._id;
-            order.deliveryStaffName = staff.name;
-            order.deliveryStaffPhone = staff.phone || undefined;
+            dispatch.deliveryStaffId = staff._id;
+            dispatch.deliveryStaffName = staff.name;
+            if (staff.phone) dispatch.deliveryStaffPhone = staff.phone;
+        }
+        const dispatched = await ShopOrder.findOneAndUpdate(
+            { _id: order._id, status: fromStatus },
+            { $set: dispatch, $push: { statusHistory: historyEntry } },
+            { returnDocument: 'after' }
+        );
+        if (!dispatched) return claimLost();
+        order = dispatched;
+        if (staff) {
             staff.activeOrderId = order._id;
             await staff.save();
         }
-        // Restart the OTP clock and attempt counter at dispatch.
-        order.deliveryOtpGeneratedAt = new Date();
-        order.deliveryOtpAttempts = 0;
-        order.status = status;
-        await order.save();
-    } else if (status === 'CANCELLED' && order.status !== 'CANCELLED') {
+    } else if (status === 'CANCELLED') {
         let session = null, useTransaction = false;
         if (supportsTransactions()) { try { session = await mongoose.startSession(); session.startTransaction(); useTransaction = true; } catch (e) { session = null; useTransaction = false; } }
 
+        let claimed = null;
+        let moneyMoved = false;
         try {
             const sessOpts = useTransaction ? { session } : {};
+
+            claimed = await ShopOrder.findOneAndUpdate(
+                { _id: order._id, status: fromStatus },
+                { $set: { status }, $push: { statusHistory: historyEntry } },
+                { returnDocument: 'after', ...sessOpts }
+            );
+            if (!claimed) {
+                if (useTransaction) await session.abortTransaction();
+                if (session) session.endSession();
+                return claimLost();
+            }
+            order = claimed;
 
             // If order was already DELIVERED (and therefore settled), reverse
             // the settlement: claw back the shop payout (bounded by shop
             // balance), reverse fee/GST from treasury, and refund the
             // customer — all idempotently. Stock is NOT restored (goods were
             // delivered) and the generic refund below must not double-pay.
-            if (order.status === 'DELIVERED') {
+            if (fromStatus === 'DELIVERED') {
+                moneyMoved = true;
                 const { reverseShopOrderDelivery } = require('../../helpers/settlementEngine.helper');
                 await reverseShopOrderDelivery({ order, session });
 
@@ -932,7 +962,6 @@ exports.updateOrderStatus = catchAsync(async (req, res) => {
                 }
 
                 if (order.payment) { order.payment.escrowStatus = 'REFUNDED'; order.payment.status = 'REFUNDED'; }
-                order.status = status;
                 await order.save(sessOpts);
 
                 if (useTransaction) await session.commitTransaction();
@@ -947,6 +976,7 @@ exports.updateOrderStatus = catchAsync(async (req, res) => {
 
                 // Refund to customer wallet if payment was already made
                 if (order.payment.status === 'PAID') {
+                    moneyMoved = true;
                     const refundedCustomer = await Customer.findByIdAndUpdate(order.customerId, {
                         $inc: { 'wallet.balance': order.total }
                     }, { returnDocument: 'after', ...sessOpts });
@@ -964,20 +994,30 @@ exports.updateOrderStatus = catchAsync(async (req, res) => {
                     order.payment.status = 'REFUNDED';
                 }
 
-                order.status = status;
                 await order.save(sessOpts);
 
                 if (useTransaction) await session.commitTransaction();
                 if (session) session.endSession();
             }
         } catch (error) {
-            if (useTransaction && session) await session.abortTransaction();
+            if (useTransaction && session?.inTransaction()) await session.abortTransaction();
             if (session) session.endSession();
+            // Two parallel transactions on the same order: the database rejects the loser
+            if (useTransaction && error?.hasErrorLabel?.('TransientTransactionError')) return claimLost();
+            // Without a transaction nothing rolls back, so reopen the order if no money moved yet
+            if (!useTransaction && claimed && !moneyMoved) {
+                await ShopOrder.findOneAndUpdate({ _id: order._id, status }, { status: fromStatus });
+            }
             throw error;
         }
     } else {
-        order.status = status;
-        await order.save();
+        const moved = await ShopOrder.findOneAndUpdate(
+            { _id: order._id, status: fromStatus },
+            { $set: { status }, $push: { statusHistory: historyEntry } },
+            { returnDocument: 'after' }
+        );
+        if (!moved) return claimLost();
+        order = moved;
     }
 
     if (status === 'CANCELLED') {

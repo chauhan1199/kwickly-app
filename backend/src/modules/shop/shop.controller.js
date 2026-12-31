@@ -191,13 +191,13 @@ exports.updateMyShop = catchAsync(async (req, res) => {
         updateData.logoUrl = url;
         delete updateData.logoBase64;
         if (currentShop.logoUrl && currentShop.logoUrl !== url) {
-            cleanupImage(currentShop.logoUrl);
+            cleanupImage(currentShop.logoUrl, currentShop._id);
         }
     } else if (req.file) {
         const { url } = await uploadImage(req.file.buffer, 'kwickly/shops');
         updateData.logoUrl = url;
         if (currentShop.logoUrl && currentShop.logoUrl !== url) {
-            cleanupImage(currentShop.logoUrl);
+            cleanupImage(currentShop.logoUrl, currentShop._id);
         }
     }
 
@@ -371,6 +371,9 @@ exports.getShopById = catchAsync(async (req, res) => {
         delete shopObj.wallet;
         delete shopObj.payoutMethods;
         delete shopObj.subscription;
+        // Identity documents and the owner's phone are private; buyers only need the status
+        if (shopObj.kyc) shopObj.kyc = { status: shopObj.kyc.status };
+        if (shopObj.ownerId?.phone) shopObj.ownerId = { _id: shopObj.ownerId._id, name: shopObj.ownerId.name };
     }
 
     return successResponse(res, shopObj, 'Shop fetched');
@@ -391,7 +394,7 @@ exports.updateOwnerName = catchAsync(async (req, res) => {
 
     // Update the User/Customer document attached to this ownerId
     const Customer = require('../customer/customer.model');
-    const user = await Customer.findByIdAndUpdate(req.user._id, { name }, { returnDocument: 'after' });
+    const user = await Customer.findByIdAndUpdate(req.user._id, { name }, { returnDocument: 'after' }).select('-password');
     
     if (!user) return errorResponse(res, 'User not found', StatusCodes.NOT_FOUND);
     
@@ -438,7 +441,7 @@ exports.deleteMyShop = catchAsync(async (req, res) => {
 
     // Clean up shop logo from Cloudinary
     if (shop.logoUrl) {
-        cleanupImage(shop.logoUrl);
+        cleanupImage(shop.logoUrl, shop._id);
     }
 
     const Product = require('../product/product.model');
@@ -456,7 +459,7 @@ exports.deleteShop = catchAsync(async (req, res) => {
 
     // Clean up shop logo from Cloudinary
     if (shop.logoUrl) {
-        cleanupImage(shop.logoUrl);
+        cleanupImage(shop.logoUrl, shop._id);
     }
 
     const Product = require('../product/product.model');
@@ -807,7 +810,7 @@ exports.removeKycDocument = catchAsync(async (req, res) => {
     }
 
     const doc = shop.kyc.documents[docIndex];
-    if (doc.url) cleanupImage(doc.url);
+    if (doc.url) cleanupImage(doc.url, shop._id);
 
     shop.kyc.documents.splice(Number(docIndex), 1);
     shop.markModified('kyc');

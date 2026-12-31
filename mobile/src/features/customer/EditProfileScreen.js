@@ -1,10 +1,7 @@
 import React, { useState } from 'react';
 import { 
   View, 
-  Text, 
   StyleSheet, 
-  TouchableOpacity, 
-  TextInput,
   StatusBar,
   Alert,
   Image,
@@ -14,6 +11,10 @@ import {
   Platform,
   Dimensions
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import { useLanguage } from '../../i18n';
+import { TouchableOpacity } from '../../components/ui/Touchable';
+import { TextInput } from '../../components/ui/TextField';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import { customerService } from '../../services/customerService';
@@ -37,6 +38,8 @@ const EditProfileScreen = ({ navigation }) => {
   const [focusedField, setFocusedField] = useState(null);
 
   const styles = createStyles(theme, isDarkMode);
+
+  const lang = useLanguage();
 
   // Generate initials
   const getInitials = (n) => {
@@ -180,7 +183,7 @@ const EditProfileScreen = ({ navigation }) => {
                   colors={['#8B6FFF', '#6C47FF']}
                   style={styles.avatarPlaceholder}
                 >
-                  <Text style={styles.avatarInitial}>{getInitials(name)}</Text>
+                  <Text initial={lang !== 'en'} style={styles.avatarInitial}>{lang === 'en' ? getInitials(name) : name || 'U'}</Text>
                 </LinearGradient>
               )}
               
@@ -208,12 +211,11 @@ const EditProfileScreen = ({ navigation }) => {
                 <User size={18} color={focusedField === 'name' ? '#6C47FF' : theme.colors.textDim} style={styles.inputIcon} />
                 <TextInput 
                   style={styles.textInput}
-                  value={name}
+                  translated value={name}
                   onChangeText={setName}
                   onFocus={() => setFocusedField('name')}
                   onBlur={() => setFocusedField(null)}
                   placeholder="Enter your full name"
-                  placeholderTextColor={theme.colors.textDim}
                   autoCapitalize="words"
                 />
               </View>
@@ -232,10 +234,9 @@ const EditProfileScreen = ({ navigation }) => {
                 <Phone size={18} color={theme.colors.textDim} style={styles.inputIcon} />
                 <TextInput 
                   style={[styles.textInput, styles.textInputDisabled]}
-                  value={phone}
+                  translated value={phone}
                   editable={false}
                   keyboardType="phone-pad"
-                  placeholderTextColor={theme.colors.textDim}
                 />
                 <Lock size={15} color={theme.colors.textDim} style={{ marginRight: 12 }} />
               </View>
@@ -259,7 +260,6 @@ const EditProfileScreen = ({ navigation }) => {
                   keyboardType="email-address"
                   autoCapitalize="none"
                   placeholder="name@example.com"
-                  placeholderTextColor={theme.colors.textDim}
                 />
               </View>
             </View>
@@ -342,9 +342,9 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     justifyContent: 'space-between',
   },
   backBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 36,
+    height: 36,
+    borderRadius: 11,
     backgroundColor: 'rgba(255, 255, 255, 0.18)',
     justifyContent: 'center',
     alignItems: 'center',

@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   # MongoDB
   mongodb:
@@ -45,19 +43,15 @@ services:
     restart: unless-stopped
     ports:
       - "5000:5000"
+    # Secrets and provider keys come from backend/.env (see backend/.env.example).
+    # The values below point at the containers in this file and win over it.
+    env_file:
+      - ./backend/.env
     environment:
       - NODE_ENV=production
       - PORT=5000
       - MONGO_URI=mongodb://${MONGO_ROOT_USER:-admin}:${MONGO_ROOT_PASSWORD:-change-me}@mongodb:27017/kwickly?authSource=admin
       - REDIS_URL=redis://:${REDIS_PASSWORD:-change-me}@redis:6379
-      - JWT_SECRET=${JWT_SECRET:-change-this-in-production}
-      - RAZORPAY_KEY_ID=${RAZORPAY_KEY_ID}
-      - RAZORPAY_KEY_SECRET=${RAZORPAY_KEY_SECRET}
-      - CLOUDINARY_CLOUD_NAME=${CLOUDINARY_CLOUD_NAME}
-      - CLOUDINARY_API_KEY=${CLOUDINARY_API_KEY}
-      - CLOUDINARY_API_SECRET=${CLOUDINARY_API_SECRET}
-      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-https://admin.kwickly.com,https://kwickly.com}
-      - ENABLE_REAL_SMS=${ENABLE_REAL_SMS:-false}
     depends_on:
       mongodb:
         condition: service_healthy

@@ -1,14 +1,10 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   Modal,
-  TouchableOpacity,
-  TextInput,
   ScrollView,
   ActivityIndicator,
-  Alert,
   Platform,
   Dimensions,
   Animated,
@@ -16,8 +12,12 @@ import {
   StatusBar,
   useWindowDimensions
 } from 'react-native';
+import { Text } from './ui/Text';
+import { TouchableOpacity } from './ui/Touchable';
+import { TextInput } from './ui/TextField';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { WebView } from 'react-native-webview';
+import MapWebView from './map/MapWebView';
+import { mapHead } from './map/mapHtml';
 import { getCurrentPosition } from '../utils/currentLocation';
 import CustomAlert from './ui/CustomAlert';
 import {
@@ -28,7 +28,6 @@ import {
   Check,
   Home,
   Briefcase,
-  Building,
   Navigation,
   ChevronDown
 } from 'lucide-react-native';
@@ -384,24 +383,14 @@ export const AddressMapModal = ({
     <!DOCTYPE html>
     <html>
     <head>
-      <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-      <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
-      <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-      <style>
-        body { padding: 0; margin: 0; background: #e2e8f0; }
-        html, body, #map { height: 100%; width: 100%; }
-      </style>
+      ${mapHead}
     </head>
+    <body>
       <div id="map"></div>
       <script>
         var map = L.map('map', { zoomControl: false }).setView([${region.latitude}, ${region.longitude}], 16);
         window.map = map;
-        map.attributionControl.setPrefix(false);
-
-        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          maxZoom: 19,
-          attribution: '&copy; OpenStreetMap contributors'
-        }).addTo(map);
+        kwBaseMap(map, ${isDarkMode ? 'true' : 'false'});
 
         // Only report the centre after the user has touched the map, so the default
         // centre is never reported as a chosen location.
@@ -649,8 +638,7 @@ export const AddressMapModal = ({
             </TouchableOpacity>
             <TextInput
               style={dynamicStyles.searchInput}
-              placeholder="Search society, landmark, area..."
-              placeholderTextColor="#94A3B8"
+              placeholder="Search society, landmark or area"
               value={searchQuery}
               onChangeText={handleSearch}
               onSubmitEditing={() => executeSearch(searchQuery)}
@@ -695,23 +683,18 @@ export const AddressMapModal = ({
 
         {/* Map Area */}
         <View style={dynamicStyles.mapWrapper}>
-          <WebView
+          <MapWebView
             ref={webviewRef}
-            originWhitelist={['*']}
-            source={{ html: leafletMapHTML, baseUrl: 'https://kwickly.app/' }}
+            html={leafletMapHTML}
+            dark={isDarkMode}
             style={dynamicStyles.map}
             onMessage={handleWebViewMessage}
-            javaScriptEnabled={true}
-            domStorageEnabled={true}
-            scalesPageToFit={false}
-            scrollEnabled={false}
-            bounces={false}
           />
 
           {/* Centered Uber/Urban Company Location Pin */}
           <View style={dynamicStyles.centerPinContainer} pointerEvents="none">
             <View style={dynamicStyles.pinTooltip}>
-              <Text style={dynamicStyles.pinTooltipText}>📍 Order will be delivered here</Text>
+              <Text style={dynamicStyles.pinTooltipText}>Order will be delivered here</Text>
             </View>
             <Animated.View style={[dynamicStyles.pinMarker, { transform: [{ translateY: pinBounceAnim }] }]}>
               <LinearGradient
@@ -735,7 +718,7 @@ export const AddressMapModal = ({
             {isLocatingGPS ? (
               <ActivityIndicator size="small" color="#6C47FF" />
             ) : (
-              <Crosshair size={22} color="#6C47FF" />
+              <Crosshair size={19} color="#6C47FF" />
             )}
           </TouchableOpacity>
         </View>
@@ -801,8 +784,7 @@ export const AddressMapModal = ({
               <TextInput
                 style={dynamicStyles.textInput}
                 placeholder="Address Nickname (e.g. Mom's House, Gym)"
-                placeholderTextColor="#94A3B8"
-                value={customLabel}
+                translated value={customLabel}
                 onChangeText={setCustomLabel}
               />
             )}
@@ -812,8 +794,7 @@ export const AddressMapModal = ({
             <TextInput
               style={dynamicStyles.textInput}
               placeholder="e.g. Flat 403, Olive Residency, Block B"
-              placeholderTextColor="#94A3B8"
-              value={flatBuilding}
+              translated value={flatBuilding}
               onChangeText={setFlatBuilding}
             />
 
@@ -822,8 +803,7 @@ export const AddressMapModal = ({
             <TextInput
               style={dynamicStyles.textInput}
               placeholder="e.g. Near DMart, IOC Road, Chandkheda"
-              placeholderTextColor="#94A3B8"
-              value={streetArea}
+              translated value={streetArea}
               onChangeText={setStreetArea}
             />
 
@@ -834,8 +814,7 @@ export const AddressMapModal = ({
                 <TextInput
                   style={dynamicStyles.textInput}
                   placeholder="City"
-                  placeholderTextColor="#94A3B8"
-                  value={city}
+                  translated value={city}
                   onChangeText={setCity}
                 />
               </View>
@@ -844,7 +823,6 @@ export const AddressMapModal = ({
                 <TextInput
                   style={dynamicStyles.textInput}
                   placeholder="6-digit Pincode"
-                  placeholderTextColor="#94A3B8"
                   value={pincode}
                   onChangeText={(t) => setPincode(t.replace(/\D/g, '').slice(0, 6))}
                   keyboardType="number-pad"
@@ -925,9 +903,9 @@ const createStyles = (theme, isDarkMode, insets, windowHeight = 800) =>
       marginBottom: 14
     },
     closeBtn: {
-      width: 38,
-      height: 38,
-      borderRadius: 19,
+      width: 36,
+      height: 36,
+      borderRadius: 11,
       backgroundColor: 'rgba(255, 255, 255, 0.2)',
       justifyContent: 'center',
       alignItems: 'center'
@@ -1077,10 +1055,10 @@ const createStyles = (theme, isDarkMode, insets, windowHeight = 800) =>
       position: 'absolute',
       right: 16,
       bottom: 16,
-      width: 48,
-      height: 48,
-      borderRadius: 24,
-      backgroundColor: '#fff',
+      width: 40,
+      height: 40,
+      borderRadius: 13,
+      backgroundColor: isDarkMode ? '#1E293B' : '#fff',
       justifyContent: 'center',
       alignItems: 'center',
       shadowColor: '#000',
@@ -1186,10 +1164,10 @@ const createStyles = (theme, isDarkMode, insets, windowHeight = 800) =>
       backgroundColor: isDarkMode ? '#0F172A' : '#F8FAFC',
       borderWidth: 1,
       borderColor: isDarkMode ? '#334155' : '#E2E8F0',
-      borderRadius: 12,
+      borderRadius: 14,
       paddingHorizontal: 14,
       paddingVertical: Platform.OS === 'ios' ? 12 : 10,
-      fontSize: 14,
+      fontSize: 15,
       color: isDarkMode ? '#F8FAFC' : '#0F172A',
       marginBottom: 12
     },

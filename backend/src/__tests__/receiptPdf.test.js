@@ -55,6 +55,8 @@ describe('Job receipt PDF', () => {
         expect(text).toContain('Kwickly Wallet');
         expect(text).toContain('Rs. 473.60');
         expect(text).toContain('Rs. 450.00');
+        // the app draws the same receipt in Hindi or Gujarati from this
+        expect(res.body.data.receipt).toMatchObject({ title: 'PAYMENT RECEIPT', totalAmount: 473.6 });
     });
 
     it('refuses another customer', async () => {

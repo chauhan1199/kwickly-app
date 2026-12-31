@@ -1,14 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { 
   View, 
-  Text, 
   StyleSheet, 
   ScrollView, 
-  TouchableOpacity, 
   StatusBar,
   ActivityIndicator,
   RefreshControl
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import { TypedText } from '../../components/ui/TypedText';
+import { TouchableOpacity } from '../../components/ui/Touchable';
 import LinearGradient from 'react-native-linear-gradient';
 import AppBar from '../../components/AppBar';
 import { useTheme } from '../../context/ThemeContext';
@@ -78,7 +79,7 @@ const PrivacyScreen = ({ navigation }) => {
               adjustsFontSizeToFit={true}
               minimumFontScale={0.8}
             >
-              📜 Terms & Conditions
+              Terms & Conditions
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -92,7 +93,7 @@ const PrivacyScreen = ({ navigation }) => {
               adjustsFontSizeToFit={true}
               minimumFontScale={0.8}
             >
-              🔒 Privacy Policy
+              Privacy Policy
             </Text>
           </TouchableOpacity>
         </View>
@@ -119,9 +120,9 @@ const PrivacyScreen = ({ navigation }) => {
             </Text>
             <Text style={styles.lastUpdated}>Last updated: September 2026</Text>
             <View style={styles.divider} />
-            <Text style={styles.paragraph}>
+            <TypedText key={activeTab} linkFirst style={styles.paragraph}>
               {activeTab === 'TOS' ? terms : privacy}
-            </Text>
+            </TypedText>
           </View>
         )}
       </ScrollView>

@@ -1,23 +1,24 @@
 import React, { useState, useCallback, useRef } from 'react';
 import { 
   View, 
-  Text, 
   StyleSheet, 
   ScrollView, 
-  TouchableOpacity, 
   StatusBar, 
   Alert,
   ActivityIndicator,
   RefreshControl,
-  TextInput,
   Platform
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import { countOf } from '../../utils/helpers';
+import IsoScene from '../../components/iso/IsoScene';
+import { TouchableOpacity } from '../../components/ui/Touchable';
+import { TextInput } from '../../components/ui/TextField';
 import { useTheme } from '../../context/ThemeContext';
 import { useNotifications } from '../../context/NotificationContext';
 import { useFocusEffect } from '@react-navigation/native';
 import { 
   Bell, 
-  Package, 
   ChevronRight, 
   Clock, 
   Truck, 
@@ -64,17 +65,17 @@ const ShopOrdersScreen = ({ navigation }) => {
             filterKey = 'New';
             color = '#6C47FF';
             bg = isDarkMode ? 'rgba(108, 71, 255, 0.15)' : '#EDE9FE';
-            label = '✨ New';
+            label = 'New';
           } else if (st === 'CONFIRMED' || st === 'PACKING') {
             filterKey = 'Packing';
             color = '#F59E0B';
             bg = isDarkMode ? 'rgba(245, 158, 11, 0.15)' : '#FEF3C7';
-            label = '📦 Packing';
+            label = 'Packing';
           } else if (st === 'OUT_FOR_DELIVERY') {
             filterKey = 'Out';
             color = '#0284C7';
             bg = isDarkMode ? 'rgba(2, 132, 199, 0.15)' : '#E0F2FE';
-            label = '🚚 On the way';
+            label = 'On the way';
           } else if (st === 'DELIVERED') {
             filterKey = 'Delivered';
             color = '#10B981';
@@ -213,8 +214,7 @@ const ShopOrdersScreen = ({ navigation }) => {
             <Search size={18} color="#6C47FF" style={styles.searchIcon} />
             <TextInput
               style={styles.searchInput}
-              placeholder="Search by Order ID (#...), Customer, Item..."
-              placeholderTextColor={isDarkMode ? '#64748B' : '#94A3B8'}
+              placeholder="Search order ID, customer or item"
               value={searchQuery}
               onChangeText={setSearchQuery}
               returnKeyType="search"
@@ -276,9 +276,7 @@ const ShopOrdersScreen = ({ navigation }) => {
             </View>
           ) : filteredOrders.length === 0 ? (
             <View style={styles.emptyState}>
-              <View style={styles.emptyIconBox}>
-                <Package size={36} color="#6C47FF" />
-              </View>
+              <IsoScene name="parcel" size={170} pieces="cubes" />
               <Text style={styles.emptyTitle}>
                 {searchQuery.trim() ? 'No Matching Orders' : 'No Orders Found'}
               </Text>
@@ -333,11 +331,11 @@ const ShopOrdersScreen = ({ navigation }) => {
                         <User size={13} color="#6C47FF" />
                       </View>
                       <Text style={styles.customerName}>{order.customer}</Text>
-                      <Text style={styles.itemCountText}>· {order.itemsCount} item(s)</Text>
+                      <Text style={styles.itemCountText}>· {countOf(order.itemsCount, 'item')}</Text>
                     </View>
                     {order.itemsSummary ? (
                       <Text style={styles.itemsSummary} numberOfLines={1}>
-                        📦 {order.itemsSummary}
+                        {order.itemsSummary}
                       </Text>
                     ) : null}
                     {order.slot ? (
@@ -425,9 +423,9 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     alignItems: 'center',
   },
   iconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 36,
+    height: 36,
+    borderRadius: 11,
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
     justifyContent: 'center',
     alignItems: 'center',
@@ -449,7 +447,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   },
   badgeText: {
     color: '#FFF',
-    fontSize: 9,
+    fontSize: 10,
     fontWeight: '900',
   },
 
@@ -719,7 +717,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     borderTopColor: isDarkMode ? '#334155' : '#F1F5F9',
   },
   totalLabel: {
-    fontSize: 9,
+    fontSize: 10,
     fontWeight: '800',
     color: theme.colors.textDim,
     letterSpacing: 0.5,

@@ -1,12 +1,20 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
-  View, Text, StyleSheet, SafeAreaView, ScrollView,
-  TouchableOpacity, StatusBar, Modal, TextInput,
-  TouchableWithoutFeedback, KeyboardAvoidingView, Platform, Alert, FlatList, ActivityIndicator, Linking, AppState, Share, PermissionsAndroid
+  View, StyleSheet, SafeAreaView, ScrollView,
+  StatusBar, Modal, 
+  TouchableWithoutFeedback, KeyboardAvoidingView, Platform, FlatList, ActivityIndicator, Linking, AppState, PermissionsAndroid
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import { formatDate } from '../../utils/helpers';
+import CountUp from '../../components/ui/CountUp';
+import { Stagger } from '../../components/ui/Reveal';
+import IsoIcon from '../../components/iso/IsoIcon';
+import IsoScene from '../../components/iso/IsoScene';
+import { TouchableOpacity } from '../../components/ui/Touchable';
+import { TextInput } from '../../components/ui/TextField';
 import Clipboard from '@react-native-clipboard/clipboard';
 import { useTheme } from '../../context/ThemeContext';
-import { Wallet, ArrowDown, ArrowUp, Plus, TrendingUp, Copy, CheckCircle2, Building2, ShieldCheck, X, Check, ExternalLink, ArrowRight, Shield, Zap, ChevronDown, ChevronUp, RefreshCw, Share2, FileText, Receipt } from 'lucide-react-native';
+import { Wallet, ArrowDown, ArrowUp, Plus, TrendingUp, Copy, CheckCircle2, Building2, ShieldCheck, X, Check, ExternalLink, ArrowRight, Shield, Zap, ChevronDown, ChevronUp, RefreshCw, Share2, FileText } from 'lucide-react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import AppBar from '../../components/AppBar';
 import CustomAlert from '../../components/ui/CustomAlert';
@@ -243,7 +251,7 @@ const CustomerWalletScreen = ({ navigation }) => {
           if (verifyData?.verified === true || verifyData?.status === 'COMPLETED') {
             await handlePaymentSuccess();
             showAlert({
-              title: 'Payment Successful! 🎉',
+              title: 'Payment Successful!',
               message: `₹${upiOrderData.amount} has been added to your wallet. UTR: ${utr}`,
               type: 'success',
               confirmText: 'Great!'
@@ -339,7 +347,7 @@ const CustomerWalletScreen = ({ navigation }) => {
       const res = await shareOfficialReceipt(txn);
       if (res?.action === 'COPIED') {
         showAlert({
-          title: 'Receipt Copied 📄',
+          title: 'Receipt Copied',
           message: 'Official receipt details have been copied to your clipboard.',
           type: 'success',
           confirmText: 'OK'
@@ -395,19 +403,19 @@ const CustomerWalletScreen = ({ navigation }) => {
         <View style={{ flex: 1 }}>
           <Text style={styles.txTitle}>{item.description}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
-            <Text style={styles.txDesc}>{new Date(item.createdAt || item.txnDate).toLocaleDateString()}</Text>
+            <Text style={styles.txDesc}>{formatDate(item.createdAt || item.txnDate)}</Text>
             {isFailedOrCancelled && (
-              <View style={{ backgroundColor: '#fef2f2', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, borderWidth: 1, borderColor: '#fecaca' }}>
+              <View style={{ backgroundColor: isDarkMode ? 'rgba(239, 68, 68, 0.16)' : '#fef2f2', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, borderWidth: 1, borderColor: isDarkMode ? 'rgba(239, 68, 68, 0.35)' : '#fecaca' }}>
                 <Text style={{ fontSize: 10, fontWeight: '800', color: '#dc2626' }}>CANCELLED</Text>
               </View>
             )}
             {isPending && (
-              <View style={{ backgroundColor: '#fffbeb', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, borderWidth: 1, borderColor: '#fde68a' }}>
+              <View style={{ backgroundColor: isDarkMode ? 'rgba(245, 158, 11, 0.16)' : '#fffbeb', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, borderWidth: 1, borderColor: isDarkMode ? 'rgba(245, 158, 11, 0.35)' : '#fde68a' }}>
                 <Text style={{ fontSize: 10, fontWeight: '800', color: '#d97706' }}>PENDING</Text>
               </View>
             )}
             {item.status === 'COMPLETED' && (
-              <View style={{ backgroundColor: '#ecfdf5', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, borderWidth: 1, borderColor: '#a7f3d0' }}>
+              <View style={{ backgroundColor: isDarkMode ? 'rgba(16, 185, 129, 0.16)' : '#ecfdf5', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, borderWidth: 1, borderColor: isDarkMode ? 'rgba(16, 185, 129, 0.35)' : '#a7f3d0' }}>
                 <Text style={{ fontSize: 10, fontWeight: '800', color: '#059669' }}>SUCCESS</Text>
               </View>
             )}
@@ -458,21 +466,20 @@ const CustomerWalletScreen = ({ navigation }) => {
           value={searchQuery}
           onChangeText={setSearchQuery}
           theme={theme}
-          placeholder="Search transactions..."
+          placeholder="Search transactions"
         />
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.scroll, { paddingBottom: 16 }]}>
+        <Stagger>
 
         {/* Clean Balance Card */}
         <View style={styles.balanceCard}>
           <View style={styles.balanceCardInner}>
-            <View style={{ backgroundColor: theme.colors.primary + '20', padding: 10, borderRadius: 16 }}>
-              <Wallet size={24} color={theme.colors.primary} />
-            </View>
+            <IsoIcon name="wallet" size={46} />
             <Text style={styles.balanceLabel}>Available Balance</Text>
           </View>
-          <Text style={styles.balanceAmount}>₹{formatInr(balance)}</Text>
+          <CountUp style={styles.balanceAmount} value={balance} format={(n) => `₹${formatInr(n)}`} />
           <TouchableOpacity style={styles.addBtn} onPress={() => setAddMoneyModal(true)} activeOpacity={0.85}>
             <Plus size={18} color="#fff" />
             <Text style={styles.addBtnText}>Add Money</Text>
@@ -506,8 +513,14 @@ const CustomerWalletScreen = ({ navigation }) => {
           renderItem={renderTxn}
           scrollEnabled={false}
           contentContainerStyle={{ gap: 10 }}
-          ListEmptyComponent={<Text style={{ textAlign: 'center', color: theme.colors.textDim, padding: 20 }}>No transactions found.</Text>}
+          ListEmptyComponent={(
+            <View style={{ alignItems: 'center', paddingBottom: 20 }}>
+              <IsoScene name="coins" size={140} pieces="cubes" />
+              <Text style={{ textAlign: 'center', color: theme.colors.textMuted }}>No transactions found.</Text>
+            </View>
+          )}
         />
+        </Stagger>
       </ScrollView>
 
       {/* Add Money Modal */}
@@ -533,13 +546,12 @@ const CustomerWalletScreen = ({ navigation }) => {
                       value={topupAmount}
                       onChangeText={setTopupAmount}
                       keyboardType="numeric"
-                      placeholder="100"
-                      placeholderTextColor={theme.colors.textDim}
+                      placeholder="0"
                     />
                   </View>
                   {topupAmount !== '' && Number(topupAmount) < 100 && (
                     <Text style={{ fontSize: 12, color: '#EF4444', fontWeight: '700', marginTop: -6, marginBottom: 8 }}>
-                      ⚠️ Minimum top-up amount is ₹100
+                      Minimum top-up amount is ₹100
                     </Text>
                   )}
                   <View style={styles.quickRow}>

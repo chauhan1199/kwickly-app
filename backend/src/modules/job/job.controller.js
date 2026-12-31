@@ -7,6 +7,7 @@ const { successResponse, errorResponse } = require('../../helpers/response.helpe
 const { emitToRoom, emitToAll, triggerDashboardUpdate } = require('../../helpers/socket.helper');
 const { setCache, delCache } = require('../../helpers/redis.helper');
 const { uploadImage } = require('../../services/cloudinary.service');
+const { validateMediaUrl } = require('../../helpers/uploadValidation.helper');
 const { notifyUser } = require('../../helpers/notifyUser.helper');
 const { findEligibleWorkers } = require('../../helpers/worker.helper');
 const { haversineDistance, calculateETA } = require('../../helpers/geo.helper');
@@ -42,6 +43,30 @@ const timingSafeEqual = (a, b) => {
     const bufB = Buffer.from(b);
     if (bufA.length !== bufB.length) return false;
     return crypto.timingSafeEqual(bufA, bufB);
+};
+
+const COMPLETION_OTP_MAX_ATTEMPTS = 10;    // wrong completion OTPs allowed per job per hour
+
+/**
+ * Checks the completion OTP a customer enters to pay. Wrong guesses are capped per job, and
+ * counted BEFORE the comparison so parallel guesses cannot slip under the limit.
+ * Returns true when it matches; otherwise sends the error response and returns false.
+ */
+const checkCompletionOtp = async (res, job, completionOtp) => {
+    if (!job.security?.completionOtp) return true;
+    const key = `job_completion_attempts:${job._id}`;
+    const { incrCache } = require('../../helpers/redis.helper');
+    const attempts = completionOtp && typeof incrCache === 'function' ? await incrCache(key, 60 * 60) : 0;
+    if (attempts > COMPLETION_OTP_MAX_ATTEMPTS) {
+        errorResponse(res, 'Too many incorrect OTP attempts for this job. Please try again later or contact support.', StatusCodes.TOO_MANY_REQUESTS);
+        return false;
+    }
+    if (!timingSafeEqual(job.security.completionOtp, completionOtp)) {
+        errorResponse(res, 'Invalid Completion OTP', StatusCodes.BAD_REQUEST);
+        return false;
+    }
+    await delCache(key);
+    return true;
 };
 
 /**
@@ -581,8 +606,11 @@ exports.completeJob = catchAsync(async (req, res) => {
         return errorResponse(res, 'Only in-progress jobs can be completed', StatusCodes.BAD_REQUEST);
     }
 
+    // Shown as links in the admin panel, so only real web addresses are kept
+    const safeMedia = (Array.isArray(media) ? media : []).filter((url) => validateMediaUrl(url).url);
+
     job.status = 'COMPLETED';
-    job.completionDetails = { media: media || [], report: report || '', completedAt: new Date() };
+    job.completionDetails = { media: safeMedia, report: report || '', completedAt: new Date() };
     await job.save();
     emitToAll('DASHBOARD_UPDATE', { type: 'JOB_STATUS_CHANGED', jobId: job._id, status: job.status });
 
@@ -840,9 +868,7 @@ exports.payJob = catchAsync(async (req, res) => {
     if (job.payment?.status === 'PENDING_VERIFICATION') {
         return errorResponse(res, 'Your UPI payment for this job is being verified. Please wait for the confirmation.', StatusCodes.CONFLICT);
     }
-    if (job.security?.completionOtp && !timingSafeEqual(job.security.completionOtp, completionOtp)) {
-        return errorResponse(res, 'Invalid Completion OTP', StatusCodes.BAD_REQUEST);
-    }
+    if (!(await checkCompletionOtp(res, job, completionOtp))) return;
 
     if (method === 'UPI') return submitUpiJobPayment(req, res, job);
 
@@ -1113,12 +1139,17 @@ exports.rateJob = catchAsync(async (req, res) => {
         return errorResponse(res, 'Job has already been rated', StatusCodes.CONFLICT);
     }
 
-    job.rating = { score, review, createdAt: new Date() };
+    const rating = { score, review, createdAt: new Date() };
     // B2 FIX: Transition PAID → CLOSED to complete the lifecycle
-    if (job.status === 'PAID') {
-        job.status = 'CLOSED';
-    }
-    await job.save();
+    const nextStatus = job.status === 'PAID' ? 'CLOSED' : job.status;
+    // Claimed atomically so parallel taps count as one rating
+    const rated = await Job.findOneAndUpdate(
+        { _id: job._id, status: job.status, 'rating.score': null },
+        { $set: { rating, status: nextStatus } }
+    );
+    if (!rated) return errorResponse(res, 'Job has already been rated', StatusCodes.CONFLICT);
+    job.rating = rating;
+    job.status = nextStatus;
     emitToAll('DASHBOARD_UPDATE', { type: 'JOB_STATUS_CHANGED', jobId: job._id, status: job.status });
 
     if (job.workerId) {
@@ -1169,8 +1200,14 @@ exports.rateCustomer = catchAsync(async (req, res) => {
         return errorResponse(res, 'You have already rated this customer', StatusCodes.CONFLICT);
     }
 
-    job.customerRating = { score, review, createdAt: new Date() };
-    await job.save();
+    const customerRating = { score, review, createdAt: new Date() };
+    // Claimed atomically so parallel taps count as one rating
+    const rated = await Job.findOneAndUpdate(
+        { _id: job._id, 'customerRating.score': null },
+        { $set: { customerRating } }
+    );
+    if (!rated) return errorResponse(res, 'You have already rated this customer', StatusCodes.CONFLICT);
+    job.customerRating = customerRating;
     emitToAll('DASHBOARD_UPDATE', { type: 'JOB_STATUS_CHANGED', jobId: job._id, status: job.status });
 
     const customer = await Customer.findById(job.customerId);
@@ -1670,9 +1707,7 @@ exports.requestCashPayment = catchAsync(async (req, res) => {
     if (job.payment?.status === 'PENDING_VERIFICATION') {
         return errorResponse(res, 'Your UPI payment for this job is currently being verified.', StatusCodes.CONFLICT);
     }
-    if (job.security?.completionOtp && !timingSafeEqual(job.security.completionOtp, completionOtp)) {
-        return errorResponse(res, 'Invalid Completion OTP', StatusCodes.BAD_REQUEST);
-    }
+    if (!(await checkCompletionOtp(res, job, completionOtp))) return;
 
     // Verify worker credit limit: worker cannot accept cash if balance <= -500
     const worker = await Customer.findById(job.workerId).select('wallet isOnline name').lean();
@@ -1879,10 +1914,19 @@ exports.cancelCashPayment = catchAsync(async (req, res) => {
     if (job.status !== 'COMPLETED') return errorResponse(res, 'Job is not completed', StatusCodes.BAD_REQUEST);
     if (job.payment?.status === 'PAID') return errorResponse(res, 'Job is already paid', StatusCodes.CONFLICT);
 
-    job.payment.cashPending = false;
-    job.payment.status = 'PENDING';
-    job.payment.method = 'UPI';
-    await job.save();
+    // Atomic, so it cannot undo a payment the worker or the bank confirms at the same moment
+    const before = await Job.findOneAndUpdate(
+        { _id: job._id, status: 'COMPLETED', 'payment.status': { $nin: ['PAID', 'PENDING_VERIFICATION'] } },
+        {
+            $set: { 'payment.cashPending': false, 'payment.status': 'PENDING', 'payment.method': 'UPI' },
+            $unset: { promoCode: 1, promoDiscount: 1 }
+        },
+        { returnDocument: 'before' }
+    );
+    if (!before) return errorResponse(res, 'This payment is already being processed', StatusCodes.CONFLICT);
+    // The cash request used up the promo code; give it back so it works on the next payment
+    if (before.payment?.status === 'PENDING_CONFIRMATION' && before.promoDiscount > 0) await releaseJobPromo(before);
+    job.set({ 'payment.cashPending': false, 'payment.status': 'PENDING', 'payment.method': 'UPI', promoCode: undefined, promoDiscount: undefined });
 
     emitToRoom(`worker_${job.workerId}`, 'JOB_STATUS_CHANGED', { jobId: job._id, status: 'COMPLETED', paymentStatus: 'PENDING' });
     emitToRoom(`customer_${job.customerId}`, 'JOB_STATUS_CHANGED', { jobId: job._id, status: 'COMPLETED', paymentStatus: 'PENDING' });

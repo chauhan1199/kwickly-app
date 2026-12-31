@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, StyleSheet, Image } from 'react-native';
+import { View, StyleSheet, Image } from 'react-native';
+import { Text } from './Text';
 
 /**
  * Official Kwickly Logo Icon with sleek dark background for maximum contrast

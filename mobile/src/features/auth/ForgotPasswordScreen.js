@@ -1,18 +1,18 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { 
   View, 
-  Text, 
   StyleSheet, 
-  TouchableOpacity,
   KeyboardAvoidingView,
   Platform,
   StatusBar,
   ScrollView,
-  TextInput,
   Modal,
   ActivityIndicator,
   Keyboard
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import { TouchableOpacity } from '../../components/ui/Touchable';
+import { TextInput } from '../../components/ui/TextField';
 import LinearGradient from 'react-native-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import CustomAlert from '../../components/ui/CustomAlert';
@@ -179,7 +179,6 @@ const ForgotPasswordScreen = ({ navigation, route }) => {
                   <TextInput
                     style={styles.textInput}
                     placeholder="Enter 10-digit number"
-                    placeholderTextColor={theme.colors.textDim}
                     keyboardType="phone-pad"
                     maxLength={10}
                     value={phone}
@@ -247,7 +246,6 @@ const ForgotPasswordScreen = ({ navigation, route }) => {
                   <TextInput
                     style={[styles.textInput, { letterSpacing: showMpin ? 1 : 4, fontWeight: '700' }]}
                     placeholder="Enter 4-digit PIN"
-                    placeholderTextColor={theme.colors.textDim}
                     keyboardType="number-pad"
                     maxLength={4}
                     secureTextEntry={!showMpin}
@@ -269,7 +267,6 @@ const ForgotPasswordScreen = ({ navigation, route }) => {
                   <TextInput
                     style={[styles.textInput, { letterSpacing: showMpin ? 1 : 4, fontWeight: '700' }]}
                     placeholder="Re-enter 4-digit PIN"
-                    placeholderTextColor={theme.colors.textDim}
                     keyboardType="number-pad"
                     maxLength={4}
                     secureTextEntry={!showMpin}
@@ -375,9 +372,9 @@ const createStyles = (theme, isDarkMode, headerTopPad, bottomPad = 32) => StyleS
     marginBottom: 4,
   },
   backBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+    width: 36,
+    height: 36,
+    borderRadius: 11,
     backgroundColor: isDarkMode ? '#131B2E' : '#F1F4F9',
     borderWidth: 1,
     borderColor: isDarkMode ? '#1E293B' : '#E2E8F0',
@@ -524,9 +521,9 @@ const createStyles = (theme, isDarkMode, headerTopPad, bottomPad = 32) => StyleS
     position: 'absolute',
     top: 14,
     right: 14,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 30,
+    height: 30,
+    borderRadius: 10,
     backgroundColor: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(15, 23, 42, 0.06)',
     alignItems: 'center',
     justifyContent: 'center',

@@ -1,16 +1,16 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { 
   View, 
-  Text, 
   StyleSheet, 
   ScrollView, 
-  TouchableOpacity, 
   StatusBar,
   Share,
   Alert,
-  ActivityIndicator,
   Image
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import { TouchableOpacity } from '../../components/ui/Touchable';
+import { SkeletonList } from '../../components/ui/Skeleton';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
 import { jobService } from '../../services/jobService';
@@ -32,6 +32,8 @@ import {
   Radio,
   Share2
 } from 'lucide-react-native';
+import { TypedText } from '../../components/ui/TypedText';
+import { tr, trLines } from '../../i18n';
 
 const PastJobDetailsScreen = ({ route, navigation }) => {
   const { theme, isDarkMode } = useTheme();
@@ -80,10 +82,7 @@ const PastJobDetailsScreen = ({ route, navigation }) => {
           </TouchableOpacity>
           <Text style={styles.appBarTitle}>Booking Details</Text>
         </View>
-        <View style={styles.centerBox}>
-          <ActivityIndicator size="large" color="#6C47FF" />
-          <Text style={styles.loadingText}>Loading booking details...</Text>
-        </View>
+        <SkeletonList />
       </View>
     );
   }
@@ -138,7 +137,7 @@ const PastJobDetailsScreen = ({ route, navigation }) => {
         r.method ? `Paid via: ${r.method}` : null,
         `Payment status: ${r.status || 'PENDING'}`,
       ].filter(l => l !== null);
-      await Share.share({ title: 'Kwickly receipt', message: lines.join('\n') });
+      await Share.share({ title: tr('Kwickly receipt'), message: trLines(lines.join('\n')) });
     } catch (e) {
       Alert.alert('Receipt', e?.response?.data?.message || 'Could not load the receipt. Please try again.');
     } finally {
@@ -296,7 +295,7 @@ const PastJobDetailsScreen = ({ route, navigation }) => {
               <FileText size={16} color="#6C47FF" style={{ marginTop: 2 }} />
               <View style={{ flex: 1, marginLeft: 10 }}>
                 <Text style={styles.detailLabel}>Problem Description</Text>
-                <Text style={styles.detailValue}>"{jobData.description}"</Text>
+                <TypedText style={styles.detailValue}>{`"${jobData.description}"`}</TypedText>
               </View>
             </View>
           ) : null}
@@ -333,7 +332,7 @@ const PastJobDetailsScreen = ({ route, navigation }) => {
             <Text style={styles.sectionHeader}>Service Professional</Text>
             <View style={[styles.row, { marginTop: 12 }]}>
               <View style={styles.workerAvatar}>
-                <Text style={styles.workerAvatarText}>{workerName[0]}</Text>
+                <Text initial style={styles.workerAvatarText}>{workerName}</Text>
               </View>
               <View style={{ flex: 1, marginLeft: 12 }}>
                 <Text style={styles.workerName}>{workerName}</Text>
@@ -511,7 +510,7 @@ const createStyles = (theme, isDarkMode, insets) => StyleSheet.create({
     height: 36,
     justifyContent: 'center',
     alignItems: 'center',
-    borderRadius: 18,
+    borderRadius: 11,
     backgroundColor: isDarkMode ? 'rgba(255,255,255,0.08)' : '#F1F5F9',
   },
   appBarTitle: {
@@ -529,7 +528,7 @@ const createStyles = (theme, isDarkMode, insets) => StyleSheet.create({
     height: 36,
     justifyContent: 'center',
     alignItems: 'center',
-    borderRadius: 18,
+    borderRadius: 11,
     backgroundColor: isDarkMode ? 'rgba(255,255,255,0.08)' : '#F1F5F9',
   },
   content: {
@@ -722,7 +721,7 @@ const createStyles = (theme, isDarkMode, insets) => StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: '#6C47FF',
     paddingVertical: 15,
-    borderRadius: 14,
+    borderRadius: 16,
   },
   rebookBtnText: {
     color: '#fff',
@@ -737,7 +736,7 @@ const createStyles = (theme, isDarkMode, insets) => StyleSheet.create({
     borderColor: theme.colors.border,
     backgroundColor: theme.colors.surface,
     paddingVertical: 14,
-    borderRadius: 14,
+    borderRadius: 16,
   },
   invoiceBtnText: {
     color: theme.colors.text,

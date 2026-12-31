@@ -82,7 +82,9 @@ const initSocketHandlers = () => {
 
         /* ── In-app Chat ─────────────────────────────────────────── */
 
-        socket.on('SEND_MESSAGE', ({ jobId, senderId, message, timestamp }) => {
+        socket.on('SEND_MESSAGE', (payload) => {
+            // An empty payload must be ignored: a throw in this handler would stop the whole server
+            const { jobId, senderId, message, timestamp } = payload || {};
             if (!socket.isAuthenticated) return;
             if (String(socket.userId) !== String(senderId)) return;
             if (typeof message !== 'string') return;

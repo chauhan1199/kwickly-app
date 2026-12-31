@@ -1,14 +1,17 @@
 import React, { useState, useCallback } from 'react';
 import {
-  View, Text, StyleSheet, FlatList,
-  TouchableOpacity, StatusBar, RefreshControl, Alert,
+  View, StyleSheet, FlatList,
+  StatusBar, RefreshControl, Alert,
   Animated,
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import IsoScene from '../../components/iso/IsoScene';
+import { TouchableOpacity } from '../../components/ui/Touchable';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import { useNotifications } from '../../context/NotificationContext';
 import {
-  Bell, CheckCheck, Briefcase, ShoppingBag, Wallet,
+  CheckCheck, Briefcase, ShoppingBag, Wallet,
   Star, Settings, Trash2, ChevronLeft, Info,
 } from 'lucide-react-native';
 import LinearGradient from 'react-native-linear-gradient';
@@ -300,7 +303,7 @@ const cleanNotificationText = (str) => {
   // ── Empty State ───────────────────────────────────────────────────────────
   const EmptyState = () => (
     <View style={styles.emptyWrap}>
-      <Bell size={52} color={theme.colors.textDim} strokeWidth={1.5} />
+      <IsoScene name="bell" size={180} pieces="stars" />
       <Text style={[styles.emptyTitle, { color: theme.colors.text }]}>
         {loading ? 'Loading...' : activeFilter === 'UNREAD' ? 'All Caught Up!' : 'No Notifications'}
       </Text>
@@ -333,7 +336,6 @@ const cleanNotificationText = (str) => {
         {/* Title row */}
         <View style={styles.headerRow}>
           <View>
-            <Text style={[styles.headerTitle, { color: '#fff' }]}>Notifications</Text>
             {unreadCount > 0 && (
               <Text style={[styles.headerSub, { color: 'rgba(255,255,255,0.8)' }]}>
                 {unreadCount} unread
@@ -385,7 +387,7 @@ const cleanNotificationText = (str) => {
           value={searchQuery}
           onChangeText={setSearchQuery}
           theme={theme}
-          placeholder="Search notifications..."
+          placeholder="Search notifications"
         />
       </View>
 

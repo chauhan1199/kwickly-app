@@ -284,7 +284,10 @@ exports.login = catchAsync(async (req, res) => {
     const isMatch = await bcrypt.compare(secret, user.password);
     if (!isMatch) {
         await recordVerifyFailure(mpinScope);
-        return errorResponse(res, 'Invalid 4-digit MPIN. Please try again or sign in with OTP.', StatusCodes.UNAUTHORIZED);
+        const message = user.role === 'ADMIN'
+            ? 'Invalid email or password.'
+            : 'Invalid 4-digit MPIN. Please try again or sign in with OTP.';
+        return errorResponse(res, message, StatusCodes.UNAUTHORIZED);
     }
     await clearVerifyAttempts(mpinScope);
 

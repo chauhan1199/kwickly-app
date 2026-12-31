@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>KwicklyMobile</string>
+	<string>Kwickly</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -24,6 +24,16 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>upi</string>
+		<string>tez</string>
+		<string>phonepe</string>
+		<string>paytmmp</string>
+		<string>whatsapp</string>
+		<string>sms</string>
+		<string>tel</string>
+	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSAppTransportSecurity</key>
@@ -34,6 +44,14 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Kwickly uses the camera so you can add photos to your job request, profile, shop or product, and to upload KYC documents.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Kwickly uses the microphone to record sound when you take a video of the work needed.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Kwickly needs access to your photos so you can attach pictures or videos to jobs, chats, your profile, shop or products.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Kwickly saves the photos you take in the app to your photo library.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Your location is used to show nearby workers, set job/order delivery addresses, and enable worker online status in the Kwickly app.</string>
 	<key>UILaunchStoryboardName</key>
@@ -55,5 +73,13 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<false/>
+	<key>UIAppFonts</key>
+	<array>
+		<string>Figtree-Regular.ttf</string>
+		<string>Figtree-Medium.ttf</string>
+		<string>Figtree-SemiBold.ttf</string>
+		<string>Figtree-Bold.ttf</string>
+		<string>Figtree-ExtraBold.ttf</string>
+	</array>
 </dict>
 </plist>

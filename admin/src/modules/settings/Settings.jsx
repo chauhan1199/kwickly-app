@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import { LanguageSwitch } from '../../components/LanguageSwitch'
 import useAbortableRequest from '../../hooks/useAbortableRequest'
 import { isAbortError, extractErrorMessage } from '../../utils/errorUtils'
 import Toast from '../../components/Toast'
@@ -102,6 +103,14 @@ export default function Settings() {
           🚨 <strong>Maintenance Mode is ACTIVE.</strong> New bookings are blocked for all customers.
         </div>
       )}
+
+      <div className="card" style={{ marginBottom: 16, padding: '12px 16px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+        <div>
+          <div style={{ fontWeight: 700 }}>🌐 Panel Language</div>
+          <div style={{ fontSize: 12, color: 'var(--mid)' }}>Only this browser changes. Customers choose their own language in the app.</div>
+        </div>
+        <LanguageSwitch />
+      </div>
 
       {/* Tabs */}
       <div style={{ display: 'flex', gap: 4, marginBottom: 20, boxShadow: 'inset 0 -2px 0 var(--border)', paddingBottom: '0', overflowX: 'auto', scrollbarWidth: 'none' }}>

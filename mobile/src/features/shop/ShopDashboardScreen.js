@@ -1,10 +1,8 @@
 import React, { useState, useCallback } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   ScrollView,
-  TouchableOpacity,
   StatusBar,
   Image,
   Alert,
@@ -12,24 +10,24 @@ import {
   ActivityIndicator,
   RefreshControl,
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import { Stagger } from '../../components/ui/Reveal';
+import IsoIcon from '../../components/iso/IsoIcon';
+import IsoScene from '../../components/iso/IsoScene';
+import { TouchableOpacity } from '../../components/ui/Touchable';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { useTheme } from '../../context/ThemeContext';
 import { useNotifications } from '../../context/NotificationContext';
 import { shopService } from '../../services/shopService';
 import useSocket from '../../hooks/useSocket';
-import { getImageUrl, formatStatus } from '../../utils/helpers';
+import { getImageUrl, formatStatus, countOf } from '../../utils/helpers';
 import LinearGradient from 'react-native-linear-gradient';
 import {
   Store,
-  Package,
-  Box,
   Wallet,
   Bell,
-  ShoppingBag,
-  IndianRupee,
   ChevronRight,
-  ClipboardList,
   Plus,
   TrendingUp,
   ArrowUpRight,
@@ -277,13 +275,13 @@ const ShopDashboardScreen = ({ navigation }) => {
           <TouchableOpacity 
             style={[
               s.onlineToggleBtn, 
-              { backgroundColor: shopInfo.isOnline ? 'rgba(16, 185, 129, 0.25)' : 'rgba(255, 255, 255, 0.16)' }
+              { backgroundColor: shopInfo.isOnline ? '#059669' : 'rgba(255, 255, 255, 0.16)' }
             ]}
             onPress={toggleStoreOnline}
             activeOpacity={0.8}
           >
-            <Power size={13} color={shopInfo.isOnline ? '#34D399' : '#FFFFFF'} />
-            <Text style={[s.onlineToggleText, { color: shopInfo.isOnline ? '#34D399' : '#FFFFFF' }]}>
+            <Power size={13} color="#FFFFFF" />
+            <Text style={[s.onlineToggleText, { color: '#FFFFFF' }]}>
               {shopInfo.isOnline ? 'ONLINE' : 'OFFLINE'}
             </Text>
           </TouchableOpacity>
@@ -307,9 +305,7 @@ const ShopDashboardScreen = ({ navigation }) => {
           {/* ── No shop state ── */}
           {!loading && !shopExists && (
             <View style={s.emptyState}>
-              <View style={s.emptyIconBox}>
-                <Store size={36} color="#6C47FF" />
-              </View>
+              <IsoScene name="shop" size={180} pieces="cubes" />
               <Text style={s.emptyTitle}>Setup Your Store</Text>
               <Text style={s.emptyDesc}>
                 Register your business profile to start adding catalog items and receiving customer orders.
@@ -322,7 +318,7 @@ const ShopDashboardScreen = ({ navigation }) => {
           )}
 
           {shopExists && (
-            <>
+            <Stagger>
               {/* ── 4 Modern Stats Grid ── */}
               <View style={s.statsGrid}>
                 
@@ -334,7 +330,7 @@ const ShopDashboardScreen = ({ navigation }) => {
                 >
                   <View style={s.statCardHeader}>
                     <View style={[s.statIconBox, { backgroundColor: 'rgba(108, 71, 255, 0.12)' }]}>
-                      <ShoppingBag size={20} color="#6C47FF" />
+                      <IsoIcon name="bag" size={30} />
                     </View>
                     <View style={s.statTrendBox}>
                       <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#10B981' }} />
@@ -353,7 +349,7 @@ const ShopDashboardScreen = ({ navigation }) => {
                 >
                   <View style={s.statCardHeader}>
                     <View style={[s.statIconBox, { backgroundColor: 'rgba(16, 185, 129, 0.12)' }]}>
-                      <IndianRupee size={20} color="#10B981" />
+                      <IsoIcon name="cash" size={30} />
                     </View>
                     <View style={[s.statTrendBox, { backgroundColor: 'rgba(16, 185, 129, 0.1)' }]}>
                       <Text style={[s.statTrendText, { color: '#10B981' }]}>Today</Text>
@@ -371,7 +367,7 @@ const ShopDashboardScreen = ({ navigation }) => {
                 >
                   <View style={s.statCardHeader}>
                     <View style={[s.statIconBox, { backgroundColor: 'rgba(2, 132, 199, 0.12)' }]}>
-                      <Box size={20} color="#0284C7" />
+                      <IsoIcon name="parcel" size={30} />
                     </View>
                     <View style={[s.statTrendBox, { backgroundColor: 'rgba(2, 132, 199, 0.1)' }]}>
                       <Text style={[s.statTrendText, { color: '#0284C7' }]}>Catalog</Text>
@@ -389,7 +385,7 @@ const ShopDashboardScreen = ({ navigation }) => {
                 >
                   <View style={s.statCardHeader}>
                     <View style={[s.statIconBox, { backgroundColor: 'rgba(245, 158, 11, 0.12)' }]}>
-                      <Wallet size={20} color="#F59E0B" />
+                      <IsoIcon name="wallet" size={30} />
                     </View>
                     <View style={[s.statTrendBox, { backgroundColor: 'rgba(245, 158, 11, 0.1)' }]}>
                       <Text style={[s.statTrendText, { color: '#F59E0B' }]}>Payout ›</Text>
@@ -408,7 +404,7 @@ const ShopDashboardScreen = ({ navigation }) => {
                   onPress={() => navigation.navigate('Products')}
                   activeOpacity={0.82}
                 >
-                  <View style={[s.quickActionIconWrap, { backgroundColor: '#EDE9FE' }]}>
+                  <View style={[s.quickActionIconWrap, { backgroundColor: isDarkMode ? 'rgba(108, 71, 255, 0.22)' : '#EDE9FE' }]}>
                     <Plus size={15} color="#6C47FF" />
                   </View>
                   <Text style={s.quickActionText}>Add Item</Text>
@@ -419,8 +415,8 @@ const ShopDashboardScreen = ({ navigation }) => {
                   onPress={() => navigation.navigate('Orders')}
                   activeOpacity={0.82}
                 >
-                  <View style={[s.quickActionIconWrap, { backgroundColor: '#EDE9FE' }]}>
-                    <Package size={15} color="#6C47FF" />
+                  <View style={[s.quickActionIconWrap, { backgroundColor: isDarkMode ? 'rgba(108, 71, 255, 0.22)' : '#EDE9FE' }]}>
+                    <IsoIcon name="bag" size={24} />
                   </View>
                   <Text style={s.quickActionText}>Orders</Text>
                 </TouchableOpacity>
@@ -430,8 +426,8 @@ const ShopDashboardScreen = ({ navigation }) => {
                   onPress={() => navigation.navigate('Wallet')}
                   activeOpacity={0.82}
                 >
-                  <View style={[s.quickActionIconWrap, { backgroundColor: '#DCFCE7' }]}>
-                    <Wallet size={15} color="#10B981" />
+                  <View style={[s.quickActionIconWrap, { backgroundColor: isDarkMode ? 'rgba(16, 185, 129, 0.16)' : '#DCFCE7' }]}>
+                    <IsoIcon name="cash" size={24} />
                   </View>
                   <Text style={s.quickActionText}>Withdraw</Text>
                 </TouchableOpacity>
@@ -441,8 +437,8 @@ const ShopDashboardScreen = ({ navigation }) => {
                   onPress={() => navigation.navigate('Settings')}
                   activeOpacity={0.82}
                 >
-                  <View style={[s.quickActionIconWrap, { backgroundColor: '#F3E8FF' }]}>
-                    <Store size={15} color="#9333EA" />
+                  <View style={[s.quickActionIconWrap, { backgroundColor: isDarkMode ? 'rgba(108, 71, 255, 0.22)' : '#F3E8FF' }]}>
+                    <IsoIcon name="shop" size={24} />
                   </View>
                   <Text style={s.quickActionText}>Settings</Text>
                 </TouchableOpacity>
@@ -451,7 +447,7 @@ const ShopDashboardScreen = ({ navigation }) => {
               {/* ── Pending Orders Section ── */}
               <View style={s.sectionHeader}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-                  <Text style={{ fontSize: 18 }}>🔥</Text>
+                  <IsoIcon name="flame" size={24} />
                   <Text style={s.sectionTitle}>Pending Orders</Text>
                   {pendingOrders.length > 0 && (
                     <View style={s.pendingBadge}>
@@ -480,7 +476,7 @@ const ShopDashboardScreen = ({ navigation }) => {
                 ) : pendingOrders.length === 0 ? (
                   <View style={s.emptyOrders}>
                     <View style={s.emptyOrdersIcon}>
-                      <ClipboardList size={34} color="#6C47FF" />
+                      <IsoIcon name="doc" size={46} />
                     </View>
                     <Text style={s.emptyOrdersTitle}>No pending orders right now</Text>
                     <Text style={s.emptyOrdersText}>
@@ -496,11 +492,11 @@ const ShopDashboardScreen = ({ navigation }) => {
                       activeOpacity={0.75}
                     >
                       <View style={[s.orderIconBox, { backgroundColor: isDarkMode ? '#1E293B' : '#F1F5F9' }]}>
-                        <Package size={20} color="#6C47FF" />
+                        <IsoIcon name="parcel" size={28} />
                       </View>
                       <View style={{ flex: 1, marginLeft: 12 }}>
                         <Text style={s.orderId} numberOfLines={1}>{order.id}</Text>
-                        <Text style={s.orderMeta}>{order.customer} · {order.items} item(s) · ₹{order.total}</Text>
+                        <Text style={s.orderMeta}>{order.customer} · {countOf(order.items, 'item')} · ₹{order.total}</Text>
                       </View>
                       <View style={[s.statusPill, { backgroundColor: order.bg }]}>
                         <Text style={[s.statusPillText, { color: order.color }]}>{formatStatus(order.status)}</Text>
@@ -537,9 +533,9 @@ const ShopDashboardScreen = ({ navigation }) => {
                     <Text style={s.addProductsBtnText}>+ Add Products</Text>
                   </TouchableOpacity>
                 </View>
-                <Text style={{ fontSize: 52, marginLeft: 12 }}>🛍️</Text>
+                <IsoScene name="shop" size={116} pieces="coins" />
               </LinearGradient>
-            </>
+            </Stagger>
           )}
         </ScrollView>
       </View>
@@ -630,7 +626,7 @@ const createStyles = (theme, isDarkMode) =>
     bellBtn: {
       width: 36,
       height: 36,
-      borderRadius: 18,
+      borderRadius: 11,
       backgroundColor: 'rgba(255,255,255,0.22)',
       alignItems: 'center',
       justifyContent: 'center',
@@ -652,7 +648,7 @@ const createStyles = (theme, isDarkMode) =>
     },
     badgeText: {
       color: '#FFFFFF',
-      fontSize: 9,
+      fontSize: 10,
       fontWeight: '800',
     },
 
@@ -968,7 +964,7 @@ const createStyles = (theme, isDarkMode) =>
       marginBottom: 8,
     },
     sparkleText: {
-      fontSize: 9,
+      fontSize: 10,
       fontWeight: '900',
       color: '#F59E0B',
       letterSpacing: 0.5,

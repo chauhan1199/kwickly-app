@@ -1,12 +1,13 @@
 import React, { useRef, useState, useEffect } from 'react';
 import {
   FlatList,
-  TouchableOpacity,
-  Text,
   StyleSheet,
   View,
   useWindowDimensions,
 } from 'react-native';
+import { Text } from './Text';
+import { TouchableOpacity } from './Touchable';
+import IsoIcon from '../iso/IsoIcon';
 import LinearGradient from 'react-native-linear-gradient';
 
 const GRADIENTS = [
@@ -74,10 +75,10 @@ export const PromoCarousel = ({
 
   const renderItem = ({ item, index }) => {
     const gradientColors = GRADIENTS[index % GRADIENTS.length];
-    const iconChar =
-      item.type === 'FREE_DELIVERY' ? '🚚' :
-      item.type === 'FLAT_DISCOUNT' ? '₹' :
-      item.type === 'FIRST_ORDER' ? '🎁' : '%';
+    const icon =
+      item.type === 'FREE_DELIVERY' ? 'truck' :
+      item.type === 'FLAT_DISCOUNT' ? 'cash' :
+      item.type === 'FIRST_ORDER' ? 'gift' : 'coins';
 
     const discountText =
       item.type === 'PERCENTAGE_DISCOUNT' ? `${item.value}% OFF` :
@@ -93,14 +94,14 @@ export const PromoCarousel = ({
         style={[styles.promoBanner, { width: cardWidth }]}
       >
         <View style={styles.promoDiscCircle}>
-          <Text style={styles.promoDiscText}>{iconChar}</Text>
+          <IsoIcon name={icon} size={36} />
         </View>
         <View style={styles.promoContent}>
           <Text style={styles.promoLine1} numberOfLines={1}>
             {item.description || item.title || `Get ${discountText}!`}
           </Text>
           <Text style={styles.promoLine2}>
-            Use code: <Text style={styles.promoCode}>{item.code}</Text>
+            Use code: <Text raw style={styles.promoCode}>{item.code}</Text>
           </Text>
         </View>
         <TouchableOpacity
@@ -172,11 +173,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.22)',
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  promoDiscText: {
-    fontSize: 20,
-    fontWeight: '900',
-    color: '#fff',
   },
   promoContent: {
     flex: 1,

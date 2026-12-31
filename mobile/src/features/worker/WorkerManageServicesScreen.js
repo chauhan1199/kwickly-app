@@ -3,18 +3,21 @@ import {
   ScrollView, 
   View, 
   StyleSheet, 
-  Text, 
-  TouchableOpacity,
   StatusBar,
   Modal,
   ActivityIndicator,
   Alert,
-  TextInput,
   Image,
   RefreshControl,
   Dimensions,
   KeyboardAvoidingView
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import { matchesSearch } from '../../i18n';
+import IsoIcon from '../../components/iso/IsoIcon';
+import { TouchableOpacity } from '../../components/ui/Touchable';
+import { SkeletonScreen } from '../../components/ui/Skeleton';
+import { TextInput } from '../../components/ui/TextField';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
@@ -122,7 +125,7 @@ const WorkerManageServicesScreen = ({ navigation }) => {
       setSavingRadius(true);
       const res = await workerService.updateLocation({ radius: Number(radius) });
       if (res?.data?.status === 'success' || res?.data?.data) {
-        Alert.alert('Success 🎉', `Service radius updated to ${radius} km. You will receive jobs within this area.`);
+        Alert.alert('Success', `Service radius updated to ${radius} km. You will receive jobs within this area.`);
       } else {
         throw new Error(res?.data?.message || 'Failed to update radius');
       }
@@ -255,7 +258,7 @@ const WorkerManageServicesScreen = ({ navigation }) => {
     const success = await saveServices(newServices);
     if (success) {
       setSubCatModalVisible(false);
-      Alert.alert('Updated 🎉', `${tempSelectedSubCats.length} subcategories saved for ${selectedCategoryForSubCats.name || 'Category'}`);
+      Alert.alert('Updated', `${tempSelectedSubCats.length} subcategories saved for ${selectedCategoryForSubCats.name || 'Category'}`);
     }
   };
 
@@ -270,7 +273,7 @@ const WorkerManageServicesScreen = ({ navigation }) => {
         type: suggestType,
         parentCategory: suggestParentCat
       });
-      Alert.alert('Submitted 🎉', 'Your category suggestion has been submitted to the admin team for review.');
+      Alert.alert('Submitted', 'Your category suggestion has been submitted to the admin team for review.');
       setSuggestModalVisible(false);
       setSuggestName('');
     } catch (error) {
@@ -297,16 +300,16 @@ const WorkerManageServicesScreen = ({ navigation }) => {
     if (!searchQuery.trim()) return allCategories;
     const query = searchQuery.toLowerCase().trim();
     return allCategories.filter(c => {
-      if (c.name.toLowerCase().includes(query)) return true;
-      if (c.subcategories && c.subcategories.some(sub => sub.name.toLowerCase().includes(query))) return true;
+      if (matchesSearch(c.name, query)) return true;
+      if (c.subcategories && c.subcategories.some(sub => matchesSearch(sub.name, query))) return true;
       return false;
     });
   }, [allCategories, searchQuery]);
 
   if (loading && !refreshing) {
     return (
-      <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
-        <ActivityIndicator size="large" color="#6C47FF" />
+      <View style={styles.container}>
+        <SkeletonScreen topInset={48} />
       </View>
     );
   }
@@ -314,7 +317,7 @@ const WorkerManageServicesScreen = ({ navigation }) => {
   return (
     <View style={styles.container}>
       <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} backgroundColor={theme.colors.background} />
-      <WorkerHeroHeader searchQuery={searchQuery} setSearchQuery={setSearchQuery} />
+      <WorkerHeroHeader searchQuery={searchQuery} setSearchQuery={setSearchQuery} searchPlaceholder="Search your services" subtitle="Manage your services and radius" />
 
       <ScrollView 
         showsVerticalScrollIndicator={false} 
@@ -373,7 +376,7 @@ const WorkerManageServicesScreen = ({ navigation }) => {
                 onPress={() => setRadius(preset)}
                 activeOpacity={0.75}
               >
-                <Text style={[styles.presetChipText, radius === preset && styles.presetChipTextActive]}>
+                <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.presetChipText, radius === preset && styles.presetChipTextActive]}>
                   {preset} km
                 </Text>
               </TouchableOpacity>
@@ -517,7 +520,7 @@ const WorkerManageServicesScreen = ({ navigation }) => {
               style={styles.addCategoryGradient}
             >
               <Plus size={20} color="#fff" style={{ marginRight: 6 }} />
-              <Text style={styles.addCategoryBtnText}>+ Add New Category</Text>
+              <Text style={styles.addCategoryBtnText}>Add New Category</Text>
             </LinearGradient>
           </TouchableOpacity>
 
@@ -527,7 +530,7 @@ const WorkerManageServicesScreen = ({ navigation }) => {
             onPress={() => setSuggestModalVisible(true)}
             activeOpacity={0.8}
           >
-            <Text style={{ fontSize: 16 }}>💡</Text>
+            <IsoIcon name="star" size={22} />
             <Text style={styles.suggestBtnText}>Suggest Missing Category / Skill</Text>
           </TouchableOpacity>
         </View>
@@ -555,8 +558,7 @@ const WorkerManageServicesScreen = ({ navigation }) => {
             
             <TextInput
               style={styles.categorySearchInput}
-              placeholder="Search categories (e.g. Salon, Plumbing, Cleaning)..."
-              placeholderTextColor="#94A3B8"
+              placeholder="Search categories"
               value={searchQuery}
               onChangeText={setSearchQuery}
             />
@@ -803,9 +805,8 @@ const WorkerManageServicesScreen = ({ navigation }) => {
               <Text style={styles.inputSectionLabel}>Suggested Name</Text>
               <TextInput 
                 style={styles.suggestInput}
-                placeholder="e.g. Drone Repair, Solar Panel Installation..."
-                placeholderTextColor="#94A3B8"
-                value={suggestName}
+                placeholder="e.g. Solar Panel Installation"
+                translated value={suggestName}
                 onChangeText={setSuggestName}
               />
             </View>
@@ -907,9 +908,9 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     marginVertical: 18,
   },
   stepperBtn: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 40,
+    height: 40,
+    borderRadius: 13,
     backgroundColor: isDarkMode ? '#0F172A' : '#F1F5F9',
     borderWidth: 1,
     borderColor: isDarkMode ? '#334155' : '#E2E8F0',
@@ -934,11 +935,14 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   },
   presetChipsRow: {
     flexDirection: 'row',
+    gap: 6,
     justifyContent: 'space-between',
     marginBottom: 18,
   },
   presetChip: {
-    paddingHorizontal: 12,
+    flex: 1,
+    alignItems: 'center',
+    paddingHorizontal: 2,
     paddingVertical: 8,
     borderRadius: 12,
     backgroundColor: isDarkMode ? '#0F172A' : '#F1F5F9',
@@ -1233,7 +1237,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     paddingVertical: 12,
     color: isDarkMode ? '#F8FAFC' : '#1E293B',
     backgroundColor: isDarkMode ? '#0F172A' : '#F8FAFC',
-    fontSize: 13.5,
+    fontSize: 15,
     marginBottom: 14,
   },
   modalCatItem: {
@@ -1272,7 +1276,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     marginTop: 2,
   },
   alreadyAddedBadge: {
-    backgroundColor: '#ECFDF5',
+    backgroundColor: isDarkMode ? 'rgba(16, 185, 129, 0.16)' : '#ECFDF5',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 8,
@@ -1482,7 +1486,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     paddingVertical: 14,
     color: isDarkMode ? '#F8FAFC' : '#1E293B',
     backgroundColor: isDarkMode ? '#0F172A' : '#F8FAFC',
-    fontSize: 13.5,
+    fontSize: 15,
   },
   emptySearchBox: {
     alignItems: 'center',
