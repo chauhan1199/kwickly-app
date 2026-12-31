@@ -5,10 +5,11 @@ import ConfirmModal from '../../components/ConfirmModal'
 import Modal from '../../components/Modal'
 import Pagination from '../../components/Pagination'
 import EmptyState from '../../components/EmptyState'
+import { getImageUrl } from '../../services/api'
 import { useServerPagination } from '../../hooks/useServerPagination'
 import Drawer from '../../components/common/Drawer'
 import { TextInput, FormRow, validators } from '../../components/FormInput'
-import MapPicker from '../../components/MapPicker'
+import MapPicker from '../../components/LazyMapPicker'
 import Table from '../../components/common/Table'
 import Badge from '../../components/common/Badge'
 import { Search, Plus, RefreshCw, Eye, Edit3, Trash2, Ban, CheckCircle, Copy, MapPin, Upload, X, DollarSign, FileText, User, Home, CreditCard, Briefcase, AlertCircle } from 'lucide-react'
@@ -745,7 +746,7 @@ export default function Workers() {
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))', gap: 10, marginBottom: 12 }}>
                       {detail.kyc.documents.map((doc, idx) => (
                         <div key={idx} style={{ position: 'relative', borderRadius: 8, overflow: 'hidden', border: '1px solid var(--border)' }}>
-                          <a href={doc.url || doc} target="_blank" rel="noreferrer" style={{ display: 'block' }}>
+                          <a href={getImageUrl(doc.url || doc)} target="_blank" rel="noreferrer" style={{ display: 'block' }}>
                             <img src={doc.url || doc} alt="" style={{ width: '100%', height: 100, objectFit: 'cover' }} onError={e => { e.target.style.display = 'none' }} />
                           </a>
                           <div style={{ padding: '4px 6px', background: 'var(--bg)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>

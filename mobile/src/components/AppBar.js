@@ -1,12 +1,12 @@
 import React from 'react';
 import {
   View,
-  Text,
   StyleSheet,
-  TouchableOpacity,
   StatusBar,
   Platform,
 } from 'react-native';
+import { Text } from './ui/Text';
+import { TouchableOpacity } from './ui/Touchable';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bell, Package, User, ChevronLeft } from 'lucide-react-native';
@@ -242,7 +242,7 @@ const styles = StyleSheet.create({
   },
   badgeText: {
     color: '#FFF',
-    fontSize: 8,
+    fontSize: 10,
     fontWeight: '800',
     lineHeight: 10,
   },

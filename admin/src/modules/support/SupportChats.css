@@ -292,7 +292,7 @@
   cursor: not-allowed;
 }
 
-.loading-state, .empty-state, .no-chat-selected {
+.loading-state, .support-chats-container .empty-state, .no-chat-selected {
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -358,4 +358,21 @@
   max-height: 90%;
   object-fit: contain;
   cursor: default;
+}
+
+/* Phone: one pane at a time — the inbox, or the open chat with a back button. */
+.chat-back-btn { display: none; }
+@media (max-width: 767px) {
+  .support-chats-container { margin: 0; height: calc(100vh - 88px); height: calc(100dvh - 88px); }
+  .threads-sidebar { width: 100%; border-right: none; }
+  .chat-area { display: none; min-width: 0; }
+  .chat-open .threads-sidebar { display: none; }
+  .chat-open .chat-area { display: flex; }
+  .chat-header, .messages-list { padding: 12px; }
+  .chat-input { min-width: 0; }
+  .chat-back-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 40px; height: 40px; margin-right: 8px; border: none; border-radius: 8px;
+    background: var(--bg); color: var(--dark); font-size: 20px; cursor: pointer;
+  }
 }

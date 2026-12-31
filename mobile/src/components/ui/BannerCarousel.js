@@ -1,5 +1,7 @@
 import React, { useRef, useState, useEffect } from 'react';
-import { FlatList, TouchableOpacity, Image, Text, StyleSheet, View } from 'react-native';
+import { FlatList, Image, StyleSheet, View } from 'react-native';
+import { Text } from './Text';
+import { TouchableOpacity } from './Touchable';
 import LinearGradient from 'react-native-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
 import { getImageUrl } from '../../utils/helpers';

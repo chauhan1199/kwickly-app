@@ -6,12 +6,9 @@ import {
   View, 
   StyleSheet, 
   SafeAreaView, 
-  Text, 
-  TouchableOpacity,
   StatusBar,
   Modal,
   TouchableWithoutFeedback,
-  TextInput,
   Alert,
   KeyboardAvoidingView,
   Platform,
@@ -21,6 +18,12 @@ import {
   Linking,
   AppState
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import CountUp from '../../components/ui/CountUp';
+import { Stagger } from '../../components/ui/Reveal';
+import IsoIcon from '../../components/iso/IsoIcon';
+import { TouchableOpacity } from '../../components/ui/Touchable';
+import { TextInput } from '../../components/ui/TextField';
 import Clipboard from '@react-native-clipboard/clipboard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
@@ -39,7 +42,6 @@ import {
   Clock, 
   X, 
   ChevronRight, 
-  CreditCard, 
   Crown, 
   Copy, 
   Check, 
@@ -187,8 +189,8 @@ const WorkerEarningsScreen = ({ navigation }) => {
             rawPrice: p.price || 0
           }));
         setDynamicPlans(formatted);
-        if (formatted.length > 0 && !selectedPlan) {
-          setSelectedPlan(formatted[0].id);
+        if (formatted.length > 0) {
+          setSelectedPlan(current => current || formatted[0].id);
         }
       }
 
@@ -260,8 +262,8 @@ const WorkerEarningsScreen = ({ navigation }) => {
           });
         }
         setAccounts(accs);
-        if (accs.length > 0 && !selectedPayout) {
-          setSelectedPayout(accs[0].id);
+        if (accs.length > 0) {
+          setSelectedPayout(current => current || accs[0].id);
         }
       }
     } catch (e) {
@@ -270,7 +272,7 @@ const WorkerEarningsScreen = ({ navigation }) => {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [selectedPlan, selectedPayout]);
+  }, []); // no state here: a new function would load everything a second time
 
   // Tab screens stay mounted, so reload each time the Earnings tab is opened
   useFocusEffect(
@@ -475,7 +477,7 @@ const WorkerEarningsScreen = ({ navigation }) => {
       const res = await walletService.requestWithdrawal(amt, payoutLabel);
       if (res.data?.status === 'success') {
         Alert.alert(
-          "Withdrawal Requested ✅",
+          "Withdrawal Requested",
           `Your withdrawal request for ₹${amt} has been submitted successfully.\n\nOur admin team will transfer the amount to your selected ${selectedPayout === 'bank' ? 'Bank Account' : 'UPI ID'} within 24-48 hours.`
         );
         setWithdrawAmount('');
@@ -563,6 +565,7 @@ const WorkerEarningsScreen = ({ navigation }) => {
           <RefreshControl refreshing={refreshing} onRefresh={fetchWalletAndProfile} colors={['#6C47FF']} tintColor="#6C47FF" />
         }
       >
+        <Stagger>
         {/* ═══════════════════════════════════════
             VIP SUBSCRIPTION PLAN BANNER
         ═══════════════════════════════════════ */}
@@ -614,7 +617,7 @@ const WorkerEarningsScreen = ({ navigation }) => {
           <View style={styles.chartHeader}>
             <View>
               <Text style={styles.chartHeaderLabel}>Weekly Earnings</Text>
-              <Text style={styles.chartHeaderAmount}>₹{weeklyEarnings.toFixed(2)}</Text>
+              <CountUp style={styles.chartHeaderAmount} value={weeklyEarnings} format={(n) => `₹${n.toFixed(2)}`} />
             </View>
             <View style={styles.weekPill}>
               <Calendar size={12} color="#6C47FF" style={{ marginRight: 4 }} />
@@ -713,7 +716,7 @@ const WorkerEarningsScreen = ({ navigation }) => {
 
           {transactions.length === 0 && !loading && (
             <View style={styles.emptyTxBox}>
-              <CreditCard size={36} color="#6C47FF" />
+              <IsoIcon name="coins" size={72} />
               <Text style={styles.emptyTxTitle}>No Transactions Yet</Text>
               <Text style={styles.emptyTxSub}>Your wallet credits and payouts will appear here.</Text>
             </View>
@@ -721,6 +724,7 @@ const WorkerEarningsScreen = ({ navigation }) => {
         </View>
 
         <View style={{ height: 100 }} />
+        </Stagger>
       </ScrollView>
 
       {/* ═══════════════════════════════════════
@@ -816,8 +820,7 @@ const WorkerEarningsScreen = ({ navigation }) => {
               <Text style={styles.rupeeSymbol}>₹</Text>
               <TextInput
                 style={styles.amountInput}
-                placeholder="500"
-                placeholderTextColor="#94A3B8"
+                placeholder="0"
                 keyboardType="numeric"
                 value={topUpAmount}
                 onChangeText={setTopUpAmount}
@@ -825,7 +828,7 @@ const WorkerEarningsScreen = ({ navigation }) => {
             </View>
             {topUpAmount !== '' && Number(topUpAmount) < 100 && (
               <Text style={{ fontSize: 12, color: '#EF4444', fontWeight: '700', marginTop: -8, marginBottom: 12, paddingHorizontal: 4 }}>
-                ⚠️ Minimum top-up amount is ₹100
+                Minimum top-up amount is ₹100
               </Text>
             )}
 
@@ -990,7 +993,6 @@ const WorkerEarningsScreen = ({ navigation }) => {
               <TextInput
                 style={styles.amountInput}
                 placeholder="Amount (Min ₹10)"
-                placeholderTextColor="#94A3B8"
                 keyboardType="numeric"
                 value={withdrawAmount}
                 onChangeText={setWithdrawAmount}
@@ -1262,9 +1264,9 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   },
   bellBtn: {
     position: 'relative',
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 36,
+    height: 36,
+    borderRadius: 11,
     backgroundColor: 'rgba(255, 255, 255, 0.18)',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.25)',
@@ -1287,7 +1289,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   },
   badgeText: {
     color: '#FFFFFF',
-    fontSize: 9,
+    fontSize: 10,
     fontWeight: '900',
   },
   heroRow: {
@@ -1310,9 +1312,9 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     lineHeight: 15,
   },
   heroIconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 36,
+    height: 36,
+    borderRadius: 11,
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
     borderWidth: 1.5,
     borderColor: 'rgba(255, 255, 255, 0.3)',
@@ -1551,7 +1553,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     marginTop: 3,
   },
   txStatusText: {
-    fontSize: 9.5,
+    fontSize: 10,
     fontWeight: '800',
   },
   emptyTxBox: {
@@ -2224,7 +2226,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     backgroundColor: isDarkMode ? '#0F172A' : '#FFFFFF',
     borderWidth: 1.5,
     borderColor: '#6C47FF50',
-    borderRadius: 12,
+    borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 16,

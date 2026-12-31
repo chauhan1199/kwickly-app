@@ -1,24 +1,22 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { 
   View, 
-  Text, 
   StyleSheet, 
   SafeAreaView, 
   ScrollView, 
-  TouchableOpacity, 
   StatusBar,
   Image,
-  ActivityIndicator,
   Platform,
   Dimensions
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import IsoIcon from '../../components/iso/IsoIcon';
+import { TouchableOpacity } from '../../components/ui/Touchable';
 import LinearGradient from 'react-native-linear-gradient';
 import { 
   Star, 
   MapPin, 
-  Clock, 
   ShieldCheck, 
-  Briefcase, 
   CheckCircle2, 
   Wrench, 
   Sparkles,
@@ -31,9 +29,10 @@ import { useTheme } from '../../context/ThemeContext';
 import { customerService } from '../../services/customerService';
 import { jobService } from '../../services/jobService';
 import { getCategoryIcon, getCategoryLocalImage } from '../../utils/categoryTheme';
-import { getImageUrl } from '../../utils/helpers';
+import { getImageUrl, formatDate, countOf, formatMinutes } from '../../utils/helpers';
 import { formatDistance, estimateEtaMinutes, getRealRating } from '../../utils/geo';
 import { getCategoryStartingPrice } from '../../utils/fees';
+import { TypedText } from '../../components/ui/TypedText';
 
 const WorkerProfileScreen = ({ route, navigation }) => {
   const { theme, isDarkMode } = useTheme();
@@ -201,7 +200,7 @@ const WorkerProfileScreen = ({ route, navigation }) => {
               <Text style={styles.heroTitle} numberOfLines={1}>{w.name || 'Professional'}</Text>
               {(w.verified !== false) && (
                 <View style={styles.verifiedBadge}>
-                  <ShieldCheck size={11} color="#10b981" style={{ marginRight: 3 }} />
+                  <ShieldCheck size={11} color="#ffffff" style={{ marginRight: 3 }} />
                   <Text style={styles.verifiedBadgeText}>KYC</Text>
                 </View>
               )}
@@ -219,11 +218,11 @@ const WorkerProfileScreen = ({ route, navigation }) => {
                 <Text style={styles.starText}>{ratingAvg > 0 ? ratingAvg.toFixed(1) : 'New'}</Text>
               </View>
               <Text style={styles.dotDivider}>·</Text>
-              <Text style={styles.heroMetaText}>{totalJobs} jobs done</Text>
+              <Text style={styles.heroMetaText}>{countOf(totalJobs, 'job')} done</Text>
               {w.dist ? (
                 <>
                   <Text style={styles.dotDivider}>·</Text>
-                  <Text style={styles.heroMetaText}>📍 {w.dist}</Text>
+                  <Text style={styles.heroMetaText}>{w.dist}</Text>
                 </>
               ) : null}
             </View>
@@ -235,8 +234,8 @@ const WorkerProfileScreen = ({ route, navigation }) => {
               <Image source={{ uri: w.profileImage }} style={styles.heroFramedImage} resizeMode="cover" />
             ) : (
               <LinearGradient colors={['#8B6FFF', '#6C47FF']} style={styles.avatarPlaceholder}>
-                <Text style={styles.avatarInitial}>
-                  {w.name ? w.name.trim().charAt(0).toUpperCase() : 'P'}
+                <Text initial style={styles.avatarInitial}>
+                  {w.name || 'P'}
                 </Text>
               </LinearGradient>
             )}
@@ -258,7 +257,7 @@ const WorkerProfileScreen = ({ route, navigation }) => {
         <View style={styles.statsCard}>
           <View style={styles.statBox}>
             <View style={styles.statIconWrap}>
-              <Star size={16} color="#f59e0b" fill="#f59e0b" />
+              <IsoIcon name="star" size={26} />
             </View>
             <Text style={styles.statValue}>
               {ratingAvg > 0 ? ratingAvg.toFixed(1) : 'New'}
@@ -272,7 +271,7 @@ const WorkerProfileScreen = ({ route, navigation }) => {
 
           <View style={styles.statBox}>
             <View style={[styles.statIconWrap, { backgroundColor: 'rgba(108,71,255,0.1)' }]}>
-              <Briefcase size={16} color="#6C47FF" />
+              <IsoIcon name="toolbox" size={26} />
             </View>
             <Text style={styles.statValue}>{totalJobs}</Text>
             <Text style={styles.statLabel}>Jobs Done</Text>
@@ -282,7 +281,7 @@ const WorkerProfileScreen = ({ route, navigation }) => {
 
           <View style={styles.statBox}>
             <View style={[styles.statIconWrap, { backgroundColor: 'rgba(16,185,129,0.1)' }]}>
-              <MapPin size={16} color="#10b981" />
+              <IsoIcon name="location" size={26} />
             </View>
             <Text style={styles.statValue}>{w.dist || '—'}</Text>
             <Text style={styles.statLabel}>Distance</Text>
@@ -292,9 +291,9 @@ const WorkerProfileScreen = ({ route, navigation }) => {
 
           <View style={styles.statBox}>
             <View style={[styles.statIconWrap, { backgroundColor: 'rgba(245,158,11,0.1)' }]}>
-              <Clock size={16} color="#f59e0b" />
+              <IsoIcon name="clock" size={26} />
             </View>
-            <Text style={styles.statValue}>{w.eta ? `~${w.eta}m` : '—'}</Text>
+            <Text style={styles.statValue}>{w.eta ? `~${formatMinutes(w.eta)}` : '—'}</Text>
             <Text style={styles.statLabel}>Est. Arrival</Text>
           </View>
         </View>
@@ -315,7 +314,7 @@ const WorkerProfileScreen = ({ route, navigation }) => {
             <View style={styles.serviceItemCard}>
               <View style={styles.serviceItemTop}>
                 <View style={styles.serviceIconCircle}>
-                  <Text style={{ fontSize: 20 }}>🛠️</Text>
+                  <IsoIcon name="toolbox" size={32} />
                 </View>
                 <View style={{ flex: 1, marginLeft: 12 }}>
                   <Text style={styles.serviceItemName}>{w.cat || 'General Service'}</Text>
@@ -426,7 +425,7 @@ const WorkerProfileScreen = ({ route, navigation }) => {
           
           <View style={styles.aboutCard}>
             {w.bio && w.bio.trim().length > 0 ? (
-              <Text style={styles.aboutText}>{w.bio.trim()}</Text>
+              <TypedText style={styles.aboutText}>{w.bio.trim()}</TypedText>
             ) : (
               <View style={styles.noBioBox}>
                 <Info size={16} color={theme.colors.textDim} style={{ marginRight: 6 }} />
@@ -494,8 +493,8 @@ const WorkerProfileScreen = ({ route, navigation }) => {
               <View key={rev.id || rIdx} style={styles.reviewCard}>
                 <View style={styles.reviewHeader}>
                   <View style={styles.reviewerAvatar}>
-                    <Text style={styles.reviewerAvatarText}>
-                      {rev.reviewerName ? rev.reviewerName.charAt(0).toUpperCase() : 'C'}
+                    <Text initial style={styles.reviewerAvatarText}>
+                      {rev.reviewerName || 'C'}
                     </Text>
                   </View>
                   <View style={{ flex: 1, marginLeft: 10 }}>
@@ -510,7 +509,7 @@ const WorkerProfileScreen = ({ route, navigation }) => {
                         />
                       ))}
                       <Text style={styles.reviewDate}>
-                        {rev.date ? ` · ${new Date(rev.date).toLocaleDateString()}` : ''}
+                        {rev.date ? ` · ${formatDate(rev.date)}` : ''}
                       </Text>
                     </View>
                   </View>
@@ -521,7 +520,7 @@ const WorkerProfileScreen = ({ route, navigation }) => {
                   )}
                 </View>
                 {rev.reviewText ? (
-                  <Text style={styles.reviewComment}>{rev.reviewText}</Text>
+                  <TypedText style={styles.reviewComment}>{rev.reviewText}</TypedText>
                 ) : (
                   <Text style={[styles.reviewComment, { fontStyle: 'italic', color: theme.colors.textDim }]}>
                     Customer rated {rev.score} stars
@@ -629,7 +628,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   heroBackBtn: {
     width: 36,
     height: 36,
-    borderRadius: 18,
+    borderRadius: 11,
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
     justifyContent: 'center',
     alignItems: 'center',
@@ -703,7 +702,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   verifiedBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(16, 185, 129, 0.25)',
+    backgroundColor: '#059669',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 12,
@@ -711,7 +710,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     borderColor: 'rgba(16, 185, 129, 0.4)',
   },
   verifiedBadgeText: {
-    color: '#a7f3d0',
+    color: '#ffffff',
     fontSize: 10,
     fontWeight: '800',
   },

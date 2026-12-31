@@ -2,14 +2,17 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { formatStatus } from '../../utils/helpers';
 import {
   View,
-  Text,
   StyleSheet,
   ScrollView,
-  TouchableOpacity,
   StatusBar,
   RefreshControl,
-  ActivityIndicator
 } from 'react-native';
+import { ChevronLeft } from 'lucide-react-native';
+import { Text } from '../../components/ui/Text';
+import IsoIcon from '../../components/iso/IsoIcon';
+import IsoScene from '../../components/iso/IsoScene';
+import { TouchableOpacity } from '../../components/ui/Touchable';
+import { SkeletonList } from '../../components/ui/Skeleton';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
@@ -100,17 +103,23 @@ const QuotesScreen = ({ navigation }) => {
 
   const styles = createStyles(theme, isDarkMode);
 
-  const getJobIcon = (category) => {
-    const icons = { 'AC': '❄️', 'Plumbing': '🔧', 'Electrical': '⚡', 'Cleaning': '🧹', 'Painting': '🎨' };
-    return Object.entries(icons).find(([k]) => category?.includes(k))?.[1] || '🔨';
-  };
-
   return (
     <SafeAreaView edges={['top']} style={styles.container}>
       <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} backgroundColor={theme.colors.background} />
 
       {/* App Bar */}
       <View style={styles.appBar}>
+        {navigation.canGoBack() && (
+          <TouchableOpacity
+            style={styles.iconBtn}
+            onPress={() => navigation.goBack()}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <ChevronLeft size={20} color={theme.colors.text} />
+          </TouchableOpacity>
+        )}
         <View style={{ flex: 1, marginLeft: 8 }}>
           <Text style={styles.appBarTitle}>My Bookings</Text>
           <Text style={styles.appBarSub}>Services & shop orders</Text>
@@ -134,7 +143,7 @@ const QuotesScreen = ({ navigation }) => {
       </ScrollView>
 
       {loading ? (
-        <ActivityIndicator size="large" color={theme.colors.primary} style={{ marginTop: 60 }} />
+        <SkeletonList />
       ) : (
         <ScrollView
           showsVerticalScrollIndicator={false}
@@ -146,7 +155,7 @@ const QuotesScreen = ({ navigation }) => {
 
           {filteredJobs.length === 0 ? (
             <View style={styles.emptyCard}>
-              <Text style={{ fontSize: 32, marginBottom: 8 }}>📋</Text>
+              <IsoScene name="calendar" size={120} pieces="cubes" />
               <Text style={styles.emptyText}>No {filter !== 'All' ? filter.toLowerCase() + ' ' : ''}service bookings</Text>
             </View>
           ) : filteredJobs.map((job) => {
@@ -167,14 +176,14 @@ const QuotesScreen = ({ navigation }) => {
               >
                 <View style={styles.cardRow}>
                   <View style={[styles.iconBox, { backgroundColor: color + '20' }]}>
-                    <Text style={{ fontSize: 22 }}>{getJobIcon(job.category)}</Text>
+                    <IsoIcon name="toolbox" size={34} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.cardTitle}>{job.category}{job.subcategory ? ' · ' + job.subcategory : ''}</Text>
                     <Text style={styles.cardSub}>
                       {job.workerId?.name 
-                        ? `👤 ${job.workerId.name}` 
-                        : `📍 ${typeof job.addressDetails === 'string' ? job.addressDetails : (job.addressDetails?.fullAddress || job.addressDetails?.city || 'Location saved')}`}
+                        ? job.workerId.name 
+                        : typeof job.addressDetails === 'string' ? job.addressDetails : (job.addressDetails?.fullAddress || job.addressDetails?.city || 'Location saved')}
                     </Text>
                     {job.payment?.amount > 0 && (
                       <Text style={[styles.cardPrice, { color: theme.colors.primary }]}>₹{job.payment.amount}</Text>
@@ -196,7 +205,7 @@ const QuotesScreen = ({ navigation }) => {
 
           {filteredOrders.length === 0 ? (
             <View style={styles.emptyCard}>
-              <Text style={{ fontSize: 32, marginBottom: 8 }}>🛒</Text>
+              <IsoScene name="bag" size={120} pieces="coins" />
               <Text style={styles.emptyText}>No {filter !== 'All' ? filter.toLowerCase() + ' ' : ''}shop orders</Text>
             </View>
           ) : filteredOrders.map((order) => {
@@ -209,7 +218,7 @@ const QuotesScreen = ({ navigation }) => {
               >
                 <View style={styles.cardRow}>
                   <View style={[styles.iconBox, { backgroundColor: '#10b98120' }]}>
-                    <Text style={{ fontSize: 22 }}>🏪</Text>
+                    <IsoIcon name="shop" size={34} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.cardTitle}>{order.shopId?.name || 'Shop Order'}</Text>
@@ -243,7 +252,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   appBarSub: { fontSize: 13, color: theme.colors.textDim, marginTop: 2 },
   iconBtn: {
     width: 36, height: 36, justifyContent: 'center', alignItems: 'center',
-    borderRadius: 18, backgroundColor: isDarkMode ? theme.colors.surface : '#f1f5f9'
+    borderRadius: 11, backgroundColor: isDarkMode ? theme.colors.surface : '#f1f5f9'
   },
   chipsScroll: { maxHeight: 44, minHeight: 44, marginBottom: 16 },
   chipItem: {

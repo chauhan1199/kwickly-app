@@ -105,6 +105,18 @@ app.use(compression());
 // Static file serving
 const path = require('path');
 app.use('/uploads', express.static(path.join(__dirname, '../public/uploads')));
+// Translator files for the app and the admin panel. They run on the user's device and hold no user data, so any
+// origin may read them; WebAssembly and the engine's own code need the wider script rule.
+app.use('/translator', express.static(path.join(__dirname, '../public/translator'), {
+    immutable: true,
+    maxAge: '365d',
+    index: false,
+    setHeaders: (res) => {
+        res.setHeader('Access-Control-Allow-Origin', '*');
+        res.removeHeader('Access-Control-Allow-Credentials');
+        res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-eval'; object-src 'none'");
+    }
+}));
 
 // ─── Global Rate Limiter ──────────────────────────────────────────────────────
 app.use(globalLimiter);

@@ -1,8 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, TextInput,
-  Switch, TouchableOpacity, Alert, StatusBar, ActivityIndicator
+  View, StyleSheet, ScrollView, 
+  Switch, Alert, StatusBar
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import { TouchableOpacity } from '../../components/ui/Touchable';
+import { SkeletonScreen } from '../../components/ui/Skeleton';
+import { TextInput } from '../../components/ui/TextField';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
 import { useTheme } from '../../context/ThemeContext';
@@ -10,7 +14,7 @@ import { useAuth } from '../../context/AuthContext';
 import AppBar from '../../components/AppBar';
 import { shopService } from '../../services/shopService';
 import {
-  Truck, DollarSign, MapPin, Clock, Tag, Save, ChevronRight, Plus, X,
+  Truck, IndianRupee, MapPin, Clock, Tag, Save, ChevronRight, Plus, X,
   ChevronLeft, Bell
 } from 'lucide-react-native';
 
@@ -85,7 +89,7 @@ const ShopDeliveryConfigScreen = ({ navigation }) => {
     try {
       setSaving(true);
       await shopService.updateDeliveryConfig(shopId, finalConfig);
-      Alert.alert('Saved! ✅', 'Delivery configuration updated successfully');
+      Alert.alert('Saved!', 'Delivery configuration updated successfully');
     } catch (e) {
       Alert.alert('Error', e?.response?.data?.message || 'Failed to save');
     } finally {
@@ -116,8 +120,8 @@ const ShopDeliveryConfigScreen = ({ navigation }) => {
 
   if (loading) {
     return (
-      <SafeAreaView style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
-        <ActivityIndicator size="large" color={theme.colors.primary} />
+      <SafeAreaView style={styles.container}>
+        <SkeletonScreen />
       </SafeAreaView>
     );
   }
@@ -196,10 +200,10 @@ const ShopDeliveryConfigScreen = ({ navigation }) => {
         {/* Minimum Order */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <DollarSign size={18} color={theme.colors.primary} />
+            <IndianRupee size={18} color={theme.colors.primary} />
             <Text style={styles.sectionTitle}>Minimum Order Amount</Text>
           </View>
-          <View style={styles.sliderRow}>
+          <View style={[styles.sliderRow, { marginTop: 12 }]}>
             <TextInput
               style={styles.numberInput}
               value={String(config.minOrderAmount)}
@@ -234,7 +238,6 @@ const ShopDeliveryConfigScreen = ({ navigation }) => {
                 onChangeText={v => update('freeDeliveryAbove', parseFloat(v) || null)}
                 keyboardType="numeric"
                 placeholder="No limit"
-                placeholderTextColor={theme.colors.textDim}
               />
             </View>
           </View>
@@ -245,7 +248,6 @@ const ShopDeliveryConfigScreen = ({ navigation }) => {
           <View style={styles.sectionHeader}>
             <Tag size={18} color={theme.colors.primary} />
             <Text style={styles.sectionTitle}>Discount Settings</Text>
-            <View style={{ flex: 1 }} />
             <Switch
               value={config.discountEnabled}
               onValueChange={v => update('discountEnabled', v)}
@@ -306,7 +308,6 @@ const ShopDeliveryConfigScreen = ({ navigation }) => {
                     onChangeText={v => update('maxDiscountCap', parseFloat(v) || null)}
                     keyboardType="numeric"
                     placeholder="No cap"
-                    placeholderTextColor={theme.colors.textDim}
                   />
                 </View>
               </View>
@@ -337,7 +338,7 @@ const ShopDeliveryConfigScreen = ({ navigation }) => {
               <Text style={styles.sectionTitle}>Delivery Slots</Text>
               <View style={{ flex: 1 }} />
               <TouchableOpacity onPress={() => setShowAddSlot(true)} style={styles.addSlotBtn}>
-                <Plus size={16} color="#001016" />
+                <Plus size={16} color="#FFFFFF" />
                 <Text style={styles.addSlotText}>Add</Text>
               </TouchableOpacity>
             </View>
@@ -361,7 +362,6 @@ const ShopDeliveryConfigScreen = ({ navigation }) => {
                 <TextInput
                   style={styles.input}
                   placeholder="Slot label (e.g. 10AM-1PM)"
-                  placeholderTextColor={theme.colors.textDim}
                   value={newSlot.label}
                   onChangeText={v => setNewSlot(prev => ({ ...prev, label: v }))}
                 />
@@ -371,7 +371,6 @@ const ShopDeliveryConfigScreen = ({ navigation }) => {
                     <TextInput
                       style={styles.input}
                       placeholder="10:00"
-                      placeholderTextColor={theme.colors.textDim}
                       value={newSlot.slotOpen}
                       onChangeText={v => setNewSlot(prev => ({ ...prev, slotOpen: v }))}
                     />
@@ -381,7 +380,6 @@ const ShopDeliveryConfigScreen = ({ navigation }) => {
                     <TextInput
                       style={styles.input}
                       placeholder="13:00"
-                      placeholderTextColor={theme.colors.textDim}
                       value={newSlot.slotClose}
                       onChangeText={v => setNewSlot(prev => ({ ...prev, slotClose: v }))}
                     />
@@ -455,9 +453,9 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     minHeight: 52,
   },
   backBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
+    width: 36,
+    height: 36,
+    borderRadius: 11,
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
     justifyContent: 'center',
     alignItems: 'center',
@@ -479,9 +477,9 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     alignItems: 'center',
   },
   appBarIconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 36,
+    height: 36,
+    borderRadius: 11,
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
     justifyContent: 'center',
     alignItems: 'center',
@@ -502,7 +500,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   row:          { flexDirection: 'row', gap: 12, marginTop: 10 },
   halfField:    { flex: 1 },
   label:        { fontSize: 12, fontWeight: '600', color: theme.colors.textDim, marginBottom: 6 },
-  input:        { backgroundColor: theme.colors.background, borderRadius: 10, padding: 12, fontSize: 14, fontWeight: '600', color: theme.colors.text, borderWidth: 1, borderColor: theme.colors.border },
+  input:        { backgroundColor: theme.colors.background, borderRadius: 14, padding: 12, fontSize: 15, fontWeight: '600', color: theme.colors.text, borderWidth: 1, borderColor: theme.colors.border },
   typeRow:      { flexDirection: 'row', gap: 8 },
   typeBtn:      { flex: 1, padding: 10, borderRadius: 8, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.background, alignItems: 'center' },
   typeBtnActive:{ borderColor: '#6C47FF', backgroundColor: '#F3F0FF' },
@@ -520,7 +518,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   confirmBtn:   { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 8, backgroundColor: '#6C47FF' },
   confirmText:  { fontSize: 13, fontWeight: '800', color: '#FFF' },
   saveBar:      { padding: 16, paddingBottom: 24, backgroundColor: theme.colors.surface, borderTopWidth: 1, borderTopColor: theme.colors.border },
-  saveBtn:      { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: '#6C47FF', paddingVertical: 16, borderRadius: 14 },
+  saveBtn:      { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: '#6C47FF', paddingVertical: 16, borderRadius: 16 },
   saveBtnText:  { fontSize: 16, fontWeight: '800', color: '#FFF' },
 });
 

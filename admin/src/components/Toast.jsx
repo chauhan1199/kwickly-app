@@ -36,7 +36,7 @@ export function ToastContainer() {
   }, [removeToast])
 
   return (
-    <div style={{ position: 'fixed', bottom: 24, right: 24, zIndex: 999, display: 'flex', flexDirection: 'column', gap: 8, maxWidth: 420 }}>
+    <div style={{ position: 'fixed', bottom: 24, right: 24, zIndex: 30000, display: 'flex', flexDirection: 'column', gap: 8, maxWidth: 'min(420px, calc(100vw - 48px))' }}>
       {toasts.map(t => (
         <ToastItem key={t.id} {...t} onClose={() => removeToast(t.id)} />
       ))}
@@ -93,12 +93,12 @@ export default function Toast({ message, type = 'success', onClose, duration = 4
 
   return (
     <div style={{
-      position: 'fixed', bottom: 24, right: 24, zIndex: 999,
+      position: 'fixed', bottom: 24, right: 24, zIndex: 30000,
       background: c.bg, border: `1px solid ${c.border}`,
       color: c.color, padding: '14px 20px', borderRadius: 12,
       fontWeight: 600, fontSize: 13, display: 'flex', alignItems: 'flex-start', gap: 10,
       animation: 'slideUp 0.3s ease', boxShadow: '0 8px 32px rgba(0,0,0,0.3)',
-      maxWidth: 420, lineHeight: 1.4, wordBreak: 'break-word',
+      maxWidth: 'min(420px, calc(100vw - 48px))', lineHeight: 1.4, wordBreak: 'break-word',
     }}>
       <span style={{ fontSize: 16, flexShrink: 0, marginTop: 1 }}>{icons[type]}</span>
       <span style={{ flex: 1 }}>{message}</span>

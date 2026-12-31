@@ -3,10 +3,7 @@ import {
   ScrollView, 
   View, 
   StyleSheet, 
-  Text, 
-  TouchableOpacity, 
   StatusBar, 
-  TextInput, 
   Alert, 
   ActivityIndicator,
   Image,
@@ -14,6 +11,9 @@ import {
   Platform,
   KeyboardAvoidingView
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import { TouchableOpacity } from '../../components/ui/Touchable';
+import { TextInput } from '../../components/ui/TextField';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Clipboard from '@react-native-clipboard/clipboard';
 import { useTheme } from '../../context/ThemeContext';
@@ -37,7 +37,8 @@ import {
   ShieldCheck, 
   Sparkles, 
   FileText, 
-  AlertCircle
+  AlertCircle,
+  MessageCircle
 } from 'lucide-react-native';
 import LinearGradient from 'react-native-linear-gradient';
 
@@ -319,8 +320,8 @@ const WorkerActiveJobScreen = ({ route, navigation }) => {
 
           <View style={styles.customerRow}>
             <View style={styles.customerAvatar}>
-              <Text style={styles.customerAvatarText}>
-                {customerName.charAt(0).toUpperCase()}
+              <Text initial style={styles.customerAvatarText}>
+                {customerName}
               </Text>
             </View>
 
@@ -343,15 +344,31 @@ const WorkerActiveJobScreen = ({ route, navigation }) => {
               activeOpacity={0.8}
             >
               <Phone size={15} color="#10B981" style={{ marginRight: 6 }} />
-              <Text style={[styles.contextActionText, { color: '#10B981' }]}>Call Customer</Text>
+              <Text style={[styles.contextActionText, { color: '#10B981' }]}>Call</Text>
             </TouchableOpacity>
+
+            {job?.customerId?._id ? (
+              <TouchableOpacity
+                style={styles.contextActionBtn}
+                onPress={() => navigation.navigate('Chat', {
+                  jobId: job._id,
+                  partnerId: job.customerId._id,
+                  partnerName: job.customerId.name || 'Customer',
+                  partnerRole: 'Customer',
+                })}
+                activeOpacity={0.8}
+              >
+                <MessageCircle size={15} color="#0EA5E9" style={{ marginRight: 6 }} />
+                <Text style={[styles.contextActionText, { color: '#0EA5E9' }]}>Chat</Text>
+              </TouchableOpacity>
+            ) : null}
 
             <TouchableOpacity 
               style={styles.contextActionBtn} 
               onPress={handleDirections}
               activeOpacity={0.8}
             >
-              <NavigationIcon size={15} color="#6C47FF" style={{ marginRight: 6 }} />
+              <NavigationIcon size={14} color="#6C47FF" style={{ marginRight: 4, flexShrink: 0 }} />
               <Text style={[styles.contextActionText, { color: '#6C47FF' }]}>Directions</Text>
             </TouchableOpacity>
           </View>
@@ -558,7 +575,7 @@ const WorkerActiveJobScreen = ({ route, navigation }) => {
           <View style={styles.otpBoxesContainer}>
             {(completionOtp ? String(completionOtp) : '----').split('').map((digit, idx) => (
               <View key={idx} style={styles.otpDigitBox}>
-                <Text style={styles.otpDigitText}>{digit}</Text>
+                <Text raw style={styles.otpDigitText}>{digit}</Text>
               </View>
             ))}
           </View>
@@ -594,8 +611,7 @@ const WorkerActiveJobScreen = ({ route, navigation }) => {
           
           <TextInput
             style={styles.textInput}
-            placeholder="Type your notes, replaced parts or remarks here..."
-            placeholderTextColor={isDarkMode ? '#64748B' : '#94A3B8'}
+            placeholder="Notes, replaced parts or remarks"
             multiline
             numberOfLines={3}
             value={report}
@@ -675,9 +691,9 @@ const createStyles = (theme, isDarkMode, safeTop) => StyleSheet.create({
     shadowRadius: 4,
   },
   backBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 36,
+    height: 36,
+    borderRadius: 11,
     backgroundColor: isDarkMode ? '#1E293B' : '#F1F5F9',
     justifyContent: 'center',
     alignItems: 'center',
@@ -688,7 +704,7 @@ const createStyles = (theme, isDarkMode, safeTop) => StyleSheet.create({
   statusLivePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#ECFDF5',
+    backgroundColor: isDarkMode ? 'rgba(16, 185, 129, 0.16)' : '#ECFDF5',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 12,
@@ -713,10 +729,10 @@ const createStyles = (theme, isDarkMode, safeTop) => StyleSheet.create({
     color: isDarkMode ? '#CBD5E1' : '#334155',
   },
   callHeaderBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#ECFDF5',
+    width: 36,
+    height: 36,
+    borderRadius: 11,
+    backgroundColor: isDarkMode ? 'rgba(16, 185, 129, 0.16)' : '#ECFDF5',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -834,7 +850,7 @@ const createStyles = (theme, isDarkMode, safeTop) => StyleSheet.create({
     borderColor: isDarkMode ? '#334155' : '#E2E8F0',
   },
   contextActionText: {
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '700',
   },
 
@@ -1051,7 +1067,7 @@ const createStyles = (theme, isDarkMode, safeTop) => StyleSheet.create({
     marginTop: 6,
   },
   mediaSlotHint: {
-    fontSize: 9.5,
+    fontSize: 10,
     color: isDarkMode ? '#64748B' : '#94A3B8',
     marginTop: 1,
   },
@@ -1178,7 +1194,7 @@ const createStyles = (theme, isDarkMode, safeTop) => StyleSheet.create({
     borderColor: isDarkMode ? '#334155' : '#E2E8F0',
     borderRadius: 14,
     padding: 12,
-    fontSize: 13.5,
+    fontSize: 15,
     color: isDarkMode ? '#F8FAFC' : '#1E293B',
     backgroundColor: isDarkMode ? '#0F172A' : '#F8FAFC',
     minHeight: 70,

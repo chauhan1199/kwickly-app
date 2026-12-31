@@ -3,6 +3,7 @@ import { NavigationContainer, createNavigationContainerRef } from '@react-naviga
 import { createStackNavigator } from '@react-navigation/stack';
 import { useAuth } from '../../context/AuthContext';
 import AuthStack from './AuthStack';
+import { useStackOptions } from './motion';
 import CustomerTabs from './CustomerTabs';
 import ShopTabs from './ShopTabs';
 import WorkerTabs from './WorkerTabs';
@@ -10,6 +11,7 @@ import ChatScreen from '../../features/chat/ChatScreen';
 import { View, ActivityIndicator } from 'react-native';
 import Theme from '../../constants/Theme';
 import { watchDeepLinksWhileLoggedOut } from '../../utils/deepLink';
+import { takePendingBooking } from '../../utils/pendingBooking';
 
 const Stack = createStackNavigator();
 
@@ -45,6 +47,7 @@ export const navigationRef = createNavigationContainerRef();
 
 const RootNavigator = () => {
   const { userToken, userRole, user, isLoading, pendingDeepLink, clearPendingDeepLink } = useAuth();
+  const stackOptions = useStackOptions();
   const lastAppliedDeepLink = useRef(null);
 
   // While the user is logged out, watch for deep links to authenticated
@@ -71,6 +74,15 @@ const RootNavigator = () => {
     clearPendingDeepLink();
   }, [userToken, userRole, pendingDeepLink, clearPendingDeepLink, user]);
 
+  // A guest who picked a service before signing in continues with that booking
+  useEffect(() => {
+    if (isLoading || userToken == null || !userRole) return;
+    const booking = takePendingBooking();
+    if (booking && userRole === 'CUSTOMER' && navigationRef.isReady()) {
+      navigationRef.navigate('CustomerApp', { screen: 'Home', params: { screen: 'DescribeJob', params: booking, initial: false } });
+    }
+  }, [isLoading, userToken, userRole]);
+
   if (isLoading) {
     return (
       <View style={{ flex: 1, backgroundColor: Theme.colors.background, justifyContent: 'center', alignItems: 'center' }}>
@@ -81,7 +93,7 @@ const RootNavigator = () => {
 
   return (
     <NavigationContainer linking={linking} ref={navigationRef}>
-      <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Navigator screenOptions={stackOptions}>
         {userToken == null ? (
           <Stack.Screen name="Auth" component={AuthStack} />
         ) : (

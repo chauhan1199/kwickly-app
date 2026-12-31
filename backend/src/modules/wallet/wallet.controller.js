@@ -620,7 +620,8 @@ exports.getMyTransactions = catchAsync(async (req, res) => {
 });
 
 // ─── GET /api/v1/wallet/transactions/:id/receipt-pdf ─────────────────────────
-// Returns { fileName, pdfBase64 } for one of the caller's own transactions.
+// Returns { fileName, pdfBase64, receipt } for one of the caller's own transactions (receipt: the same data, drawn by
+// the app in the user's language).
 exports.getTransactionReceiptPdf = catchAsync(async (req, res) => {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
         return errorResponse(res, 'Transaction not found', StatusCodes.NOT_FOUND);
@@ -634,7 +635,7 @@ exports.getTransactionReceiptPdf = catchAsync(async (req, res) => {
     const user = await Customer.findById(txn.userId).select('name phone role').lean();
     const data = walletReceiptData(txn, user);
     const pdf = buildReceiptPdf(data);
-    return successResponse(res, { fileName: `Kwickly_Receipt_${data.receiptNo}.pdf`, pdfBase64: pdf.toString('base64') }, 'Receipt generated');
+    return successResponse(res, { fileName: `Kwickly_Receipt_${data.receiptNo}.pdf`, pdfBase64: pdf.toString('base64'), receipt: data }, 'Receipt generated');
 });
 
 // ─── POST /api/v1/wallet/credit (Admin adjustment) ────────────────────────────

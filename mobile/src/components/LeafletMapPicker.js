@@ -3,14 +3,16 @@ import {
   View, 
   StyleSheet, 
   Platform, 
-  TouchableOpacity, 
-  Text, 
-  TextInput, 
   ActivityIndicator, 
   Animated, 
   ScrollView 
 } from 'react-native';
-import { WebView } from 'react-native-webview';
+import { Text } from './ui/Text';
+import { TouchableOpacity } from './ui/Touchable';
+import { TextInput } from './ui/TextField';
+import MapWebView from './map/MapWebView';
+import { mapHead } from './map/mapHtml';
+import { useTheme } from '../context/ThemeContext';
 import { getCurrentPosition } from '../utils/currentLocation';
 import { Search, MapPin, Crosshair, X, Check } from 'lucide-react-native';
 import LinearGradient from 'react-native-linear-gradient';
@@ -23,6 +25,8 @@ export default function LeafletMapPicker({
   height = 280, 
   style 
 }) {
+  const { isDarkMode } = useTheme();
+  const styles = isDarkMode ? darkStyles : lightStyles;
   const webViewRef = useRef(null);
   const pinBounceAnim = useRef(new Animated.Value(0)).current;
   const geocodeTimeoutRef = useRef(null);
@@ -286,14 +290,7 @@ export default function LeafletMapPicker({
     <!DOCTYPE html>
     <html>
     <head>
-      <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-      <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
-      <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-      <style>
-        * { box-sizing: border-box; }
-        body { padding: 0; margin: 0; background: #e2e8f0; overflow: hidden; width: 100vw; height: 100vh; }
-        #map { position: absolute; top: 0; left: 0; right: 0; bottom: 0; width: 100%; height: 100%; z-index: 1; }
-      </style>
+      ${mapHead}
     </head>
     <body>
       <div id="map"></div>
@@ -302,12 +299,7 @@ export default function LeafletMapPicker({
           zoomControl: false
         }).setView([${initialLat}, ${initialLng}], 16);
         window.map = map;
-        map.attributionControl.setPrefix(false);
-
-        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          maxZoom: 19,
-          attribution: '&copy; OpenStreetMap contributors'
-        }).addTo(map);
+        kwBaseMap(map, ${isDarkMode ? 'true' : 'false'});
 
         // Only report the centre once the user (or RN via centerToCoords) has moved the map,
         // so the initial/default centre is never reported as a chosen location.
@@ -360,8 +352,7 @@ export default function LeafletMapPicker({
           <Search size={18} color="#6C47FF" style={{ marginLeft: 6, marginRight: 8 }} />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search society, landmark, area, city..."
-            placeholderTextColor="#94A3B8"
+            placeholder="Search society, landmark or area"
             value={searchQuery}
             onChangeText={handleSearchChange}
             onSubmitEditing={() => executeSearch(searchQuery)}
@@ -404,17 +395,11 @@ export default function LeafletMapPicker({
 
       {/* Map WebView Area */}
       <View style={styles.mapWrapper}>
-        <WebView
+        <MapWebView
           ref={webViewRef}
-          originWhitelist={['*']}
-          source={{ html: leafletHTML, baseUrl: 'https://kwickly.app/' }}
+          html={leafletHTML}
+          dark={isDarkMode}
           style={styles.webView}
-          javaScriptEnabled={true}
-          domStorageEnabled={true}
-          scalesPageToFit={false}
-          scrollEnabled={false}
-          bounces={false}
-          mixedContentMode="always"
           androidLayerType="hardware"
           onMessage={(event) => {
             try {
@@ -434,7 +419,7 @@ export default function LeafletMapPicker({
         {/* Uber/Urban Company Centered Location Pin Overlay */}
         <View style={styles.centerPinContainer} pointerEvents="none">
           <View style={styles.pinTooltip}>
-            <Text style={styles.pinTooltipText}>📍 Drag map to pin exact spot</Text>
+            <Text style={styles.pinTooltipText}>Drag map to pin exact spot</Text>
           </View>
           <Animated.View style={[styles.pinMarker, { transform: [{ translateY: pinBounceAnim }] }]}>
             <LinearGradient
@@ -458,7 +443,7 @@ export default function LeafletMapPicker({
           {isLocatingGPS ? (
             <ActivityIndicator size="small" color="#6C47FF" />
           ) : (
-            <Crosshair size={22} color="#6C47FF" />
+            <Crosshair size={19} color="#6C47FF" />
           )}
         </TouchableOpacity>
       </View>
@@ -491,11 +476,11 @@ export default function LeafletMapPicker({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (dark) => StyleSheet.create({
   container: {
     width: '100%',
     position: 'relative',
-    backgroundColor: '#F1F5F9',
+    backgroundColor: dark ? '#1B2438' : '#F1F5F9',
     overflow: 'hidden',
   },
   searchOverlay: {
@@ -508,7 +493,7 @@ const styles = StyleSheet.create({
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.96)',
+    backgroundColor: dark ? 'rgba(30, 41, 59, 0.96)' : 'rgba(255, 255, 255, 0.96)',
     borderRadius: 14,
     paddingHorizontal: 8,
     paddingVertical: Platform.OS === 'ios' ? 10 : 4,
@@ -524,15 +509,15 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 13.5,
     fontWeight: '600',
-    color: '#0F172A',
+    color: dark ? '#F8FAFC' : '#0F172A',
     paddingVertical: 6,
   },
   dropdown: {
     marginTop: 6,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: dark ? '#1E293B' : '#FFFFFF',
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: dark ? '#334155' : '#E2E8F0',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.15,
@@ -546,16 +531,16 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    borderBottomColor: dark ? '#334155' : '#F1F5F9',
   },
   dropdownTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#1E293B',
+    color: dark ? '#F8FAFC' : '#1E293B',
   },
   dropdownSub: {
     fontSize: 11.5,
-    color: '#64748B',
+    color: dark ? '#94A3B8' : '#64748B',
     marginTop: 2,
   },
   mapWrapper: {
@@ -566,7 +551,6 @@ const styles = StyleSheet.create({
   },
   webView: {
     flex: 1,
-    backgroundColor: '#E2E8F0',
   },
   centerPinContainer: {
     position: 'absolute',
@@ -629,14 +613,14 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: 84,
     right: 14,
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: '#FFFFFF',
+    width: 40,
+    height: 40,
+    borderRadius: 13,
+    backgroundColor: dark ? '#1E293B' : '#FFFFFF',
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 1.5,
-    borderColor: '#6C47FF',
+    borderWidth: 1,
+    borderColor: 'rgba(108, 71, 255, 0.35)',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.2,
@@ -649,7 +633,7 @@ const styles = StyleSheet.create({
     bottom: 12,
     left: 14,
     right: 14,
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+    backgroundColor: dark ? 'rgba(30, 41, 59, 0.95)' : 'rgba(255, 255, 255, 0.95)',
     borderRadius: 14,
     padding: 12,
     borderWidth: 1,
@@ -676,11 +660,11 @@ const styles = StyleSheet.create({
   bottomTitle: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#0F172A',
+    color: dark ? '#F8FAFC' : '#0F172A',
   },
   bottomCoords: {
     fontSize: 11.5,
-    color: '#64748B',
+    color: dark ? '#94A3B8' : '#64748B',
     marginTop: 2,
     fontWeight: '600',
   },
@@ -699,3 +683,6 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
 });
+
+const lightStyles = createStyles(false);
+const darkStyles = createStyles(true);

@@ -1,26 +1,22 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  Animated,
+  Easing,
   View,
-  Text,
   StyleSheet,
-  TouchableOpacity,
-  Dimensions,
   useWindowDimensions,
   StatusBar,
   Image,
-  Platform,
   ScrollView,
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import { Reveal } from '../../components/ui/Reveal';
+import { LanguageSwitch } from '../../components/LanguageSwitch';
+import IsoIcon from '../../components/iso/IsoIcon';
+import { TouchableOpacity } from '../../components/ui/Touchable';
 import LinearGradient from 'react-native-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  ShieldCheck,
-  Clock,
-  Award,
-  Tag,
-  Package,
-  Users,
-  Star,
 } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { KwicklyIcon } from '../../components/ui/KwicklyBrand';
@@ -30,20 +26,11 @@ import settingsService from '../../services/settingsService';
 const LEFT_CHIPS = [
   { key: 'plumbing', label: 'Plumbing', icon: require('../../assets/images/icon_plumbing.png') },
   { key: 'car', label: 'Car Repair', icon: require('../../assets/images/icon_car.png') },
-  { key: 'groceries', label: 'Groceries', icon: require('../../assets/images/icon_groceries.png') },
 ];
 
 const RIGHT_CHIPS = [
   { key: 'electrician', label: 'Electrician', icon: require('../../assets/images/icon_electrician.png') },
   { key: 'cleaning', label: 'Cleaning', icon: require('../../assets/images/icon_cleaning.png') },
-  { key: 'delivery', label: 'Delivery', icon: require('../../assets/images/icon_delivery.png') },
-];
-
-const FEATURES = [
-  { icon: ShieldCheck, label: 'Trusted\nPros', color: '#10B981', bg: '#ECFDF5' },
-  { icon: Clock, label: 'On-Time\nService', color: '#6C47FF', bg: '#F5F3FF' },
-  { icon: Award, label: 'Quality\nAssured', color: '#3B82F6', bg: '#EFF6FF' },
-  { icon: Tag, label: 'Best\nPrices', color: '#EC4899', bg: '#FDF2F8' },
 ];
 
 // Compact count for display: 1234 -> "1.2K". Exact figures only, never rounded up with a "+".
@@ -52,6 +39,9 @@ const formatCount = (n) => {
   if (n >= 1000) return `${(Math.floor(n / 100) / 10).toString()}K`;
   return String(n);
 };
+
+// A small number does not build trust, so customers are shown from here on
+const MIN_CUSTOMERS_SHOWN = 100;
 
 // Builds the stat cards from real platform numbers; a card is left out when its value is not known yet.
 export const buildWelcomeStats = (stats) => {
@@ -62,13 +52,13 @@ export const buildWelcomeStats = (stats) => {
   const avg = Number(stats.averageRating) || 0;
   const ratingCount = Number(stats.ratingCount) || 0;
   if (categories > 0) {
-    items.push({ icon: Package, value: formatCount(categories), label: categories === 1 ? 'Category' : 'Categories', bg: '#F5F3FF', border: '#DDD6FE', text: '#6C47FF' });
+    items.push({ iso: 'parcel', value: formatCount(categories), label: categories === 1 ? 'Category' : 'Categories', bg: '#F5F3FF', border: '#DDD6FE', text: '#6C47FF' });
   }
-  if (customers > 0) {
-    items.push({ icon: Users, value: formatCount(customers), label: customers === 1 ? 'Customer' : 'Customers', bg: '#ECFDF5', border: '#A7F3D0', text: '#059669' });
+  if (customers >= MIN_CUSTOMERS_SHOWN) {
+    items.push({ iso: 'people', value: formatCount(customers), label: customers === 1 ? 'Customer' : 'Customers', bg: '#ECFDF5', border: '#A7F3D0', text: '#059669' });
   }
   if (avg > 0 && ratingCount > 0) {
-    items.push({ icon: Star, value: `${avg.toFixed(1)}★`, label: `${formatCount(ratingCount)} ${ratingCount === 1 ? 'Rating' : 'Ratings'}`, bg: '#FEF3C7', border: '#FDE68A', text: '#D97706' });
+    items.push({ iso: 'star', value: `${avg.toFixed(1)}★`, label: `${formatCount(ratingCount)} ${ratingCount === 1 ? 'Rating' : 'Ratings'}`, bg: '#FEF3C7', border: '#FDE68A', text: '#D97706' });
   }
   return items;
 };
@@ -82,13 +72,22 @@ const WelcomeScreen = ({ navigation }) => {
   // Responsive hero height: smaller on small screens to fit all content
   const isSmallScreen = windowHeight < 700;
   const heroH = isSmallScreen
-    ? Math.min(Math.max(windowHeight * 0.19, 145), 170)
-    : Math.min(Math.max(windowHeight * 0.22, 165), 195);
-  const chipH = (heroH - 10) / 3;
+    ? Math.min(Math.max(windowHeight * 0.28, 160), 190)
+    : Math.min(Math.max(windowHeight * 0.31, 230), 290);
+  const chipH = (heroH - 10) / 2;
   const chipW = Math.min(Math.max(contentWidth * 0.19, 64), 76);
 
   const safeTopPadding = getSafeTopInset(insets, 14);
   const safeBottomInset = getSafeBottomInset(insets, 8);
+
+  const float = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const step = (toValue) => Animated.timing(float, { toValue, duration: 1800, easing: Easing.inOut(Easing.sin), useNativeDriver: true });
+    const loop = Animated.loop(Animated.sequence([step(1), step(0)]));
+    loop.start();
+    return () => loop.stop();
+  }, [float]);
+  const floatY = float.interpolate({ inputRange: [0, 1], outputRange: [0, -5] });
 
   const [stats, setStats] = useState([]);
   useEffect(() => {
@@ -139,18 +138,19 @@ const WelcomeScreen = ({ navigation }) => {
         showsVerticalScrollIndicator={false}
         bounces={false}
         overScrollMode="never"
-        scrollEnabled={false}
       >
+        <LanguageSwitch compact style={styles.language} />
+
         {/* TOP BRAND LOGO ROW */}
-        <View style={styles.logoRow}>
+        <Reveal order={0} style={styles.logoRow}>
           <KwicklyIcon size={48} />
           <Text style={[styles.wordmark, { color: isDarkMode ? '#FFFFFF' : '#0F172A' }]}>
             Kwick<Text style={{ color: '#6C47FF' }}>ly</Text>
           </Text>
-        </View>
+        </Reveal>
 
         {/* HEADLINE (Reference 3) */}
-        <View style={styles.headBlock}>
+        <Reveal order={1} style={styles.headBlock}>
           <Text style={[styles.hl, { color: isDarkMode ? '#F8FAFC' : '#0F172A' }]}>
             Local Services & Products
           </Text>
@@ -160,10 +160,10 @@ const WelcomeScreen = ({ navigation }) => {
           <Text style={[styles.hlDesc, { color: isDarkMode ? '#94A3B8' : '#64748B' }]}>
             Home services, daily needs and more — all in one place.
           </Text>
-        </View>
+        </Reveal>
 
         {/* 3-COLUMN HERO SECTION (Matches Reference 3) */}
-        <View style={[styles.heroRow, { height: heroH, width: '100%' }]}>
+        <Reveal order={2} style={[styles.heroRow, { height: heroH, width: '100%' }]}>
           {/* Left Column: 3 Chips */}
           <View style={styles.chipsCol}>
             {LEFT_CHIPS.map((chip) => (
@@ -200,13 +200,13 @@ const WelcomeScreen = ({ navigation }) => {
 
           {/* Center Column: 3D Delivery Rider Card */}
           <View style={[styles.heroCenterCard, { backgroundColor: isDarkMode ? '#111726' : '#FFFFFF', borderColor: isDarkMode ? '#1E293B' : '#E2E8F0' }]}>
-            <Image
+            <Animated.Image
               source={
                 isDarkMode
                   ? require('../../assets/images/hero_welcome_dark.png')
                   : require('../../assets/images/hero_welcome.png')
               }
-              style={styles.heroCenterImg}
+              style={[styles.heroCenterImg, { transform: [{ translateY: floatY }] }]}
               resizeMode="contain"
             />
           </View>
@@ -244,67 +244,31 @@ const WelcomeScreen = ({ navigation }) => {
               </View>
             ))}
           </View>
-        </View>
-
-        {/* 4 FEATURES ROW */}
-        <View style={styles.featRow}>
-          {FEATURES.map((f) => {
-            const Icon = f.icon;
-            return (
-              <View key={f.label} style={styles.featItem}>
-                <View
-                  style={[
-                    styles.featCircle,
-                    {
-                      backgroundColor: isDarkMode ? `${f.color}22` : f.bg,
-                      borderColor: isDarkMode ? `${f.color}44` : '#E2E8F0',
-                    },
-                  ]}
-                >
-                  <Icon size={14} color={f.color} />
-                </View>
-                <Text style={[styles.featLbl, { color: isDarkMode ? '#94A3B8' : '#475569' }]}>
-                  {f.label}
-                </Text>
-              </View>
-            );
-          })}
-        </View>
+        </Reveal>
 
         {/* STATS SUMMARY CARDS — real platform numbers only, hidden until loaded */}
         {stats.length > 0 && (
-        <View style={styles.statsRow}>
-          {stats.map((s) => {
-            const Icon = s.icon;
-            return (
-              <View
-                key={s.label}
-                style={[
-                  styles.statCard,
-                  {
-                    backgroundColor: isDarkMode ? '#131B2E' : s.bg,
-                    borderColor: isDarkMode ? '#1E293B' : s.border,
-                  },
-                ]}
-              >
-                <Icon size={16} color={s.text} style={{ marginBottom: 2 }} />
-                <Text style={[styles.statVal, { color: isDarkMode ? '#F8FAFC' : '#0F172A' }]}>
-                  {s.value}
-                </Text>
-                <Text style={[styles.statLbl, { color: isDarkMode ? '#94A3B8' : '#64748B' }]}>
-                  {s.label}
-                </Text>
-              </View>
-            );
-          })}
-        </View>
+        <Reveal order={0} style={styles.statsRow}>
+          {stats.map((s) => (
+            <View
+              key={s.label}
+              style={[
+                styles.statPill,
+                { backgroundColor: isDarkMode ? '#131B2E' : s.bg, borderColor: isDarkMode ? '#1E293B' : s.border },
+              ]}
+            >
+              <IsoIcon name={s.iso} size={22} />
+              <Text style={[styles.statText, { color: isDarkMode ? '#F8FAFC' : '#0F172A' }]}>{s.value} {s.label}</Text>
+            </View>
+          ))}
+        </Reveal>
         )}
 
         {/* PRIMARY CTA & SIGN IN LINK */}
-        <View style={styles.ctaBlock}>
+        <Reveal order={4} style={styles.ctaBlock}>
           <TouchableOpacity
             style={styles.btnShadow}
-            onPress={() => navigation.navigate('RoleSelection')}
+            onPress={() => navigation.navigate('Explore')}
             activeOpacity={0.88}
           >
             <LinearGradient
@@ -313,8 +277,16 @@ const WelcomeScreen = ({ navigation }) => {
               end={{ x: 1, y: 1 }}
               style={styles.btnGradient}
             >
-              <Text style={styles.btnTxt}>Create Account →</Text>
+              <Text style={styles.btnTxt}>Explore services</Text>
             </LinearGradient>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.secondaryBtn, { borderColor: isDarkMode ? '#334155' : '#DDD6FE', backgroundColor: isDarkMode ? '#131B2E' : '#FFFFFF' }]}
+            onPress={() => navigation.navigate('RoleSelection')}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.secondaryTxt}>Create Account</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -327,7 +299,7 @@ const WelcomeScreen = ({ navigation }) => {
               <Text style={styles.signInHighlight}>Sign In</Text>
             </Text>
           </TouchableOpacity>
-        </View>
+        </Reveal>
       </ScrollView>
     </View>
   );
@@ -432,9 +404,10 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   chipIconImg: {
+    borderRadius: 10,
     width: '100%',
-    height: 26,
-    marginBottom: 1,
+    height: 44,
+    marginBottom: 4,
   },
   chipText: {
     fontSize: 10,
@@ -461,57 +434,34 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
-  featRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    width: '100%',
-    marginVertical: 2,
-    paddingHorizontal: 4,
-  },
-  featItem: {
-    alignItems: 'center',
-    gap: 2,
-  },
-  featCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1,
-  },
-  featLbl: {
-    fontSize: 9.5,
-    fontWeight: '700',
-    textAlign: 'center',
-    lineHeight: 12,
-  },
   statsRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    width: '100%',
-    gap: 6,
+    justifyContent: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
     marginVertical: 2,
   },
-  statCard: {
-    flex: 1,
-    paddingVertical: 6,
-    paddingHorizontal: 6,
-    borderRadius: 14,
+  statPill: {
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: 6,
+    paddingVertical: 5,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  statText: { fontSize: 12.5, fontWeight: '700' },
+  language: { alignSelf: 'flex-end' },
+  secondaryBtn: {
+    width: '100%',
+    height: 46,
+    marginTop: 10,
+    borderRadius: 16,
     borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  statVal: {
-    fontSize: 15,
-    fontWeight: '900',
-    letterSpacing: -0.3,
-  },
-  statLbl: {
-    fontSize: 9.5,
-    fontWeight: '600',
-    marginTop: 1,
-    textAlign: 'center',
-  },
+  secondaryTxt: { fontSize: 15, fontWeight: '700', color: '#6C47FF' },
   ctaBlock: {
     width: '100%',
     alignItems: 'center',
@@ -529,7 +479,7 @@ const styles = StyleSheet.create({
   },
   btnGradient: {
     height: 48,
-    borderRadius: 15,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },

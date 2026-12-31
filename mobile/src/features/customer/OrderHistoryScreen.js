@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import {
-  View, Text, StyleSheet, FlatList, ScrollView,
-  TouchableOpacity, StatusBar, ActivityIndicator, RefreshControl, TextInput, Alert
+  View, StyleSheet, FlatList, ScrollView,
+  StatusBar, RefreshControl, Alert
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import { TouchableOpacity } from '../../components/ui/Touchable';
 import { useTheme } from '../../context/ThemeContext';
 import AppBar from '../../components/AppBar';
 import { shopService } from '../../services/shopService';
-import { Package, ChevronRight, Clock, Search } from 'lucide-react-native';
+import { Package, ChevronRight, Clock } from 'lucide-react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import { SearchBar } from '../../components/ui/SearchBar';
 
@@ -18,6 +20,11 @@ const STATUS_COLORS = {
   DELIVERED: { bg: '#D1FAE5', text: '#059669', label: 'Delivered' },
   CANCELLED: { bg: '#FEE2E2', text: '#DC2626', label: 'Cancelled' },
 };
+
+const PAYMENT_LABELS = { PAID: 'Paid', REFUNDED: 'Refunded', FAILED: 'Failed' };
+// A cancelled order that was never paid is not waiting for anything
+const paymentLabel = ({ status, payment }) =>
+  PAYMENT_LABELS[payment?.status] || (status === 'CANCELLED' && (payment?.status || 'PENDING') === 'PENDING' ? 'Not paid' : 'Pending');
 
 const OrderHistoryScreen = ({ navigation }) => {
   const { theme, isDarkMode } = useTheme();
@@ -99,7 +106,7 @@ const OrderHistoryScreen = ({ navigation }) => {
 
         <View style={styles.orderFooter}>
           <Text style={styles.paymentInfo}>
-            {item.payment?.method || 'WALLET'} · {item.payment?.status === 'PAID' ? '✅ Paid' : '⏳ Pending'}
+            {item.payment?.method || 'WALLET'} · {paymentLabel(item)}
           </Text>
           <ChevronRight size={16} color={theme.colors.textDim} />
         </View>
@@ -141,7 +148,7 @@ const OrderHistoryScreen = ({ navigation }) => {
           value={searchQuery}
           onChangeText={setSearchQuery}
           theme={theme}
-          placeholder="Search by shop or order number..."
+          placeholder="Search shop or order number"
         />
       </View>
 

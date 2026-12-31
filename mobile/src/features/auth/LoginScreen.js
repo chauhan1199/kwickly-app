@@ -1,13 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
-  TouchableOpacity,
   KeyboardAvoidingView,
   Platform,
   StatusBar,
-  TextInput,
   ActivityIndicator,
   Keyboard,
   Animated,
@@ -17,6 +14,9 @@ import {
   useWindowDimensions,
   Image,
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import { TouchableOpacity } from '../../components/ui/Touchable';
+import { TextInput } from '../../components/ui/TextField';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
 import {
@@ -394,7 +394,7 @@ const LoginScreen = ({ navigation, route }) => {
     >
       <ShieldCheck size={isSmallScreen ? 14 : 16} color="#10B981" />
       <Text style={[styles.trustTitle, { color: textMain, fontSize: isSmallScreen ? 11 : 12, fontWeight: '700' }]}>
-        100% Secure & Encrypted
+        Secure login
       </Text>
     </View>
   );
@@ -415,10 +415,10 @@ const LoginScreen = ({ navigation, route }) => {
         </View>
         <View style={styles.trustHeaderContent}>
           <Text style={[styles.trustHeaderTitle, { color: textMain, fontSize: isCompactScreen ? 11.5 : 12.5 }]}>
-            {type === 'MPIN' ? 'Bank-Grade 256-Bit Protection' : '100% Secure & Verified Platform'}
+            {type === 'MPIN' ? 'Protected by your MPIN' : 'Secure OTP login'}
           </Text>
-          <Text style={[styles.trustHeaderSub, { color: textSub, fontSize: isCompactScreen ? 9.5 : 10.5 }]}>
-            {type === 'MPIN' ? 'Hardware-backed biometric & PIN security' : 'Encrypted payments · Zero spam guaranteed'}
+          <Text style={[styles.trustHeaderSub, { color: textSub, fontSize: isCompactScreen ? 10 : 10.5 }]}>
+            {type === 'MPIN' ? 'Never share your MPIN with anyone' : 'Never share your OTP with anyone'}
           </Text>
         </View>
       </View>
@@ -427,25 +427,25 @@ const LoginScreen = ({ navigation, route }) => {
       {type === 'PHONE' ? (
         <View style={[styles.perksRow, isCompactScreen && { marginTop: 6, marginBottom: 6 }]}>
           <View style={[styles.perkChip, { flex: 1, backgroundColor: isDarkMode ? 'rgba(255,255,255,0.04)' : '#F8FAFC', borderColor: cardBorder }]}>
-            <Text style={[styles.perkText, { color: textMain, fontSize: isCompactScreen ? 9.5 : 10.5 }]} numberOfLines={1}>⚡ Rapid 15m</Text>
+            <Text style={[styles.perkText, { color: textMain, fontSize: isCompactScreen ? 10 : 10.5 }]} numberOfLines={1}>Home Services</Text>
           </View>
           <View style={[styles.perkChip, { flex: 1, backgroundColor: isDarkMode ? 'rgba(255,255,255,0.04)' : '#F8FAFC', borderColor: cardBorder }]}>
-            <Text style={[styles.perkText, { color: textMain, fontSize: isCompactScreen ? 9.5 : 10.5 }]} numberOfLines={1}>🛠️ 50+ Services</Text>
+            <Text style={[styles.perkText, { color: textMain, fontSize: isCompactScreen ? 10 : 10.5 }]} numberOfLines={1}>Local Shops</Text>
           </View>
           <View style={[styles.perkChip, { flex: 1, backgroundColor: isDarkMode ? 'rgba(255,255,255,0.04)' : '#F8FAFC', borderColor: cardBorder }]}>
-            <Text style={[styles.perkText, { color: textMain, fontSize: isCompactScreen ? 9.5 : 10.5 }]} numberOfLines={1}>🛡️ Verified Pros</Text>
+            <Text style={[styles.perkText, { color: textMain, fontSize: isCompactScreen ? 10 : 10.5 }]} numberOfLines={1}>Live Tracking</Text>
           </View>
         </View>
       ) : (
         <View style={[styles.perksRow, isCompactScreen && { marginTop: 6, marginBottom: 6 }]}>
           <View style={[styles.perkChip, { flex: 1, backgroundColor: isDarkMode ? 'rgba(255,255,255,0.04)' : '#F8FAFC', borderColor: cardBorder }]}>
-            <Text style={[styles.perkText, { color: textMain, fontSize: isCompactScreen ? 9.5 : 10.5 }]} numberOfLines={1}>🔒 Safe Sign In</Text>
+            <Text style={[styles.perkText, { color: textMain, fontSize: isCompactScreen ? 10 : 10.5 }]} numberOfLines={1}>MPIN login</Text>
           </View>
           <View style={[styles.perkChip, { flex: 1, backgroundColor: isDarkMode ? 'rgba(255,255,255,0.04)' : '#F8FAFC', borderColor: cardBorder }]}>
-            <Text style={[styles.perkText, { color: textMain, fontSize: isCompactScreen ? 9.5 : 10.5 }]} numberOfLines={1}>⚡ Instant Access</Text>
+            <Text style={[styles.perkText, { color: textMain, fontSize: isCompactScreen ? 10 : 10.5 }]} numberOfLines={1}>Quick sign in</Text>
           </View>
           <View style={[styles.perkChip, { flex: 1, backgroundColor: isDarkMode ? 'rgba(255,255,255,0.04)' : '#F8FAFC', borderColor: cardBorder }]}>
-            <Text style={[styles.perkText, { color: textMain, fontSize: isCompactScreen ? 9.5 : 10.5 }]} numberOfLines={1}>🛡️ KYC Verified</Text>
+            <Text style={[styles.perkText, { color: textMain, fontSize: isCompactScreen ? 10 : 10.5 }]} numberOfLines={1}>OTP reset</Text>
           </View>
         </View>
       )}
@@ -548,7 +548,6 @@ const LoginScreen = ({ navigation, route }) => {
                     ref={phoneInputRef}
                     style={[styles.inputText, { color: textMain, fontSize: isCompactScreen ? 13.5 : 15 }]}
                     placeholder="10-digit number"
-                    placeholderTextColor={textSub}
                     keyboardType="phone-pad"
                     maxLength={15}
                     editable={!loading}
@@ -748,7 +747,7 @@ const LoginScreen = ({ navigation, route }) => {
                   </Text>
                   <View style={[styles.safeShieldPill, { paddingVertical: 2, paddingHorizontal: 6, marginTop: 3 }]}>
                     <ShieldCheck size={12} color={PURPLE} />
-                    <Text style={[styles.safeShieldText, { fontSize: isCompactScreen ? 9.5 : 10 }]}>Your data is safe with us</Text>
+                    <Text style={[styles.safeShieldText, { fontSize: isCompactScreen ? 10 : 10.5 }]}>Your data is safe with us</Text>
                   </View>
                 </View>
                 <Image
@@ -988,13 +987,12 @@ const LoginScreen = ({ navigation, route }) => {
             ]}>
               <View>
                 {/* OTP Input */}
-                <Text style={[styles.fieldLabel, { color: textSub, fontSize: isSmallScreen ? 9.5 : 10.5, marginBottom: isSmallScreen ? 3 : 8 }]}>VERIFICATION OTP</Text>
+                <Text style={[styles.fieldLabel, { color: textSub, fontSize: isSmallScreen ? 10 : 10.5, marginBottom: isSmallScreen ? 3 : 8 }]}>VERIFICATION OTP</Text>
                 <View style={[styles.inputContainer, { height: isSmallScreen ? 42 : (isTallScreen ? 52 : 48), marginBottom: isSmallScreen ? 6 : 14 }, { backgroundColor: inputBg, borderColor: focusedInput === 'resetOtp' ? PURPLE : inputBorder }]}>
                   <MessageSquare size={16} color={focusedInput === 'resetOtp' ? PURPLE : textSub} style={{ marginRight: 10 }} />
                   <TextInput
                     style={[styles.inputText, { color: textMain, letterSpacing: resetOtp.length > 0 ? 8 : 0, fontWeight: '800', fontSize: isSmallScreen ? 13.5 : 15 }]}
                     placeholder="4-digit OTP"
-                    placeholderTextColor={textSub}
                     keyboardType="phone-pad"
                     maxLength={4}
                     value={resetOtp}
@@ -1005,13 +1003,12 @@ const LoginScreen = ({ navigation, route }) => {
                 </View>
 
                 {/* New MPIN */}
-                <Text style={[styles.fieldLabel, { color: textSub, fontSize: isSmallScreen ? 9.5 : 10.5, marginBottom: isSmallScreen ? 3 : 8 }]}>NEW 4-DIGIT MPIN</Text>
+                <Text style={[styles.fieldLabel, { color: textSub, fontSize: isSmallScreen ? 10 : 10.5, marginBottom: isSmallScreen ? 3 : 8 }]}>NEW 4-DIGIT MPIN</Text>
                 <View style={[styles.inputContainer, { height: isSmallScreen ? 42 : (isTallScreen ? 52 : 48), marginBottom: isSmallScreen ? 6 : 14 }, { backgroundColor: inputBg, borderColor: focusedInput === 'newMpin' ? PURPLE : inputBorder }]}>
                   <Lock size={16} color={focusedInput === 'newMpin' ? PURPLE : textSub} style={{ marginRight: 10 }} />
                   <TextInput
                     style={[styles.inputText, { color: textMain, letterSpacing: newMpin.length > 0 ? 8 : 0, fontWeight: '800', fontSize: isSmallScreen ? 13.5 : 15 }]}
                     placeholder="New MPIN"
-                    placeholderTextColor={textSub}
                     keyboardType="number-pad"
                     maxLength={4}
                     secureTextEntry={!showNewMpin}
@@ -1026,13 +1023,12 @@ const LoginScreen = ({ navigation, route }) => {
                 </View>
 
                 {/* Confirm New MPIN */}
-                <Text style={[styles.fieldLabel, { color: textSub, fontSize: isSmallScreen ? 9.5 : 10.5, marginBottom: isSmallScreen ? 3 : 8 }]}>CONFIRM NEW MPIN</Text>
+                <Text style={[styles.fieldLabel, { color: textSub, fontSize: isSmallScreen ? 10 : 10.5, marginBottom: isSmallScreen ? 3 : 8 }]}>CONFIRM NEW MPIN</Text>
                 <View style={[styles.inputContainer, { height: isSmallScreen ? 42 : (isTallScreen ? 52 : 48), marginBottom: isSmallScreen ? 6 : 14 }, { backgroundColor: inputBg, borderColor: isResetMismatched ? '#EF4444' : isResetMatched ? '#10B981' : focusedInput === 'confirmMpin' ? PURPLE : inputBorder }]}>
                   <ShieldCheck size={16} color={isResetMismatched ? '#EF4444' : isResetMatched ? '#10B981' : focusedInput === 'confirmMpin' ? PURPLE : textSub} style={{ marginRight: 10 }} />
                   <TextInput
                     style={[styles.inputText, { color: textMain, letterSpacing: confirmNewMpin.length > 0 ? 8 : 0, fontWeight: '800', fontSize: isSmallScreen ? 13.5 : 15 }]}
                     placeholder="Re-enter MPIN"
-                    placeholderTextColor={textSub}
                     keyboardType="number-pad"
                     maxLength={4}
                     secureTextEntry={!showNewMpin}
@@ -1422,7 +1418,7 @@ const styles = StyleSheet.create({
   },
   otpOutlineBtn: {
     height: 48,
-    borderRadius: 14,
+    borderRadius: 16,
     borderWidth: 1.5,
     flexDirection: 'row',
     alignItems: 'center',
@@ -1573,7 +1569,7 @@ const styles = StyleSheet.create({
     lineHeight: 13,
   },
   trustSub: {
-    fontSize: 8.5,
+    fontSize: 10,
     fontWeight: '600',
     lineHeight: 11,
   },

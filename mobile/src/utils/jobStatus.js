@@ -22,11 +22,11 @@ export const workerCurrentJobHint = (job) => {
 /** Status pill on the customer's active-job card. */
 export const activeJobPillLabel = (job) => {
   switch (job?.status) {
-    case 'BROADCASTING': return '📡 LIVE RADAR';
-    case 'QUOTES_RECEIVED': return '💬 QUOTES';
+    case 'BROADCASTING': return 'LIVE RADAR';
+    case 'QUOTES_RECEIVED': return 'QUOTES';
     case 'ALLOCATED': return 'HIRED';
     case 'ARRIVING': return 'ON THE WAY';
-    case 'IN_PROGRESS': return '⚡ IN PROGRESS';
+    case 'IN_PROGRESS': return 'IN PROGRESS';
     case 'COMPLETED': return job.payment?.status === 'PENDING_VERIFICATION' ? 'VERIFYING' : 'PAY NOW';
     default: return 'ACTIVE';
   }

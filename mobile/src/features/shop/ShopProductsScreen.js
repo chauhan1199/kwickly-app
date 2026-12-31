@@ -1,12 +1,9 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { 
   View, 
-  Text, 
   StyleSheet, 
   ScrollView, 
-  TouchableOpacity, 
   StatusBar, 
-  TextInput, 
   Modal, 
   Alert, 
   Image, 
@@ -15,6 +12,10 @@ import {
   RefreshControl,
   KeyboardAvoidingView
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import IsoScene from '../../components/iso/IsoScene';
+import { TouchableOpacity } from '../../components/ui/Touchable';
+import { TextInput } from '../../components/ui/TextField';
 import { useTheme } from '../../context/ThemeContext';
 import { useNotifications } from '../../context/NotificationContext';
 import { useFocusEffect } from '@react-navigation/native';
@@ -27,7 +28,6 @@ import {
   Plus, 
   Edit3, 
   Trash2, 
-  Package, 
   Tag, 
   Layers,
   CheckCircle2,
@@ -68,6 +68,7 @@ const ShopProductsScreen = ({ navigation }) => {
   });
 
   const [products, setProducts] = useState([]);
+  const loadedRef = useRef(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [showUnitDropdown, setShowUnitDropdown] = useState(false);
@@ -81,7 +82,7 @@ const ShopProductsScreen = ({ navigation }) => {
 
   const fetchProducts = useCallback(async (isBackground = false) => {
     try {
-      if (!isBackground && products.length === 0) setLoading(true);
+      if (!isBackground && !loadedRef.current) setLoading(true);
       const res = await shopService.getShopProducts();
       if (res.data?.status === 'success') {
         const mapped = res.data.data.map((p, i) => {
@@ -107,6 +108,7 @@ const ShopProductsScreen = ({ navigation }) => {
           };
         });
         setProducts(mapped);
+        loadedRef.current = mapped.length > 0;
       }
     } catch (e) {
       Alert.alert('Error', 'Failed to load products');
@@ -114,12 +116,12 @@ const ShopProductsScreen = ({ navigation }) => {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [products.length]);
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
-      fetchProducts(products.length > 0);
-    }, [fetchProducts, products.length])
+      fetchProducts(loadedRef.current);
+    }, [fetchProducts])
   );
 
   const onRefresh = useCallback(async () => {
@@ -184,7 +186,7 @@ const ShopProductsScreen = ({ navigation }) => {
       'Choose how you want to upload product image',
       [
         {
-          text: '📷 Take Photo (Camera)',
+          text: 'Take Photo (Camera)',
           onPress: async () => {
             try {
               const hasPerm = await requestCameraPermission();
@@ -209,7 +211,7 @@ const ShopProductsScreen = ({ navigation }) => {
           },
         },
         {
-          text: '🖼️ Choose from Gallery',
+          text: 'Choose from Gallery',
           onPress: async () => {
             try {
               const result = await launchImageLibrary({
@@ -296,10 +298,10 @@ const ShopProductsScreen = ({ navigation }) => {
 
       if (modalMode === 'add') {
         await shopService.createProduct(payload);
-        Alert.alert('Success 🎉', 'New product added to catalog.');
+        Alert.alert('Success', 'New product added to catalog.');
       } else {
         await shopService.updateProduct(formData.id, payload);
-        Alert.alert('Success ✅', 'Product updated successfully.');
+        Alert.alert('Success', 'Product updated successfully.');
       }
 
       setIsModalVisible(false);
@@ -376,7 +378,7 @@ const ShopProductsScreen = ({ navigation }) => {
               style={styles.addBtnGradient}
             >
               <Plus size={20} color="#FFFFFF" />
-              <Text style={styles.addBtnText}>+ Add New Product</Text>
+              <Text style={styles.addBtnText}>Add New Product</Text>
             </LinearGradient>
           </TouchableOpacity>
 
@@ -385,8 +387,7 @@ const ShopProductsScreen = ({ navigation }) => {
             <Search size={18} color="#6C47FF" style={styles.searchIcon} />
             <TextInput 
               style={styles.searchInput}
-              placeholder="Search by product name, brand..."
-              placeholderTextColor={isDarkMode ? '#64748B' : '#94A3B8'}
+              placeholder="Search product or brand"
               value={searchQuery}
               onChangeText={setSearchQuery}
             />
@@ -425,11 +426,9 @@ const ShopProductsScreen = ({ navigation }) => {
             </View>
           ) : filteredProducts.length === 0 ? (
             <View style={styles.emptyState}>
-              <View style={styles.emptyIconBox}>
-                <Package size={36} color="#6C47FF" />
-              </View>
+              <IsoScene name="bag" size={170} pieces="coins" />
               <Text style={styles.emptyTitle}>No Products Found</Text>
-              <Text style={styles.emptyText}>Tap "+ Add New Product" to add items to your catalog.</Text>
+              <Text style={styles.emptyText}>Tap "Add New Product" to add items to your catalog.</Text>
             </View>
           ) : (
             <View style={styles.productsList}>
@@ -559,8 +558,7 @@ const ShopProductsScreen = ({ navigation }) => {
                 <TextInput 
                   style={styles.formInput} 
                   placeholder="e.g. Dettol Handwash Refill 750ml"
-                  placeholderTextColor={theme.colors.textDim}
-                  value={formData.name}
+                  translated value={formData.name}
                   onChangeText={(t) => setFormData({...formData, name: t})}
                 />
 
@@ -570,7 +568,6 @@ const ShopProductsScreen = ({ navigation }) => {
                     <TextInput 
                       style={styles.formInput} 
                       placeholder="e.g. Personal Care"
-                      placeholderTextColor={theme.colors.textDim}
                       value={formData.category}
                       onChangeText={(t) => setFormData({...formData, category: t})}
                     />
@@ -580,8 +577,7 @@ const ShopProductsScreen = ({ navigation }) => {
                     <TextInput 
                       style={styles.formInput} 
                       placeholder="e.g. Dettol"
-                      placeholderTextColor={theme.colors.textDim}
-                      value={formData.brand}
+                      translated value={formData.brand}
                       onChangeText={(t) => setFormData({...formData, brand: t})}
                     />
                   </View>
@@ -594,7 +590,6 @@ const ShopProductsScreen = ({ navigation }) => {
                       style={styles.formInput} 
                       placeholder="119"
                       keyboardType="numeric"
-                      placeholderTextColor={theme.colors.textDim}
                       value={formData.price}
                       onChangeText={(t) => setFormData({...formData, price: t.replace(/[^0-9.]/g, '')})}
                     />
@@ -605,7 +600,6 @@ const ShopProductsScreen = ({ navigation }) => {
                       style={styles.formInput} 
                       placeholder="50"
                       keyboardType="numeric"
-                      placeholderTextColor={theme.colors.textDim}
                       value={formData.stock}
                       onChangeText={(t) => setFormData({...formData, stock: t.replace(/[^0-9]/g, '')})}
                     />
@@ -619,7 +613,6 @@ const ShopProductsScreen = ({ navigation }) => {
                       style={styles.formInput} 
                       placeholder="1"
                       keyboardType="numeric"
-                      placeholderTextColor={theme.colors.textDim}
                       value={formData.minQty}
                       onChangeText={(t) => setFormData({...formData, minQty: t.replace(/[^0-9]/g, '')})}
                     />
@@ -669,14 +662,12 @@ const ShopProductsScreen = ({ navigation }) => {
                       <TextInput 
                         style={[styles.formInput, { flex: 1, marginBottom: 0, height: 42 }]} 
                         placeholder="Key (e.g. Size)"
-                        placeholderTextColor={theme.colors.textDim}
-                        value={attr.name}
+                        translated value={attr.name}
                         onChangeText={(t) => updateAttribute(index, 'name', t)}
                       />
                       <TextInput 
                         style={[styles.formInput, { flex: 1, marginBottom: 0, height: 42 }]} 
                         placeholder="Value (e.g. 750ml)"
-                        placeholderTextColor={theme.colors.textDim}
                         value={attr.value}
                         onChangeText={(t) => updateAttribute(index, 'value', t)}
                       />
@@ -695,7 +686,7 @@ const ShopProductsScreen = ({ navigation }) => {
                   {saving ? (
                     <ActivityIndicator color="#fff" size="small" />
                   ) : (
-                    <Text style={styles.primarySaveBtnText}>{modalMode === 'add' ? 'Save Product to Catalog ✅' : 'Update Product ✅'}</Text>
+                    <Text style={styles.primarySaveBtnText}>{modalMode === 'add' ? 'Save Product to Catalog' : 'Update Product'}</Text>
                   )}
                 </TouchableOpacity>
 
@@ -767,9 +758,9 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     alignItems: 'center',
   },
   iconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 36,
+    height: 36,
+    borderRadius: 11,
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
     justifyContent: 'center',
     alignItems: 'center',
@@ -791,7 +782,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   },
   badgeText: {
     color: '#FFF',
-    fontSize: 9,
+    fontSize: 10,
     fontWeight: '900',
   },
 
@@ -943,7 +934,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   },
   stockOverlayText: {
     color: '#fff',
-    fontSize: 9,
+    fontSize: 10,
     fontWeight: '800',
   },
   productDetails: {
@@ -1105,12 +1096,12 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   },
   formInput: {
     backgroundColor: isDarkMode ? '#1E293B' : '#F8FAFC',
-    borderRadius: 12,
+    borderRadius: 14,
     borderWidth: 1,
     borderColor: isDarkMode ? '#334155' : '#CBD5E1',
     paddingHorizontal: 14,
     paddingVertical: 10,
-    fontSize: 14,
+    fontSize: 15,
     color: theme.colors.text,
     marginBottom: 6,
   },

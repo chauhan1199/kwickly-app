@@ -15,6 +15,7 @@ jest.mock('../src/features/chat/ChatScreen', () => () => 'CHAT');
 jest.mock('../src/utils/deepLink', () => ({ watchDeepLinksWhileLoggedOut: () => () => {} }));
 
 const RootNavigator = require('../src/app/navigation/RootNavigator').default;
+const { ThemeProvider } = require('../src/context/ThemeContext');
 
 const render = async (overrides) => {
   mockAuth = {
@@ -22,7 +23,7 @@ const render = async (overrides) => {
     pendingDeepLink: null, clearPendingDeepLink: jest.fn(), ...overrides,
   };
   let r;
-  await ReactTestRenderer.act(async () => { r = ReactTestRenderer.create(<RootNavigator />); });
+  await ReactTestRenderer.act(async () => { r = ReactTestRenderer.create(<ThemeProvider><RootNavigator /></ThemeProvider>); });
   const text = JSON.stringify(r.toJSON());
   await ReactTestRenderer.act(async () => { r.unmount(); });
   // let react-navigation's InteractionManager handles settle before the suite ends

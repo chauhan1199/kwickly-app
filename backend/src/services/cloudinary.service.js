@@ -86,23 +86,49 @@ const deleteImage = async (publicId) => {
     }
 };
 
+/** True when any record other than `ownerDocId` still shows this image. */
+const isUsedElsewhere = async (publicId, ownerDocId) => {
+    const url = new RegExp(`/${publicId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\.|\\?|#|$)`);
+    const { Banner, Promotion } = require('../modules/promotion/promotion.model');
+    const kyc = [{ 'kyc.documents.url': url }, { 'kyc.documents.public_id': publicId }];
+    const checks = [
+        [require('../modules/customer/customer.model'), [{ profileImage: url }, ...kyc]],
+        [require('../modules/shop/shop.model'), [{ logoUrl: url }, { bannerUrl: url }, ...kyc]],
+        [require('../modules/product/product.model'), [{ imageUrl: url }]],
+        [require('../modules/category/category.model'), [{ imageUrl: url }, { 'subcategories.imageUrl': url }]],
+        [require('../modules/job/job.model'), [{ media: url }, { 'completionDetails.media': url }]],
+        [require('../modules/chat/message.model'), [{ mediaUrl: url }]],
+        [require('../modules/settings/settings.model'), [{ 'branding.logoUrl': url }, { 'branding.iconUrl': url }]],
+        [Banner, [{ imageUrl: url }]],
+        [Promotion, [{ imageUrl: url }]],
+    ];
+    const found = await Promise.all(checks.map(([Model, $or]) => Model.exists({ _id: { $ne: ownerDocId }, $or })));
+    return found.some(Boolean);
+};
+
 /**
  * Cleans up an old image from Cloudinary. Accepts a URL, public_id, or doc object.
  * @param {String|Object} imageRef - URL string, public_id string, or doc with .url/.public_id
+ * @param {String|ObjectId} [ownerDocId] - Record the image is being removed from. Users can save any
+ *   image link on their own profile, shop or product, so when this is given the file is kept if
+ *   another record also uses it. Otherwise anyone could delete someone else's picture.
  * @returns {Promise<void>}
  */
-const cleanupImage = async (imageRef) => {
+const cleanupImage = async (imageRef, ownerDocId) => {
     if (!imageRef) return;
-    if (typeof imageRef === 'object') {
-        // Doc object with .url or .public_id
-        if (imageRef.public_id) {
-            await deleteImage(imageRef.public_id);
-        } else if (imageRef.url) {
-            await deleteImage(extractPublicId(imageRef.url));
+    const publicId = typeof imageRef === 'object'
+        ? imageRef.public_id || extractPublicId(imageRef.url)
+        : extractPublicId(imageRef);
+    if (!publicId) return;
+    if (ownerDocId) {
+        try {
+            if (await isUsedElsewhere(publicId, ownerDocId)) return;
+        } catch (error) {
+            logger.error(`[Cloudinary Service] Kept ${publicId}, usage check failed: ${error.message}`);
+            return;
         }
-    } else if (typeof imageRef === 'string') {
-        await deleteImage(extractPublicId(imageRef));
     }
+    await deleteImage(publicId);
 };
 
 /**

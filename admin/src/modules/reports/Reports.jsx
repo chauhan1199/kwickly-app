@@ -110,7 +110,7 @@ export default function Reports() {
 
       <div className="content-section">
         {loading ? (
-          <div className="loading-spinner">Loading data...</div>
+          <div className="table-loading" role="status"><div className="spinner" />Loading data...</div>
         ) : (
           <div className="report-dashboard">
             {activeTab === 'revenue' && reportData && (
@@ -177,9 +177,9 @@ export default function Reports() {
               </div>
             )}
             
-            <div className="report-placeholder" style={{ height: 400, marginTop: 40, padding: 20, background: 'var(--surface)', borderRadius: 16 }}>
+            <div className="report-placeholder" style={{ marginTop: 40, padding: 20, background: 'var(--surface)', borderRadius: 16 }}>
               <h3 style={{ marginBottom: 20, fontSize: 16, fontWeight: 700 }}>{activeTab.charAt(0).toUpperCase() + activeTab.slice(1)} Trend</h3>
-              <ResponsiveContainer width="100%" height="100%">
+              <ResponsiveContainer width="100%" height={320}>
                 {activeTab === 'revenue' || activeTab === 'retention' ? (
                   <LineChart data={chartData}>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />

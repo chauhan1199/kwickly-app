@@ -32,9 +32,9 @@ public class SmsReceiver extends BroadcastReceiver {
             body.append(part.getMessageBody());
         }
         List<String> credits = new ArrayList<>();
-        for (StringBuilder body : bySender.values()) {
-            String text = body.toString();
-            if (Forwarder.isBankCredit(text)) credits.add(text);
+        for (Map.Entry<String, StringBuilder> sms : bySender.entrySet()) {
+            String text = sms.getValue().toString();
+            if (Forwarder.isBankSender(sms.getKey()) && Forwarder.isBankCredit(text)) credits.add(text);
         }
         if (credits.isEmpty()) return;
 

@@ -7,6 +7,7 @@ import ConfirmModal from '../../components/ConfirmModal'
 import Modal from '../../components/Modal'
 import Pagination from '../../components/Pagination'
 import EmptyState from '../../components/EmptyState'
+import { getImageUrl } from '../../services/api'
 import { TextInput, FormRow } from '../../components/FormInput'
 import Table from '../../components/common/Table'
 import Badge from '../../components/common/Badge'
@@ -278,7 +279,7 @@ export default function Jobs() {
         const fj = formatJob(j);
         return (
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <span style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: 12 }}>{fj.id}</span>
+            <span data-no-i18n style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: 12 }}>{fj.id}</span>
             <button className="copy-btn" onClick={(e) => { e.stopPropagation(); navigator.clipboard.writeText(j._id); showToast('Copied') }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--mid)', padding: 2 }}><Copy size={12} /></button>
           </div>
         );
@@ -448,7 +449,7 @@ export default function Jobs() {
               <div className="drawer-header">
                 <div>
                   <div style={{ fontWeight: 800, fontSize: 16 }}>Job Details</div>
-                  <div className="cell-muted">{fd.id}</div>
+                  <div className="cell-muted" data-no-i18n>{fd.id}</div>
                 </div>
                 <button className="modal-close" onClick={() => { setDetail(null); setImpersonateToken(null); }}>✕</button>
               </div>
@@ -482,8 +483,8 @@ export default function Jobs() {
                   {fd.cancelReason && <div className="detail-row"><span>Cancel Reason</span><strong>{fd.cancelReason}</strong></div>}
                   <div className="detail-row"><span>Customer → Worker Rating</span><strong>{fd.workerRating}</strong></div>
                   <div className="detail-row"><span>Worker → Customer Rating</span><strong>{fd.customerRating}</strong></div>
-                  {fd.arrivalOtp !== '—' && <div className="detail-row"><span>Arrival OTP</span><strong>{fd.arrivalOtp}</strong></div>}
-                  {fd.completionOtp !== '—' && <div className="detail-row"><span>Completion OTP</span><strong>{fd.completionOtp}</strong></div>}
+                  {fd.arrivalOtp !== '—' && <div className="detail-row"><span>Arrival OTP</span><strong data-no-i18n>{fd.arrivalOtp}</strong></div>}
+                  {fd.completionOtp !== '—' && <div className="detail-row"><span>Completion OTP</span><strong data-no-i18n>{fd.completionOtp}</strong></div>}
                 </div>
 
                 {/* Direct-UPI payment waiting for the admin to confirm the bank credit */}
@@ -519,7 +520,7 @@ export default function Jobs() {
                     <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--mid)', textTransform: 'uppercase', letterSpacing: '0.5px', marginTop: 16, marginBottom: 8 }}>Job Images</div>
                     <div style={{ display: 'flex', gap: 10, overflowX: 'auto', paddingBottom: 8 }}>
                       {fd.media.map((m, i) => (
-                        <a key={i} href={m} target="_blank" rel="noopener noreferrer">
+                        <a key={i} href={getImageUrl(m)} target="_blank" rel="noopener noreferrer">
                           <img src={m} alt="Job Media" style={{ width: 80, height: 80, objectFit: 'cover', borderRadius: 8, border: '1px solid var(--border)' }} />
                         </a>
                       ))}
@@ -535,7 +536,7 @@ export default function Jobs() {
                       {fd.completionMedia && fd.completionMedia.length > 0 && (
                         <div style={{ display: 'flex', gap: 10, overflowX: 'auto', paddingBottom: 4 }}>
                           {fd.completionMedia.map((m, i) => (
-                            <a key={i} href={m} target="_blank" rel="noopener noreferrer">
+                            <a key={i} href={getImageUrl(m)} target="_blank" rel="noopener noreferrer">
                               <img src={m} alt="Completion Media" style={{ width: 80, height: 80, objectFit: 'cover', borderRadius: 8, border: '1px solid var(--border)' }} />
                             </a>
                           ))}

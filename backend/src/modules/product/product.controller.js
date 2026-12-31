@@ -198,7 +198,7 @@ exports.updateProduct = catchAsync(async (req, res) => {
         const { url } = await uploadImage(req.file.buffer, 'kwickly/products');
         updateData.imageUrl = url;
         if (existing?.imageUrl && existing.imageUrl !== url) {
-            cleanupImage(existing.imageUrl);
+            cleanupImage(existing.imageUrl, existing._id);
         }
     } else if (req.body.imageBase64) {
         const decoded = decodeSafeBase64Image(req.body.imageBase64);
@@ -206,7 +206,7 @@ exports.updateProduct = catchAsync(async (req, res) => {
         const { url } = await uploadImage(decoded.buffer, 'kwickly/products');
         updateData.imageUrl = url;
         if (existing?.imageUrl && existing.imageUrl !== url) {
-            cleanupImage(existing.imageUrl);
+            cleanupImage(existing.imageUrl, existing._id);
         }
     }
     delete updateData.imageBase64;
@@ -265,7 +265,7 @@ exports.deleteProduct = catchAsync(async (req, res) => {
     if (!product) return errorResponse(res, 'Product not found', StatusCodes.NOT_FOUND);
 
     if (product.imageUrl) {
-        cleanupImage(product.imageUrl);
+        cleanupImage(product.imageUrl, product._id);
     }
 
     // Log admin activity notification

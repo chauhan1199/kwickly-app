@@ -4,18 +4,20 @@ import {
   View,
   StyleSheet,
   SafeAreaView,
-  Text,
-  TouchableOpacity,
   StatusBar,
   Linking,
   Platform,
   Alert
 } from 'react-native';
-import { WebView } from 'react-native-webview';
+import { Text } from '../../components/ui/Text';
+import { formatMinutes } from '../../utils/helpers';
+import { TouchableOpacity } from '../../components/ui/Touchable';
+import MapWebView from '../../components/map/MapWebView';
+import { buildTrackingMapHtml } from '../../components/map/mapHtml';
 import { useTheme } from '../../context/ThemeContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../context/AuthContext';
-import { Phone, MessageCircle, Navigation } from 'lucide-react-native';
+import { ChevronLeft, Phone, MessageCircle, Navigation } from 'lucide-react-native';
 import { jobService } from '../../services/jobService';
 import { distanceKm, estimateEtaMinutes, formatDistance } from '../../utils/geo';
 import { getCurrentPosition, requestLocationPermission, watchCurrentPosition } from '../../utils/currentLocation';
@@ -37,7 +39,7 @@ const WorkerNavigateJobScreen = ({ route, navigation }) => {
 
   useEffect(() => {
     const loadedJob = currentJobRef.current;
-    if (targetJobId && (!loadedJob || !loadedJob.location?.coordinates)) {
+    if (targetJobId && (!loadedJob || !loadedJob.location?.coordinates || !loadedJob.customerId?._id)) {
       jobService.getJobById(targetJobId).then(res => {
         if (res.data?.data) setCurrentJob(res.data.data);
       }).catch(() => {});
@@ -129,64 +131,10 @@ const WorkerNavigateJobScreen = ({ route, navigation }) => {
   }, [targetJobId, job?.status]);
 
   // Built once per job pin; the worker pin is moved via window.setWorker so updates don't reload the map
-  const mapHTML = useMemo(() => !hasJobCoords ? null : `
-    <!DOCTYPE html>
-    <html>
-    <head>
-      <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-      <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
-      <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-      <style>
-        body { padding: 0; margin: 0; }
-        html, body, #map { height: 100%; width: 100%; }
-      </style>
-    </head>
-    <body>
-      <div id="map"></div>
-      <script>
-        const map = L.map('map', { zoomControl: false }).setView([${jobLat}, ${jobLng}], 14);
-        map.attributionControl.setPrefix(false);
-
-        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          maxZoom: 19,
-          attribution: '&copy; OpenStreetMap contributors'
-        }).addTo(map);
-
-        setTimeout(function() { map.invalidateSize(); }, 200);
-
-        const jobIcon = L.divIcon({
-          html: '<div style="background-color: #ef4444; width: 22px; height: 22px; border-radius: 11px; border: 2.5px solid white; box-shadow: 0 2px 6px rgba(0,0,0,0.4); display: flex; align-items: center; justify-content: center; font-size: 11px;">🏠</div>',
-          className: '', iconSize: [22, 22], iconAnchor: [11, 11]
-        });
-        const workerIcon = L.divIcon({
-          html: '<div style="background-color: #6C47FF; width: 24px; height: 24px; border-radius: 12px; border: 2.5px solid white; box-shadow: 0 2px 6px rgba(0,0,0,0.4); display: flex; align-items: center; justify-content: center; font-size: 12px;">🛵</div>',
-          className: '', iconSize: [24, 24], iconAnchor: [12, 12]
-        });
-
-        const jobMarker = L.marker([${jobLat}, ${jobLng}], {icon: jobIcon}).addTo(map).bindPopup("<b>Customer Address</b>");
-        jobMarker.openPopup();
-
-        let workerMarker = null;
-        let routeLine = null;
-        window.setWorker = function(wLat, wLng) {
-          if (workerMarker) {
-            workerMarker.setLatLng([wLat, wLng]);
-            routeLine.setLatLngs([[wLat, wLng], [${jobLat}, ${jobLng}]]);
-            return;
-          }
-          workerMarker = L.marker([wLat, wLng], {icon: workerIcon}).addTo(map).bindPopup("<b>Your Location</b>").openPopup();
-          routeLine = L.polyline([[wLat, wLng], [${jobLat}, ${jobLng}]], {
-            color: '#6C47FF',
-            weight: 4,
-            opacity: 0.85,
-            dashArray: '6, 8'
-          }).addTo(map);
-          map.fitBounds(L.latLngBounds([[${jobLat}, ${jobLng}], [wLat, wLng]]), { padding: [40, 40], maxZoom: 16 });
-        };
-      </script>
-    </body>
-    </html>
-  `, [hasJobCoords, jobLat, jobLng]);
+  const mapHTML = useMemo(
+    () => (hasJobCoords ? buildTrackingMapHtml({ dest: { lat: jobLat, lng: jobLng }, dark: isDarkMode }) : null),
+    [hasJobCoords, jobLat, jobLng, isDarkMode]
+  );
 
   const webViewRef = useRef(null);
   const pushWorkerToMap = useCallback(() => {
@@ -201,7 +149,7 @@ const WorkerNavigateJobScreen = ({ route, navigation }) => {
       
       <View style={styles.appBar}>
         <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-          <Text style={styles.backBtnText}>‹</Text>
+          <ChevronLeft size={22} color={theme.colors.text} />
         </TouchableOpacity>
         <View style={{ flex: 1, marginLeft: 12 }}>
           <Text style={styles.appBarTitle}>Navigate to Job</Text>
@@ -214,10 +162,10 @@ const WorkerNavigateJobScreen = ({ route, navigation }) => {
         {/* Map */}
         <View style={styles.mapContainer}>
           {mapHTML ? (
-            <WebView
+            <MapWebView
               ref={webViewRef}
-              source={{ html: mapHTML, baseUrl: 'https://kwickly.app/' }}
-              style={{ flex: 1, backgroundColor: 'transparent' }}
+              html={mapHTML}
+              dark={isDarkMode}
               onLoadEnd={pushWorkerToMap}
             />
           ) : (
@@ -226,19 +174,19 @@ const WorkerNavigateJobScreen = ({ route, navigation }) => {
             </View>
           )}
           <View style={styles.etaBadge}>
-            <Text style={styles.etaText}>{eta ? `🚗 ${eta} min - ${distance}` : (hasJobCoords ? '📍 Getting your location…' : '📍 Destination unavailable')}</Text>
+            <Text style={styles.etaText}>{eta ? `${formatMinutes(eta)} · ${distance}` : (hasJobCoords ? 'Getting your location…' : 'Destination unavailable')}</Text>
           </View>
         </View>
 
         {/* Customer Info Box */}
         <View style={styles.customerBox}>
           <View style={styles.avatar}>
-            <Text style={styles.avatarText}>{job?.customerId?.name?.[0] || 'C'}</Text>
+            <Text initial style={styles.avatarText}>{job?.customerId?.name || 'C'}</Text>
           </View>
           <View style={styles.customerInfo}>
-            <Text style={styles.customerName}>{job?.customerId?.name || 'Customer'}</Text>
+            <Text style={styles.customerName} numberOfLines={2}>{job?.customerId?.name || 'Customer'}</Text>
             <Text style={styles.customerLocation} numberOfLines={1}>
-              📍 {typeof job?.addressDetails === 'string' ? job.addressDetails : (job?.addressDetails?.fullAddress || job?.addressDetails?.address || job?.addressDetails?.city || 'Customer Location')}
+              {typeof job?.addressDetails === 'string' ? job.addressDetails : (job?.addressDetails?.fullAddress || job?.addressDetails?.address || job?.addressDetails?.city || 'Customer Location')}
             </Text>
           </View>
           <View style={styles.contactActions}>
@@ -255,8 +203,22 @@ const WorkerNavigateJobScreen = ({ route, navigation }) => {
             >
               <Phone size={18} color="#ef4444" />
             </TouchableOpacity>
+            {job?.customerId?._id ? (
+              <TouchableOpacity
+                style={[styles.iconBtn, { backgroundColor: theme.colors.primaryLight }]}
+                accessibilityLabel="Chat with customer"
+                onPress={() => navigation.navigate('Chat', {
+                  jobId: targetJobId,
+                  partnerId: job.customerId._id,
+                  partnerName: job.customerId.name || 'Customer',
+                  partnerRole: 'Customer',
+                })}
+              >
+                <MessageCircle size={18} color={theme.colors.primary} />
+              </TouchableOpacity>
+            ) : null}
             <TouchableOpacity
-              style={[styles.iconBtn, { marginLeft: 8, backgroundColor: '#eff6ff' }]}
+              style={[styles.iconBtn, { backgroundColor: isDarkMode ? 'rgba(59, 130, 246, 0.18)' : '#eff6ff' }]}
               onPress={() => {
                 if (jobLat && jobLng) {
                   Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${jobLat},${jobLng}`);
@@ -313,14 +275,13 @@ const createStyles = (theme, isDarkMode, safeTop = 16) => StyleSheet.create({
   },
   backBtn: {
     width: 36, height: 36, justifyContent: 'center', alignItems: 'center',
-    borderRadius: 18, backgroundColor: isDarkMode ? theme.colors.surface : '#f1f5f9',
+    borderRadius: 11, backgroundColor: isDarkMode ? theme.colors.surface : '#f1f5f9',
   },
-  backBtnText: { fontSize: 24, color: theme.colors.text, lineHeight: 28 },
   appBarTitle: { fontSize: 20, fontWeight: '800', color: theme.colors.text },
   appBarSub: { fontSize: 13, color: theme.colors.textDim },
   scrollContent: { paddingHorizontal: 20, paddingTop: 10 },
   mapContainer: {
-    height: 200, backgroundColor: '#DBEAFE', borderRadius: 24,
+    height: 300, backgroundColor: isDarkMode ? 'rgba(59, 130, 246, 0.18)' : '#DBEAFE', borderRadius: 24,
     marginBottom: 20, overflow: 'hidden', position: 'relative'
   },
   mapLine: {
@@ -334,26 +295,26 @@ const createStyles = (theme, isDarkMode, safeTop = 16) => StyleSheet.create({
   },
   etaBadge: {
     position: 'absolute', bottom: 16, left: 16,
-    backgroundColor: 'white', paddingHorizontal: 12, paddingVertical: 6,
+    backgroundColor: isDarkMode ? 'rgba(20, 27, 44, 0.92)' : 'white', paddingHorizontal: 12, paddingVertical: 6,
     borderRadius: 20, shadowColor: '#000', shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1, shadowRadius: 4, elevation: 2
   },
-  etaText: { fontSize: 12, fontWeight: '700', color: '#1E293B' },
+  etaText: { fontSize: 12, fontWeight: '700', color: isDarkMode ? '#F8FAFC' : '#1E293B' },
   customerBox: {
     flexDirection: 'row', alignItems: 'center', backgroundColor: theme.colors.surface,
-    padding: 16, borderRadius: 20, borderWidth: 1, borderColor: theme.colors.border, marginBottom: 20
+    padding: 14, borderRadius: 20, borderWidth: 1, borderColor: theme.colors.border, marginBottom: 20
   },
   avatar: {
-    width: 48, height: 48, borderRadius: 24, backgroundColor: '#0ea5e9',
+    width: 44, height: 44, borderRadius: 22, backgroundColor: '#0ea5e9',
     justifyContent: 'center', alignItems: 'center'
   },
   avatarText: { color: 'white', fontSize: 20, fontWeight: '800' },
-  customerInfo: { flex: 1, marginLeft: 16 },
-  customerName: { fontSize: 18, fontWeight: '800', color: theme.colors.text },
+  customerInfo: { flex: 1, marginHorizontal: 10 },
+  customerName: { fontSize: 16, fontWeight: '800', color: theme.colors.text },
   customerLocation: { fontSize: 13, color: theme.colors.textDim, marginTop: 2 },
-  contactActions: { flexDirection: 'row', gap: 10 },
+  contactActions: { flexDirection: 'row', gap: 6 },
   iconBtn: {
-    width: 40, height: 40, borderRadius: 20, backgroundColor: '#fee2e2',
+    width: 38, height: 38, borderRadius: 12, backgroundColor: isDarkMode ? 'rgba(239, 68, 68, 0.16)' : '#fee2e2',
     justifyContent: 'center', alignItems: 'center'
   },
   pricingBox: {
@@ -369,9 +330,9 @@ const createStyles = (theme, isDarkMode, safeTop = 16) => StyleSheet.create({
   earningLabel: { fontSize: 16, fontWeight: '800', color: theme.colors.text },
   earningVal: { fontSize: 20, fontWeight: '800', color: theme.colors.primary },
   actionBtn: {
-    backgroundColor: theme.colors.primary, borderRadius: 12, paddingVertical: 16, alignItems: 'center'
+    backgroundColor: theme.colors.primary, borderRadius: 16, paddingVertical: 16, alignItems: 'center'
   },
-  actionBtnText: { color: '#001016', fontSize: 16, fontWeight: '800' },
+  actionBtnText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
   
   
   tabText: { fontSize: 11, fontWeight: '600', color: theme.colors.textDim }

@@ -1,17 +1,20 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { 
   View, 
-  Text, 
   StyleSheet, 
   SafeAreaView, 
   FlatList, 
-  TouchableOpacity, 
   StatusBar,
-  ActivityIndicator
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import { formatDate, countOf } from '../../utils/helpers';
+import IsoIcon from '../../components/iso/IsoIcon';
+import IsoScene from '../../components/iso/IsoScene';
+import { TouchableOpacity } from '../../components/ui/Touchable';
+import { SkeletonList } from '../../components/ui/Skeleton';
 import { useTheme } from '../../context/ThemeContext';
 import { Alert } from 'react-native';
-import { Package } from 'lucide-react-native';
+import { } from 'lucide-react-native';
 import { shopService } from '../../services/shopService';
 import AppBar from '../../components/AppBar';
 import LinearGradient from 'react-native-linear-gradient';
@@ -55,6 +58,7 @@ const CustomerShopOrdersScreen = ({ navigation }) => {
 
   const renderOrderItem = ({ item }) => {
     const isActive = ['NEW', 'CONFIRMED', 'PACKING', 'OUT_FOR_DELIVERY'].includes(item.status);
+    const isCancelled = item.status === 'CANCELLED';
     return (
       <TouchableOpacity 
         style={styles.orderCard} 
@@ -62,21 +66,21 @@ const CustomerShopOrdersScreen = ({ navigation }) => {
       >
         <View style={styles.orderHeader}>
           <View style={styles.shopBox}>
-            <Text style={{ fontSize: 20 }}>🏪</Text>
+            <IsoIcon name="shop" size={32} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.shopName}>{item.shopId?.name || 'Shop'}</Text>
-            <Text style={styles.orderDate}>{new Date(item.createdAt).toLocaleDateString()}</Text>
+            <Text style={styles.orderDate}>{formatDate(item.createdAt)}</Text>
           </View>
-          <View style={[styles.statusBadge, { backgroundColor: isActive ? '#fef3c7' : '#d1fae5' }]}>
-            <Text style={[styles.statusText, { color: isActive ? '#d97706' : '#059669' }]}>
+          <View style={[styles.statusBadge, { backgroundColor: isActive ? '#fef3c7' : isCancelled ? '#fee2e2' : '#d1fae5' }]}>
+            <Text style={[styles.statusText, { color: isActive ? '#d97706' : isCancelled ? '#dc2626' : '#059669' }]}>
               {item.status}
             </Text>
           </View>
         </View>
         
         <View style={styles.orderDetails}>
-          <Text style={styles.itemCount}>{item.items?.length || 0} items</Text>
+          <Text style={styles.itemCount}>{countOf(item.items?.length || 0, 'item')}</Text>
           <Text style={styles.orderTotal}>₹{item.total}</Text>
         </View>
       </TouchableOpacity>
@@ -113,17 +117,15 @@ const CustomerShopOrdersScreen = ({ navigation }) => {
           value={searchQuery}
           onChangeText={setSearchQuery}
           theme={theme}
-          placeholder="Search orders, shops..."
+          placeholder="Search orders or shops"
         />
       </View>
 
       {loading ? (
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color={theme.colors.primary} />
-        </View>
+        <SkeletonList />
       ) : orders.length === 0 ? (
         <View style={styles.center}>
-          <Package size={64} color={theme.colors.textDim} />
+          <IsoScene name="parcel" size={180} pieces="cubes" />
           <Text style={styles.emptyTitle}>No orders yet</Text>
           <Text style={styles.emptySub}>You haven't placed any orders from shops.</Text>
         </View>

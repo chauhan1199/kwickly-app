@@ -1,13 +1,10 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   ScrollView,
-  TouchableOpacity,
   Pressable,
   Switch,
-  TextInput,
   Image,
   Alert,
   ActivityIndicator,
@@ -17,6 +14,13 @@ import {
   Share,
   StatusBar,
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import { LanguageRow } from '../../components/LanguageSwitch';
+import { Stagger } from '../../components/ui/Reveal';
+import IsoIcon from '../../components/iso/IsoIcon';
+import { TouchableOpacity } from '../../components/ui/Touchable';
+import { SkeletonList } from '../../components/ui/Skeleton';
+import { TextInput } from '../../components/ui/TextField';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
@@ -29,29 +33,21 @@ import LinearGradient from 'react-native-linear-gradient';
 import {
   Store,
   Clock,
-  Truck,
-  ShieldCheck,
-  CreditCard,
-  BarChart2,
   Trash2,
-  LogOut,
   ChevronRight,
   MapPin,
   Camera,
   X,
   Eye,
-  Download,
   Share2,
-  Sun,
-  Moon,
   Bell,
-  MessageCircle,
   CheckCircle2,
   AlertCircle,
   FileText,
   UploadCloud,
   Layers,
 } from 'lucide-react-native';
+import { tr } from '../../i18n';
 
 /* ─────────────────────────────────────────────────────────────
    BOTTOM SHEET MODAL COMPONENT
@@ -109,13 +105,13 @@ const BottomSheetModal = ({ visible, onClose, title, children }) => {
 };
 
 const KYC_PRESETS = [
-  { key: 'GST_CERTIFICATE', label: 'GST Registration Certificate', shortLabel: 'GST Certificate', icon: '🏛️', category: 'Tax & GST' },
-  { key: 'SHOP_LICENSE', label: 'Shop & Establishment License (Gumasta)', shortLabel: 'Gumasta License', icon: '📜', category: 'Shop License' },
-  { key: 'FSSAI_LICENSE', label: 'FSSAI Food License', shortLabel: 'FSSAI License', icon: '🍲', category: 'Food Safety' },
-  { key: 'PAN_CARD', label: 'Business PAN Card', shortLabel: 'PAN Card', icon: '💳', category: 'Identity & Tax' },
-  { key: 'AADHAAR_CARD', label: 'Owner Aadhaar Card', shortLabel: 'Aadhaar Card', icon: '🆔', category: 'Owner Identity' },
-  { key: 'TRADE_LICENSE', label: 'Trade / Municipal License', shortLabel: 'Trade License', icon: '📑', category: 'Business Permit' },
-  { key: 'OTHER', label: 'Other Business Document', shortLabel: 'Other Document', icon: '📄', category: 'Supporting Doc' },
+  { key: 'GST_CERTIFICATE', label: 'GST Registration Certificate', shortLabel: 'GST Certificate', icon: 'bank', category: 'Tax & GST' },
+  { key: 'SHOP_LICENSE', label: 'Shop & Establishment License (Gumasta)', shortLabel: 'Gumasta License', icon: 'shop', category: 'Shop License' },
+  { key: 'FSSAI_LICENSE', label: 'FSSAI Food License', shortLabel: 'FSSAI License', icon: 'bag', category: 'Food Safety' },
+  { key: 'PAN_CARD', label: 'Business PAN Card', shortLabel: 'PAN Card', icon: 'card', category: 'Identity & Tax' },
+  { key: 'AADHAAR_CARD', label: 'Owner Aadhaar Card', shortLabel: 'Aadhaar Card', icon: 'user', category: 'Owner Identity' },
+  { key: 'TRADE_LICENSE', label: 'Trade / Municipal License', shortLabel: 'Trade License', icon: 'calendar', category: 'Business Permit' },
+  { key: 'OTHER', label: 'Other Business Document', shortLabel: 'Other Document', icon: 'doc', category: 'Supporting Doc' },
 ];
 
 /* ═════════════════════════════════════════════════════════════
@@ -312,7 +308,7 @@ const ShopSettingsScreen = ({ navigation }) => {
       'Choose an option to upload shop logo',
       [
         {
-          text: '📷 Take Photo (Camera)',
+          text: 'Take Photo (Camera)',
           onPress: async () => {
             try {
               const hasPerm = await requestCameraPermission();
@@ -328,7 +324,7 @@ const ShopSettingsScreen = ({ navigation }) => {
           },
         },
         {
-          text: '🖼️ Choose from Gallery',
+          text: 'Choose from Gallery',
           onPress: async () => {
             try {
               const r = await launchImageLibrary({ mediaType: 'photo', quality: 0.8, includeBase64: true });
@@ -362,7 +358,7 @@ const ShopSettingsScreen = ({ navigation }) => {
       }
       setDetailsOpen(false);
       loadShop();
-      Alert.alert('Success 🎉', 'Shop details updated successfully');
+      Alert.alert('Success', 'Shop details updated successfully');
     } catch {
       Alert.alert('Error', 'Failed to update shop details');
     } finally {
@@ -376,7 +372,7 @@ const ShopSettingsScreen = ({ navigation }) => {
       await shopService.updateMyShop({ businessHours: editHours });
       setHoursOpen(false);
       loadShop();
-      Alert.alert('Success ✅', 'Business operating hours updated');
+      Alert.alert('Success', 'Business operating hours updated');
     } catch {
       Alert.alert('Error', 'Failed to update business hours');
     } finally {
@@ -391,7 +387,7 @@ const ShopSettingsScreen = ({ navigation }) => {
       'Select source for document photo',
       [
         {
-          text: '📷 Take Photo',
+          text: 'Take Photo',
           onPress: async () => {
             try {
               const hasPerm = await requestCameraPermission();
@@ -410,7 +406,7 @@ const ShopSettingsScreen = ({ navigation }) => {
           }
         },
         {
-          text: '🖼️ Choose from Gallery',
+          text: 'Choose from Gallery',
           onPress: async () => {
             try {
               const r = await launchImageLibrary({ mediaType: 'photo', quality: 0.8, includeBase64: true });
@@ -445,7 +441,7 @@ const ShopSettingsScreen = ({ navigation }) => {
         documentBase64: newDoc.base64 ? `data:${newDoc.type || 'image/jpeg'};base64,${newDoc.base64}` : undefined,
       };
       await shopService.uploadKycDocument(payload);
-      Alert.alert('Success 🎉', `"${newDoc.name}" submitted for verification.`);
+      Alert.alert('Success', `"${newDoc.name}" submitted for verification.`);
       setShowDocForm(false);
       setNewDoc({ name: 'GST Registration Certificate', docType: 'GST_CERTIFICATE', type: '', uri: null, base64: null });
       loadShop();
@@ -505,7 +501,7 @@ const ShopSettingsScreen = ({ navigation }) => {
       setNewPayout({ id: null, type: 'BANK', name: '', accountNumber: '', ifscCode: '', upiId: '' });
       setShowPayoutForm(false);
       loadShop();
-      Alert.alert('Success ✅', 'Payout method saved successfully');
+      Alert.alert('Success', 'Payout method saved successfully');
     } catch (e) {
       Alert.alert('Error', e?.response?.data?.message || 'Failed to save payout method');
     } finally {
@@ -542,7 +538,7 @@ const ShopSettingsScreen = ({ navigation }) => {
 
   const deleteShop = () => {
     Alert.alert(
-      '⚠️ Delete Shop',
+      'Delete Shop',
       'This will permanently delete your store, catalog items, and order history. This action CANNOT be undone.',
       [
         { text: 'Cancel', style: 'cancel' },
@@ -564,15 +560,15 @@ const ShopSettingsScreen = ({ navigation }) => {
 
   const shareAnalyticsReport = async () => {
     try {
-      const reportText = `📊 *Kwickly Store Analytics Report*\n` +
-        `🏪 *Store:* ${shop?.name || 'My Shop'}\n` +
-        `📅 *Period:* ${analyticsFilter === 'ALL' ? 'All Time' : analyticsFilter === 'WEEK' ? 'This Week' : 'This Month'}\n\n` +
-        `💰 *Revenue:* ₹${analyticsData.revenue.toLocaleString('en-IN')}\n` +
-        `📦 *Total Orders:* ${analyticsData.orders}\n` +
-        `⭐ *Store Rating:* ${analyticsData.rating > 0 ? `${analyticsData.rating.toFixed(1)} ★` : 'No ratings yet'}\n` +
-        `🔄 *Repeat Customer Rate:* ${analyticsData.repeatRate}\n\n` +
-        `🔥 *Top Selling Products:*\n` +
-        analyticsData.topProducts.map((p, i) => `${i + 1}. ${p.name} (${p.percent})`).join('\n');
+      const reportText = `📊 *${tr('Kwickly Store Analytics Report')}*\n` +
+        `🏪 *${tr('Store')}:* ${tr(shop?.name || 'My Shop')}\n` +
+        `📅 *${tr('Period')}:* ${tr(analyticsFilter === 'ALL' ? 'All Time' : analyticsFilter === 'WEEK' ? 'This Week' : 'This Month')}\n\n` +
+        `💰 *${tr('Revenue')}:* ${tr(`₹${analyticsData.revenue.toLocaleString('en-IN')}`)}\n` +
+        `📦 *${tr('Total Orders')}:* ${tr(String(analyticsData.orders))}\n` +
+        `⭐ *${tr('Store Rating')}:* ${tr(analyticsData.rating > 0 ? `${analyticsData.rating.toFixed(1)} ★` : 'No ratings yet')}\n` +
+        `🔄 *${tr('Repeat Customer Rate')}:* ${tr(String(analyticsData.repeatRate))}\n\n` +
+        `🔥 *${tr('Top Selling Products')}:*\n` +
+        analyticsData.topProducts.map((p, i) => `${tr(String(i + 1))}. ${tr(p.name)} (${tr(String(p.percent))})`).join('\n');
 
       await Share.share({ message: reportText });
     } catch (e) {}
@@ -620,6 +616,7 @@ const ShopSettingsScreen = ({ navigation }) => {
       <View style={{ flex: 1, backgroundColor: isDarkMode ? '#0B1120' : '#F8FAFC' }}>
 
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 16 }}>
+          <Stagger>
 
           {/* Profile Card */}
           <View style={s.card}>
@@ -642,7 +639,7 @@ const ShopSettingsScreen = ({ navigation }) => {
                     {shop?.address || 'Address not configured'}
                   </Text>
                 </View>
-                <Text style={[s.shopSub, { marginTop: 3 }]}>📞 {shop?.phone || shop?.ownerId?.phone || 'Phone not set'}  ·  {shop?.totalOrders ?? 0} orders</Text>
+                <Text style={[s.shopSub, { marginTop: 3 }]}>{shop?.phone || shop?.ownerId?.phone || 'Phone not set'}  ·  {shop?.totalOrders ?? 0} orders</Text>
               </View>
             </View>
 
@@ -672,17 +669,17 @@ const ShopSettingsScreen = ({ navigation }) => {
           <Text style={s.sectionHeaderTitle}>Store Management</Text>
           <View style={s.menuCard}>
             {[
-              { icon: Store,       color: '#6C47FF', title: 'Shop Details & Address', sub: shop?.address || 'Name, description, map location', onPress: () => setDetailsOpen(true) },
-              { icon: Clock,       color: '#7C3AED', title: 'Business Hours',        sub: shop?.businessHours?.monFri || '9:00 AM – 10:00 PM', onPress: () => setHoursOpen(true) },
-              { icon: Truck,       color: '#8B5CF6', title: 'Delivery Configuration', sub: 'Radius, delivery fees, time slots', onPress: () => navigation.navigate('ShopDeliveryConfig') },
-            ].map(({ icon: Icon, color, title, sub, onPress }, i, arr) => (
+              { iso: 'shop',     color: '#6C47FF', title: 'Shop Details & Address', sub: shop?.address || 'Name, description, map location', onPress: () => setDetailsOpen(true) },
+              { iso: 'clock',    color: '#7C3AED', title: 'Business Hours',        sub: shop?.businessHours?.monFri || '9:00 AM – 10:00 PM', onPress: () => setHoursOpen(true) },
+              { iso: 'truck',    color: '#8B5CF6', title: 'Delivery Configuration', sub: 'Radius, delivery fees, time slots', onPress: () => navigation.navigate('ShopDeliveryConfig') },
+            ].map(({ iso, color, title, sub, onPress }, i, arr) => (
               <Pressable
                 key={title}
                 style={({ pressed }) => [s.menuItem, pressed && { opacity: 0.65 }, i === arr.length - 1 && { borderBottomWidth: 0 }]}
                 onPress={onPress}
               >
                 <View style={[s.menuIcon, { backgroundColor: color + '18' }]}>
-                  <Icon size={19} color={color} />
+                  <IsoIcon name={iso} size={28} />
                 </View>
                 <View style={{ flex: 1, marginLeft: 14 }}>
                   <Text style={s.menuTitle}>{title}</Text>
@@ -697,17 +694,17 @@ const ShopSettingsScreen = ({ navigation }) => {
           <Text style={s.sectionHeaderTitle}>Finance & Verification</Text>
           <View style={s.menuCard}>
             {[
-              { icon: CreditCard,  color: '#059669', title: 'Payout Bank & UPI',      sub: accounts.length ? `${accounts.length} active payout method(s)` : 'Add Bank or UPI for withdrawals', onPress: () => setPayoutOpen(true) },
-              { icon: ShieldCheck, color: '#9333EA', title: 'KYC & Documents',        sub: `Status: ${shop?.kyc?.status || 'PENDING'} (${shop?.kyc?.documents?.length || 0} uploaded)`, onPress: () => setKycOpen(true) },
-              { icon: BarChart2,   color: '#0284C7', title: 'Live Shop Analytics',     sub: 'Live revenue, order volume, repeat rate', onPress: () => setAnalyticsOpen(true) },
-            ].map(({ icon: Icon, color, title, sub, onPress }, i, arr) => (
+              { iso: 'bank',     color: '#059669', title: 'Payout Bank & UPI',      sub: accounts.length ? `${accounts.length} active payout method(s)` : 'Add Bank or UPI for withdrawals', onPress: () => setPayoutOpen(true) },
+              { iso: 'shield',   color: '#9333EA', title: 'KYC & Documents',        sub: `Status: ${shop?.kyc?.status || 'PENDING'} (${shop?.kyc?.documents?.length || 0} uploaded)`, onPress: () => setKycOpen(true) },
+              { iso: 'chart',    color: '#0284C7', title: 'Live Shop Analytics',     sub: 'Live revenue, order volume, repeat rate', onPress: () => setAnalyticsOpen(true) },
+            ].map(({ iso, color, title, sub, onPress }, i, arr) => (
               <Pressable
                 key={title}
                 style={({ pressed }) => [s.menuItem, pressed && { opacity: 0.65 }, i === arr.length - 1 && { borderBottomWidth: 0 }]}
                 onPress={onPress}
               >
                 <View style={[s.menuIcon, { backgroundColor: color + '18' }]}>
-                  <Icon size={19} color={color} />
+                  <IsoIcon name={iso} size={28} />
                 </View>
                 <View style={{ flex: 1, marginLeft: 14 }}>
                   <Text style={s.menuTitle}>{title}</Text>
@@ -723,7 +720,7 @@ const ShopSettingsScreen = ({ navigation }) => {
           <View style={s.menuCard}>
             <View style={[s.menuItem, { paddingVertical: 14 }]}>
               <View style={[s.menuIcon, { backgroundColor: isDarkMode ? 'rgba(108, 71, 255, 0.2)' : 'rgba(245, 158, 11, 0.15)' }]}>
-                {isDarkMode ? <Moon size={19} color="#8B6FFF" /> : <Sun size={19} color="#F59E0B" />}
+                <IsoIcon name={isDarkMode ? 'moon' : 'sun'} size={28} />
               </View>
               <View style={{ flex: 1, marginLeft: 14 }}>
                 <Text style={s.menuTitle}>Dark Theme</Text>
@@ -737,12 +734,14 @@ const ShopSettingsScreen = ({ navigation }) => {
               />
             </View>
 
+            <LanguageRow style={[s.menuItem, s.languageItem]} />
+
             <Pressable
               style={({ pressed }) => [s.menuItem, pressed && { opacity: 0.65 }, { borderBottomWidth: 0 }]}
               onPress={() => navigation.navigate('HelpSupport')}
             >
               <View style={[s.menuIcon, { backgroundColor: 'rgba(124, 58, 237, 0.15)' }]}>
-                <MessageCircle size={19} color="#7C3AED" />
+                <IsoIcon name="chat" size={28} />
               </View>
               <View style={{ flex: 1, marginLeft: 14 }}>
                 <Text style={s.menuTitle}>Help & Support</Text>
@@ -761,7 +760,7 @@ const ShopSettingsScreen = ({ navigation }) => {
               onPress={signOut}
             >
               <View style={[s.menuIcon, { backgroundColor: 'rgba(239, 68, 68, 0.1)' }]}>
-                <LogOut size={19} color="#EF4444" />
+                <IsoIcon name="door" size={28} />
               </View>
               <View style={{ flex: 1, marginLeft: 14 }}>
                 <Text style={[s.menuTitle, { color: '#EF4444' }]}>Log Out</Text>
@@ -776,7 +775,7 @@ const ShopSettingsScreen = ({ navigation }) => {
               onPress={deleteShop}
             >
               <View style={[s.menuIcon, { backgroundColor: 'rgba(239, 68, 68, 0.1)' }]}>
-                <Trash2 size={19} color="#EF4444" />
+                <IsoIcon name="trash" size={28} />
               </View>
               <View style={{ flex: 1, marginLeft: 14 }}>
                 <Text style={[s.menuTitle, { color: '#EF4444' }]}>Delete Store</Text>
@@ -787,6 +786,7 @@ const ShopSettingsScreen = ({ navigation }) => {
           </View>
 
           <View style={{ height: 40 }} />
+          </Stagger>
         </ScrollView>
 
         {/* ══════════════════════════════════════════════
@@ -794,16 +794,16 @@ const ShopSettingsScreen = ({ navigation }) => {
             ══════════════════════════════════════════════ */}
         <BottomSheetModal visible={detailsOpen} onClose={() => setDetailsOpen(false)} title="Shop Details">
           <Text style={s.label}>Shop Name *</Text>
-          <TextInput style={s.input} value={editDetails.name} onChangeText={t => setEditDetails(p => ({ ...p, name: t }))} placeholder="e.g. FreshMart Groceries" placeholderTextColor={c.textDim} />
+          <TextInput style={s.input} translated value={editDetails.name} onChangeText={t => setEditDetails(p => ({ ...p, name: t }))} placeholder="e.g. FreshMart Groceries" />
 
           <Text style={s.label}>Business Contact Phone</Text>
-          <TextInput style={s.input} keyboardType="phone-pad" value={editDetails.phone} onChangeText={t => setEditDetails(p => ({ ...p, phone: t }))} placeholder="e.g. 9876543210" placeholderTextColor={c.textDim} />
+          <TextInput style={s.input} keyboardType="phone-pad" value={editDetails.phone} onChangeText={t => setEditDetails(p => ({ ...p, phone: t }))} placeholder="e.g. 9876543210" />
 
           <Text style={s.label}>Description</Text>
-          <TextInput style={[s.input, s.inputTA]} multiline value={editDetails.description} onChangeText={t => setEditDetails(p => ({ ...p, description: t }))} placeholder="Brief store overview..." placeholderTextColor={c.textDim} />
+          <TextInput style={[s.input, s.inputTA]} multiline translated value={editDetails.description} onChangeText={t => setEditDetails(p => ({ ...p, description: t }))} placeholder="What does your shop sell?" />
 
           <Text style={s.label}>Store Complete Address</Text>
-          <TextInput style={[s.input, s.inputTA]} multiline value={editAddress} onChangeText={setEditAddress} placeholder="Shop number, street, landmark, city, pincode..." placeholderTextColor={c.textDim} />
+          <TextInput style={[s.input, s.inputTA]} multiline translated value={editAddress} onChangeText={setEditAddress} placeholder="Shop no., street, landmark, city, pincode" />
 
           <Text style={s.label}>GPS Map Location</Text>
           <TouchableOpacity 
@@ -813,14 +813,14 @@ const ShopSettingsScreen = ({ navigation }) => {
               setShowMap(true); 
             }}
           >
-            <Text style={s.outlineBtnText}>📍 Pin Exact Store Location on Map</Text>
+            <Text style={s.outlineBtnText}>Pin Exact Store Location on Map</Text>
           </TouchableOpacity>
           <Text style={{ color: c.textDim, fontSize: 12, marginBottom: 16 }}>
             {editLocation ? `Coordinates: ${editLocation.lat.toFixed(4)}, ${editLocation.lng.toFixed(4)}` : 'Location not set: pin your store so nearby customers can find it'}
           </Text>
 
           <TouchableOpacity style={s.primaryBtn} onPress={saveDetails} disabled={saving}>
-            {saving ? <ActivityIndicator color="#FFFFFF" /> : <Text style={s.primaryBtnText}>Save Shop Details ✅</Text>}
+            {saving ? <ActivityIndicator color="#FFFFFF" /> : <Text style={s.primaryBtnText}>Save Shop Details</Text>}
           </TouchableOpacity>
         </BottomSheetModal>
 
@@ -864,16 +864,15 @@ const ShopSettingsScreen = ({ navigation }) => {
               </View>
               <TextInput
                 style={s.input}
-                value={editHours[key]}
+                translated value={editHours[key]}
                 onChangeText={t => setEditHours(p => ({ ...p, [key]: t }))}
                 placeholder="e.g. 9:00 AM – 10:00 PM"
-                placeholderTextColor={c.textDim}
               />
             </View>
           ))}
 
           <TouchableOpacity style={[s.primaryBtn, { marginTop: 10 }]} onPress={saveHours} disabled={saving}>
-            {saving ? <ActivityIndicator color="#FFFFFF" /> : <Text style={s.primaryBtnText}>Save Business Hours ✅</Text>}
+            {saving ? <ActivityIndicator color="#FFFFFF" /> : <Text style={s.primaryBtnText}>Save Business Hours</Text>}
           </TouchableOpacity>
         </BottomSheetModal>
 
@@ -900,7 +899,7 @@ const ShopSettingsScreen = ({ navigation }) => {
                 s.kycStatusTitle,
                 { color: shop?.kyc?.status === 'APPROVED' ? '#15803D' : shop?.kyc?.status === 'REJECTED' ? '#DC2626' : '#B45309' }
               ]}>
-                {shop?.kyc?.status === 'APPROVED' ? 'Verified Store Partner ✓' : shop?.kyc?.status === 'REJECTED' ? 'Verification Action Required ✕' : 'Verification Under Review ⏳'}
+                {shop?.kyc?.status === 'APPROVED' ? 'Verified Store Partner ✓' : shop?.kyc?.status === 'REJECTED' ? 'Verification Action Required ✕' : 'Verification Under Review'}
               </Text>
               <Text style={[
                 s.kycStatusDesc,
@@ -919,7 +918,7 @@ const ShopSettingsScreen = ({ navigation }) => {
           {shop?.kyc?.documents?.length > 0 ? (
             <View style={{ gap: 12, marginBottom: 16 }}>
               {shop.kyc.documents.map((doc, i) => {
-                const preset = KYC_PRESETS.find(p => p.key === doc.docType || p.label === doc.name) || { icon: '📄', category: 'Business Doc' };
+                const preset = KYC_PRESETS.find(p => p.key === doc.docType || p.label === doc.name) || { icon: 'doc', category: 'Business Doc' };
                 const formattedDate = doc.uploadedAt ? new Date(doc.uploadedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Recently Uploaded';
 
                 return (
@@ -927,7 +926,7 @@ const ShopSettingsScreen = ({ navigation }) => {
                     {/* Top Row: Icon + Name + Category */}
                     <View style={s.docCardTop}>
                       <View style={s.docIconBox}>
-                        <Text style={{ fontSize: 22 }}>{preset.icon}</Text>
+                        <IsoIcon name={preset.icon} size={32} />
                       </View>
                       <View style={{ flex: 1, marginLeft: 12 }}>
                         <Text style={s.docName}>{doc.name}</Text>
@@ -1006,7 +1005,7 @@ const ShopSettingsScreen = ({ navigation }) => {
                       activeOpacity={0.8}
                     >
                       <Text style={[s.presetChipText, isSelected && s.presetChipTextActive]}>
-                        {preset.icon}  {preset.shortLabel}
+                        {preset.shortLabel}
                       </Text>
                     </TouchableOpacity>
                   );
@@ -1019,7 +1018,6 @@ const ShopSettingsScreen = ({ navigation }) => {
                 value={newDoc.name} 
                 onChangeText={t => setNewDoc(p => ({ ...p, name: t }))} 
                 placeholder="e.g. GST Registration Certificate" 
-                placeholderTextColor={c.textDim} 
               />
 
               <Text style={s.label}>3. Document Photo / File</Text>
@@ -1046,7 +1044,7 @@ const ShopSettingsScreen = ({ navigation }) => {
 
               <View style={{ marginTop: 14, gap: 8 }}>
                 <TouchableOpacity style={s.primaryBtn} onPress={submitDoc} disabled={saving} activeOpacity={0.85}>
-                  {saving ? <ActivityIndicator color="#FFFFFF" /> : <Text style={s.primaryBtnText}>Upload & Submit for Verification ✅</Text>}
+                  {saving ? <ActivityIndicator color="#FFFFFF" /> : <Text style={s.primaryBtnText}>Upload & Submit for Verification</Text>}
                 </TouchableOpacity>
                 <TouchableOpacity style={s.cancelTextBtn} onPress={() => setShowDocForm(false)} activeOpacity={0.7}>
                   <Text style={s.cancelTextBtnText}>Cancel</Text>
@@ -1068,7 +1066,7 @@ const ShopSettingsScreen = ({ navigation }) => {
           {accounts.map(acc => (
             <View key={acc.id} style={[s.accountCard, acc.isPrimary && s.accountCardPrimary]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-                <Text style={{ fontSize: 22, marginRight: 10 }}>{acc.type === 'upi' ? '📱' : '🏦'}</Text>
+                <IsoIcon name={acc.type === 'upi' ? 'phone' : 'bank'} size={34} style={{ marginRight: 10 }} />
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontSize: 14, fontWeight: '800', color: c.text }}>{acc.name}</Text>
                   <Text style={{ fontSize: 12, color: c.textDim, marginTop: 2 }}>{acc.detail}</Text>
@@ -1076,7 +1074,7 @@ const ShopSettingsScreen = ({ navigation }) => {
               </View>
               <View style={{ gap: 6, alignItems: 'flex-end' }}>
                 {acc.isPrimary ? (
-                  <View style={{ backgroundColor: '#D1FAE5', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10 }}>
+                  <View style={{ backgroundColor: isDarkMode ? 'rgba(16, 185, 129, 0.16)' : '#D1FAE5', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10 }}>
                     <Text style={{ color: '#059669', fontSize: 11, fontWeight: '800' }}>Primary</Text>
                   </View>
                 ) : (
@@ -1085,7 +1083,7 @@ const ShopSettingsScreen = ({ navigation }) => {
                   </TouchableOpacity>
                 )}
                 <View style={{ flexDirection: 'row', gap: 6 }}>
-                  <TouchableOpacity style={[s.smallBtn, { backgroundColor: '#FEE2E2' }]} onPress={() => deletePayout(acc.id)}>
+                  <TouchableOpacity style={[s.smallBtn, { backgroundColor: isDarkMode ? 'rgba(239, 68, 68, 0.16)' : '#FEE2E2' }]} onPress={() => deletePayout(acc.id)}>
                     <Text style={[s.smallBtnText, { color: '#DC2626' }]}>Delete</Text>
                   </TouchableOpacity>
                 </View>
@@ -1103,7 +1101,7 @@ const ShopSettingsScreen = ({ navigation }) => {
                     onPress={() => setNewPayout(p => ({ ...p, type: t }))}
                   >
                     <Text style={[s.outlineBtnText, newPayout.type === t && { color: '#FFF' }]}>
-                      {t === 'BANK' ? '🏦 Bank Account' : '📱 UPI ID'}
+                      {t === 'BANK' ? 'Bank Account' : 'UPI ID'}
                     </Text>
                   </TouchableOpacity>
                 ))}
@@ -1112,22 +1110,22 @@ const ShopSettingsScreen = ({ navigation }) => {
               {newPayout.type === 'BANK' ? (
                 <>
                   <Text style={s.label}>Bank Name</Text>
-                  <TextInput style={s.input} value={newPayout.name} onChangeText={t => setNewPayout(p => ({ ...p, name: t }))} placeholder="e.g. HDFC Bank" placeholderTextColor={c.textDim} />
+                  <TextInput style={s.input} value={newPayout.name} onChangeText={t => setNewPayout(p => ({ ...p, name: t }))} placeholder="e.g. HDFC Bank" />
                   <Text style={s.label}>Account Number</Text>
-                  <TextInput style={s.input} keyboardType="numeric" value={newPayout.accountNumber} onChangeText={t => setNewPayout(p => ({ ...p, accountNumber: t }))} placeholder="12345678901234" placeholderTextColor={c.textDim} />
+                  <TextInput style={s.input} keyboardType="numeric" value={newPayout.accountNumber} onChangeText={t => setNewPayout(p => ({ ...p, accountNumber: t }))} placeholder="12345678901234" />
                   <Text style={s.label}>IFSC Code</Text>
-                  <TextInput style={s.input} value={newPayout.ifscCode} onChangeText={t => setNewPayout(p => ({ ...p, ifscCode: t.toUpperCase() }))} placeholder="HDFC0001234" placeholderTextColor={c.textDim} autoCapitalize="characters" />
+                  <TextInput style={s.input} value={newPayout.ifscCode} onChangeText={t => setNewPayout(p => ({ ...p, ifscCode: t.toUpperCase() }))} placeholder="HDFC0001234" autoCapitalize="characters" />
                 </>
               ) : (
                 <>
                   <Text style={s.label}>UPI ID</Text>
-                  <TextInput style={s.input} value={newPayout.upiId} onChangeText={t => setNewPayout(p => ({ ...p, upiId: t }))} placeholder="e.g. yourshop@oksbi" placeholderTextColor={c.textDim} autoCapitalize="none" />
+                  <TextInput style={s.input} value={newPayout.upiId} onChangeText={t => setNewPayout(p => ({ ...p, upiId: t }))} placeholder="e.g. yourshop@oksbi" autoCapitalize="none" />
                 </>
               )}
 
               <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
                 <TouchableOpacity style={[s.primaryBtn, { flex: 1, marginTop: 0 }]} onPress={addPayout} disabled={saving}>
-                  {saving ? <ActivityIndicator color="#FFFFFF" /> : <Text style={s.primaryBtnText}>Save Method ✅</Text>}
+                  {saving ? <ActivityIndicator color="#FFFFFF" /> : <Text style={s.primaryBtnText}>Save Method</Text>}
                 </TouchableOpacity>
                 <TouchableOpacity style={[s.outlineBtn, { marginTop: 0 }]} onPress={() => setShowPayoutForm(false)}>
                   <Text style={s.outlineBtnText}>Cancel</Text>
@@ -1159,7 +1157,7 @@ const ShopSettingsScreen = ({ navigation }) => {
           </View>
 
           {analyticsLoading ? (
-            <ActivityIndicator size="large" color="#6C47FF" style={{ marginVertical: 40 }} />
+            <SkeletonList count={2} style={{ paddingHorizontal: 0 }} />
           ) : (
             <>
               {/* 4 Dynamic Metric Tiles */}
@@ -1331,9 +1329,9 @@ const createStyles = (theme, isDarkMode) =>
       alignItems: 'center',
     },
     iconBtn: {
-      width: 38,
-      height: 38,
-      borderRadius: 19,
+      width: 36,
+      height: 36,
+      borderRadius: 11,
       backgroundColor: 'rgba(255, 255, 255, 0.2)',
       justifyContent: 'center',
       alignItems: 'center',
@@ -1355,7 +1353,7 @@ const createStyles = (theme, isDarkMode) =>
     },
     badgeText: {
       color: '#FFF',
-      fontSize: 9,
+      fontSize: 10,
       fontWeight: '900',
     },
 
@@ -1421,6 +1419,7 @@ const createStyles = (theme, isDarkMode) =>
       borderColor: isDarkMode ? '#334155' : '#E2E8F0',
       overflow: 'hidden',
     },
+    languageItem: { flexDirection: 'column', alignItems: 'stretch', paddingVertical: 14 },
     menuItem: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -1457,12 +1456,12 @@ const createStyles = (theme, isDarkMode) =>
     },
     input: {
       backgroundColor: isDarkMode ? '#1E293B' : '#F8FAFC',
-      borderRadius: 12,
+      borderRadius: 14,
       borderWidth: 1,
       borderColor: isDarkMode ? '#334155' : '#CBD5E1',
       paddingHorizontal: 14,
       paddingVertical: 10,
-      fontSize: 14,
+      fontSize: 15,
       color: theme.colors.text,
       marginBottom: 8,
     },
@@ -1473,7 +1472,7 @@ const createStyles = (theme, isDarkMode) =>
     primaryBtn: {
       backgroundColor: '#6C47FF',
       paddingVertical: 14,
-      borderRadius: 14,
+      borderRadius: 16,
       alignItems: 'center',
       justifyContent: 'center',
       marginTop: 12,
@@ -1696,7 +1695,7 @@ const createStyles = (theme, isDarkMode) =>
       borderWidth: 1.5,
       borderColor: isDarkMode ? '#334155' : '#CBD5E1',
       borderStyle: 'dashed',
-      borderRadius: 14,
+      borderRadius: 16,
       paddingVertical: 18,
       backgroundColor: isDarkMode ? '#0F172A' : '#F8FAFC',
       alignItems: 'center',
@@ -1866,7 +1865,7 @@ const createStyles = (theme, isDarkMode) =>
       paddingVertical: 14,
       borderWidth: 1.5,
       borderColor: '#6C47FF',
-      borderRadius: 14,
+      borderRadius: 16,
       backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF',
     },
     shareReportBtnText: {

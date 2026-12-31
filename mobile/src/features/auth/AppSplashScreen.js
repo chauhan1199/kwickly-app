@@ -1,7 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   Animated,
   Easing,
@@ -9,9 +8,11 @@ import {
   Dimensions,
   Image,
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
 import LinearGradient from 'react-native-linear-gradient';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
+import { version } from '../../../package.json';
 
 const AppSplashScreen = ({ navigation }) => {
   const { theme, isDarkMode } = useTheme();
@@ -160,16 +161,16 @@ const AppSplashScreen = ({ navigation }) => {
 
     // 5. Text entrance
     Animated.sequence([
-      Animated.delay(300),
+      Animated.delay(150),
       Animated.parallel([
         Animated.timing(textOpacity, {
           toValue: 1,
-          duration: 500,
+          duration: 350,
           useNativeDriver: true,
         }),
         Animated.timing(textTranslateY, {
           toValue: 0,
-          duration: 500,
+          duration: 350,
           useNativeDriver: true,
           easing: Easing.out(Easing.cubic),
         }),
@@ -189,7 +190,7 @@ const AppSplashScreen = ({ navigation }) => {
     // 6. Progress bar fill
     Animated.timing(progressAnim, {
       toValue: 1,
-      duration: 2200,
+      duration: 1500,
       useNativeDriver: false,
       easing: Easing.inOut(Easing.quad),
     }).start();
@@ -201,7 +202,7 @@ const AppSplashScreen = ({ navigation }) => {
       } else {
         navigation.replace('Welcome');
       }
-    }, 2400);
+    }, 1700);
 
     return () => {
       clearTimeout(timer);
@@ -391,7 +392,7 @@ const AppSplashScreen = ({ navigation }) => {
           Fast • Reliable • Multi-Service
         </Text>
         <Text style={[styles.versionText, { color: isDarkMode ? '#475569' : '#CBD5E1' }]}>
-          v1.5.8
+          v{version}
         </Text>
       </Animated.View>
     </View>

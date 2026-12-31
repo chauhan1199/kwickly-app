@@ -7,9 +7,12 @@ import { AuthProvider } from './src/context/AuthContext';
 import { CartProvider } from './src/context/CartContext';
 import { NotificationProvider } from './src/context/NotificationContext';
 import OfflineBanner from './src/components/OfflineBanner';
+import TranslatorHost from './src/components/TranslatorHost';
+import ReceiptPdfHost from './src/components/ReceiptPdfHost';
 import { GlobalAlertModal } from './src/components/ui/GlobalAlert';
 import { initCrashReporting } from './src/utils/crashReporter';
 import { warmUpBackend } from './src/services/api';
+import { restoreLanguage } from './src/i18n';
 
 // Global JS error capture (no-op when ErrorUtils is unavailable).
 initCrashReporting();
@@ -17,6 +20,8 @@ initCrashReporting();
 // Wake a sleeping backend instance now, so the user's first tap isn't the
 // request that waits out the cold start.
 warmUpBackend();
+
+restoreLanguage();
 
 function App() {
   LogBox.ignoreAllLogs();
@@ -48,6 +53,8 @@ function AppContent() {
       <OfflineBanner />
       <RootNavigator />
       <GlobalAlertModal />
+      <TranslatorHost />
+      <ReceiptPdfHost />
     </>
   );
 }

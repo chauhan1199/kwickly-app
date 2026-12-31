@@ -3,11 +3,13 @@ import {
   ScrollView, 
   View, 
   StyleSheet, 
-  Text, 
-  TouchableOpacity, 
   StatusBar,
   Platform
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import IsoScene from '../../components/iso/IsoScene';
+import { TouchableOpacity } from '../../components/ui/Touchable';
+import { ChevronLeft } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
 
@@ -26,7 +28,7 @@ const WorkerJobCanceledScreen = ({ route, navigation }) => {
       
       <View style={styles.appBar}>
         <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-          <Text style={styles.backBtnText}>‹</Text>
+          <ChevronLeft size={22} color={theme.colors.text} />
         </TouchableOpacity>
         <View style={{ flex: 1, marginLeft: 12 }}>
           <Text style={styles.appBarTitle}>Job Canceled</Text>
@@ -37,7 +39,7 @@ const WorkerJobCanceledScreen = ({ route, navigation }) => {
         
         {/* Graphic */}
         <View style={styles.graphicBox}>
-          <Text style={styles.graphicEmoji}>❌</Text>
+          <IsoScene name="cancelled" size={180} pieces="cubes" />
           <Text style={styles.congratsText}>Job Canceled</Text>
           <Text style={styles.congratsSub}>The customer has canceled this request.</Text>
         </View>
@@ -73,9 +75,8 @@ const createStyles = (theme, isDarkMode, safeTop = 16) => StyleSheet.create({
   },
   backBtn: {
     width: 36, height: 36, justifyContent: 'center', alignItems: 'center',
-    borderRadius: 18, backgroundColor: isDarkMode ? theme.colors.surface : '#f1f5f9',
+    borderRadius: 11, backgroundColor: isDarkMode ? theme.colors.surface : '#f1f5f9',
   },
-  backBtnText: { fontSize: 24, color: theme.colors.text, lineHeight: 28 },
   appBarTitle: { fontSize: 20, fontWeight: '800', color: theme.colors.text },
   scrollContent: { paddingHorizontal: 20, paddingTop: 40 },
   graphicBox: {
@@ -125,7 +126,7 @@ const createStyles = (theme, isDarkMode, safeTop = 16) => StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.primary,
     paddingVertical: 16,
-    borderRadius: 12,
+    borderRadius: 16,
     alignItems: 'center',
   },
   doneBtnText: {

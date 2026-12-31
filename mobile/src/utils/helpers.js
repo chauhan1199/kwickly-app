@@ -60,3 +60,21 @@ export const formatJobDay = (dateInput, now = new Date()) => {
   if (diffDays === 1) return 'Tomorrow';
   return target.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 };
+
+// '31 Dec 2026' everywhere, instead of the phone's own order (12/31/2026)
+export const formatDate = (value) => {
+  const date = new Date(value);
+  if (!value || Number.isNaN(date.getTime())) return '';
+  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+};
+
+// 45 -> '45 min', 1522 -> '25 hr 22 min'
+export const formatMinutes = (minutes) => {
+  const total = Math.round(Number(minutes) || 0);
+  if (total < 60) return `${total} min`;
+  const rest = total % 60;
+  return `${Math.floor(total / 60)} hr${rest ? ` ${rest} min` : ''}`;
+};
+
+// countOf(1, 'item') -> '1 item', countOf(2, 'item') -> '2 items'
+export const countOf = (n, word, words = `${word}s`) => `${n} ${Number(n) === 1 ? word : words}`;

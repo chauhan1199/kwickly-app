@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react'
+import { tr } from '../i18n'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { Search, MapPin, Navigation, X, Crosshair, Check, Loader2 } from 'lucide-react'
@@ -297,7 +298,7 @@ export default function MapPicker({ latitude, longitude, onChange, height = 300 
   // Locate User via GPS
   const handleLocateMe = () => {
     if (!navigator.geolocation) {
-      alert('Geolocation is not supported by your browser')
+      alert(tr('Geolocation is not supported by your browser'))
       return
     }
     setLocating(true)
@@ -328,7 +329,7 @@ export default function MapPicker({ latitude, longitude, onChange, height = 300 
       (err) => {
         setLocating(false)
         console.warn('Geolocation error:', err.message)
-        alert('Could not retrieve current location. Please check your browser location permissions.')
+        alert(tr('Could not retrieve current location. Please check your browser location permissions.'))
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
     )

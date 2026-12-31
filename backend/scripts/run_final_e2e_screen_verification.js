@@ -74,6 +74,7 @@ async function run() {
         const res = await send('Page.captureScreenshot', { format: 'png' });
         const buf = Buffer.from(res.data, 'base64');
         const outPath = path.resolve('docs/ui-screenshots', filename);
+        fs.mkdirSync(path.dirname(outPath), { recursive: true });
         fs.writeFileSync(outPath, buf);
         console.log(`📸 [Screenshot Captured]: ${outPath} (${buf.length} bytes)`);
         return outPath;

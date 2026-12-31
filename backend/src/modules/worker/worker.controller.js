@@ -112,7 +112,7 @@ exports.removeKycDocument = catchAsync(async (req, res) => {
     }
 
     const doc = user.kyc.documents[docIndex];
-    cleanupImage(doc);
+    cleanupImage(doc, user._id);
 
     user.kyc.documents.splice(Number(docIndex), 1);
     await user.save();
@@ -131,7 +131,7 @@ exports.updateProfile = catchAsync(async (req, res) => {
         const { url } = await uploadImage(req.file.buffer, 'kwickly/profiles');
         updateData.profileImage = url;
         if (existing?.profileImage && existing.profileImage !== url) {
-            cleanupImage(existing.profileImage);
+            cleanupImage(existing.profileImage, req.user._id);
         }
     } else if (req.body.profileImageBase64) {
         const decoded = decodeSafeBase64Image(req.body.profileImageBase64);
@@ -140,7 +140,7 @@ exports.updateProfile = catchAsync(async (req, res) => {
         const { url } = await uploadImage(decoded.buffer, 'kwickly/profiles');
         updateData.profileImage = url;
         if (existing?.profileImage && existing.profileImage !== url) {
-            cleanupImage(existing.profileImage);
+            cleanupImage(existing.profileImage, req.user._id);
         }
     } else if (req.body.profileImage !== undefined) {
         const checked = validateMediaUrl(req.body.profileImage);
@@ -585,7 +585,7 @@ exports.updateFullProfile = catchAsync(async (req, res) => {
         const { url } = await uploadImage(req.file.buffer, 'kwickly/profiles');
         updateData.profileImage = url;
         if (existing?.profileImage && existing.profileImage !== url) {
-            cleanupImage(existing.profileImage);
+            cleanupImage(existing.profileImage, req.user._id);
         }
     }
 

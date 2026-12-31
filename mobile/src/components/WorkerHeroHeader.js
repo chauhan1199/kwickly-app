@@ -2,13 +2,13 @@ import React from 'react';
 import {
   View,
   StyleSheet,
-  Text,
-  TouchableOpacity,
   Image,
   Dimensions,
   Platform,
   StatusBar
 } from 'react-native';
+import { Text } from './ui/Text';
+import { TouchableOpacity } from './ui/Touchable';
 import LinearGradient from 'react-native-linear-gradient';
 import { MapPin, Bell, Package, Wallet } from 'lucide-react-native';
 import { useAuth } from '../context/AuthContext';
@@ -21,7 +21,7 @@ import { useNavigation } from '@react-navigation/native';
 
 const PURPLE = '#6C47FF';
 
-const WorkerHeroHeader = ({ searchQuery, setSearchQuery }) => {
+const WorkerHeroHeader = ({ searchQuery, setSearchQuery, searchPlaceholder, subtitle }) => {
   const { user } = useAuth();
   const { unreadCount } = useNotifications();
   const { theme } = useTheme();
@@ -93,9 +93,9 @@ const WorkerHeroHeader = ({ searchQuery, setSearchQuery }) => {
         {/* Greeting + avatar row */}
         <View style={styles.heroMiddleRow}>
           <View style={{ flex: 1, paddingRight: 10 }}>
-            <Text style={styles.heroGreeting}>Hi, {displayName}! 👋</Text>
+            <Text style={styles.heroGreeting}>Hi, {displayName}!</Text>
             <Text style={styles.heroSubtitle}>
-              {hasSearch ? 'Search and manage all your quotes' : 'Ready to accept more customer jobs today?'}
+              {subtitle || (hasSearch ? 'Search and manage all your quotes' : 'Ready to accept more customer jobs today?')}
             </Text>
           </View>
 
@@ -113,12 +113,12 @@ const WorkerHeroHeader = ({ searchQuery, setSearchQuery }) => {
                 />
               ) : (
                 <View style={styles.avatarFallback}>
-                  <Text style={styles.avatarFallbackText}>{displayName[0]?.toUpperCase()}</Text>
+                  <Text initial style={styles.avatarFallbackText}>{displayName}</Text>
                 </View>
               )}
             </View>
             <View style={styles.cameraIconBadge}>
-              <Text style={{ fontSize: 9 }}>📷</Text>
+              <Text style={{ fontSize: 10 }}></Text>
             </View>
           </TouchableOpacity>
         </View>
@@ -130,8 +130,8 @@ const WorkerHeroHeader = ({ searchQuery, setSearchQuery }) => {
           <SearchBar 
             value={searchQuery}
             onChangeText={setSearchQuery}
+            placeholder={searchPlaceholder}
             theme={theme}
-            onFilterPress={() => {}}
             style={{ marginHorizontal: 16, marginTop: -18 }}
           />
         </View>
@@ -213,9 +213,9 @@ const styles = StyleSheet.create({
   },
   bellBtn: {
     position: 'relative',
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 36,
+    height: 36,
+    borderRadius: 11,
     backgroundColor: 'rgba(255, 255, 255, 0.18)',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.25)',
@@ -238,7 +238,7 @@ const styles = StyleSheet.create({
   },
   badgeText: {
     color: '#FFFFFF',
-    fontSize: 9,
+    fontSize: 10,
     fontWeight: '900',
   },
   heroMiddleRow: {

@@ -11,7 +11,7 @@ const initSocket = (server) => {
         // ALLOWED_ORIGINS on the host can't kill the dashboard's live updates.
         const allowedOrigins = [
             'https://kwickly-app.vercel.app',
-            ...(process.env.ALLOWED_ORIGINS || 'http://localhost:3000,http://localhost:19006')
+            ...(process.env.ALLOWED_ORIGINS || 'http://localhost:3000,http://localhost:19006,http://localhost:5173,http://localhost:5174')
                 .split(',')
                 .map(o => o.trim())
                 .filter(Boolean),

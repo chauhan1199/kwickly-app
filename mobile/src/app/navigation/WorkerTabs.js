@@ -1,8 +1,12 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, DeviceEventEmitter, Platform, Dimensions } from 'react-native';
+import { View, StyleSheet, DeviceEventEmitter, Platform, Dimensions } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import TabIcon from '../../components/iso/TabIcon';
+import { TouchableOpacity } from '../../components/ui/Touchable';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { createStackNavigator } from '@react-navigation/stack';
+import { tabFadeLayout, useStackOptions } from './motion';
 import { Home, Briefcase, Wallet, User, Power } from 'lucide-react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import Theme from '../../constants/Theme';
@@ -34,7 +38,7 @@ const Stack = createStackNavigator();
    Per-tab Stack navigators so goBack() works
 ────────────────────────────────────────────── */
 const DashboardStack = () => (
-  <Stack.Navigator screenOptions={{ headerShown: false }}>
+  <Stack.Navigator screenOptions={useStackOptions()}>
     <Stack.Screen name="WorkerDashboard"   component={WorkerDashboard} />
     <Stack.Screen name="WorkerJobDetails"  component={WorkerJobDetailsScreen} />
     <Stack.Screen name="WorkerNavigateJob" component={WorkerNavigateJobScreen} />
@@ -49,7 +53,7 @@ const DashboardStack = () => (
 );
 
 const QuotesStack = () => (
-  <Stack.Navigator screenOptions={{ headerShown: false }}>
+  <Stack.Navigator screenOptions={useStackOptions()}>
     <Stack.Screen name="WorkerMyQuotes"    component={WorkerMyQuotesScreen} />
     <Stack.Screen name="WorkerJobDetails"  component={WorkerJobDetailsScreen} />
     <Stack.Screen name="WorkerNavigateJob" component={WorkerNavigateJobScreen} />
@@ -62,14 +66,14 @@ const QuotesStack = () => (
 );
 
 const EarningsStack = () => (
-  <Stack.Navigator screenOptions={{ headerShown: false }}>
+  <Stack.Navigator screenOptions={useStackOptions()}>
     <Stack.Screen name="WorkerEarnings" component={WorkerEarningsScreen} />
     <Stack.Screen name="Notifications"  component={NotificationsScreen} />
   </Stack.Navigator>
 );
 
 const ProfileStack = () => (
-  <Stack.Navigator screenOptions={{ headerShown: false }}>
+  <Stack.Navigator screenOptions={useStackOptions()}>
     <Stack.Screen name="WorkerProfile"   component={WorkerProfileScreen} />
     <Stack.Screen name="Services"        component={WorkerManageServicesScreen} />
     <Stack.Screen name="HelpSupport"     component={HelpSupportScreen} />
@@ -81,6 +85,8 @@ const ProfileStack = () => (
    Custom Tab Bar
 ────────────────────────────────────────────── */
 const MAIN_TABS = ['Dashboard', 'Quotes', 'Power', 'Earnings', 'Profile'];
+
+const TAB_ISO = { Dashboard: 'home', Quotes: 'toolbox', Earnings: 'coins', Profile: 'user' };
 
 const TAB_ICONS = {
   Dashboard: Home,
@@ -167,7 +173,7 @@ const CustomWorkerTabBar = ({ state, descriptors, navigation }) => {
             activeOpacity={0.8}
             accessibilityRole="button"
           >
-            <Icon size={22} color={isFocused ? '#6C47FF' : (isDarkMode ? '#64748B' : '#94A3B8')} strokeWidth={isFocused ? 2.5 : 1.8} />
+            <TabIcon focused={isFocused} icon={Icon} iso={TAB_ISO[route.name] || 'home'} color={isDarkMode ? '#64748B' : '#94A3B8'} />
             <Text style={[
               styles.tabLabel, 
               { 
@@ -193,6 +199,7 @@ const DummyScreen = () => null;
 const WorkerTabs = () => (
   <Tab.Navigator
     tabBar={(props) => <CustomWorkerTabBar {...props} />}
+    screenLayout={tabFadeLayout}
     screenOptions={{ headerShown: false }}
   >
     <Tab.Screen name="Dashboard" component={DashboardStack} />

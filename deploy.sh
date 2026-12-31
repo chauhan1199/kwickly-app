@@ -21,7 +21,7 @@ echo "  ✓ Docker and docker-compose found"
 echo "[2/8] Checking environment configuration..."
 if [ ! -f "backend/.env" ]; then
     echo "  Creating .env from template..."
-    cp backend/.env.production backend/.env
+    cp backend/.env.example backend/.env
     echo "  ⚠ IMPORTANT: Edit backend/.env with your production values!"
     echo "  Press Enter when ready..."
     read

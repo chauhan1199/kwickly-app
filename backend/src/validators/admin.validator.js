@@ -115,7 +115,7 @@ const adminCreateJobSchema = Joi.object({
     category: Joi.string().required().messages({ 'any.required': 'Category is required' }),
     subcategory: Joi.string().optional(),
     description: Joi.string().max(1000).optional(),
-    media: Joi.array().items(Joi.string().uri()).max(5).optional(),
+    media: Joi.array().items(Joi.string().uri({ scheme: ['http', 'https'] })).max(5).optional(),
     preferredDate: Joi.date().iso().optional(),
     timeSlot: Joi.string().valid('urgent', 'morning', 'afternoon', 'evening').optional(),
     location: Joi.object({

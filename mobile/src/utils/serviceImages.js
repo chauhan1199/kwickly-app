@@ -1,0 +1,101 @@
+// Photos bundled with the app for each service category. They show when the uploaded photo is
+// missing or cannot be loaded, so they must always match the category they are shown for.
+const PHOTOS = {
+  ac: require('../assets/categories/ac_and_hvac_service.jpeg'),
+  architecture: require('../assets/categories/architecture_and_structural_service.jpeg'),
+  astrology: require('../assets/categories/astrology_and_spiritual_service.jpeg'),
+  baby: require('../assets/categories/baby_and_child_care.jpeg'),
+  beauty: require('../assets/categories/beauty_and_saloon_at_home.jpeg'),
+  bike: require('../assets/categories/bike_two_wheeler_service.jpeg'),
+  carpentry: require('../assets/categories/carpentry_and_furniture.jpeg'),
+  car: require('../assets/categories/car_service.jpeg'),
+  civil: require('../assets/categories/civil_and_renovation_work.jpeg'),
+  cleaning: require('../assets/categories/cleaning_service.jpeg'),
+  cook: require('../assets/categories/cook_and_food_service.jpeg'),
+  marketing: require('../assets/categories/digital_marketing_and_business.jpeg'),
+  driver: require('../assets/categories/driver_and_transport_service.jpeg'),
+  elder: require('../assets/categories/elderly_care_service.jpeg'),
+  electrical: require('../assets/categories/electrical_service.jpeg'),
+  event: require('../assets/categories/event_and_decoration_service.jpeg'),
+  fitness: require('../assets/categories/fitness_and_wellness_at_home.jpeg'),
+  garden: require('../assets/categories/gardening_and_landscaping.jpeg'),
+  glass: require('../assets/categories/glass_aluminum_and_fabrication.jpeg'),
+  graphic: require('../assets/categories/graphic_design_and_creative_studio.jpeg'),
+  health: require('../assets/categories/healthcare_at_home.jpeg'),
+  appliance: require('../assets/categories/home_appliance_repair.jpeg'),
+  tuition: require('../assets/categories/home_tution_and_education.jpeg'),
+  hr: require('../assets/categories/hr_and_staffing_service.jpeg'),
+  insurance: require('../assets/categories/insurance_and_documents_service.jpeg'),
+  interior: require('../assets/categories/interior_design_service.jpeg'),
+  software: require('../assets/categories/it_and_software_development.jpeg'),
+  laundry: require('../assets/categories/laundry_and_dry_cleaning.jpeg'),
+  movers: require('../assets/categories/packers_and_movers.jpeg'),
+  painting: require('../assets/categories/painting_and_waterproofing.jpeg'),
+  pest: require('../assets/categories/pest_control_service.jpeg'),
+  pet: require('../assets/categories/pet_care_service.jpeg'),
+  photo: require('../assets/categories/photography_and_creative_service.jpeg'),
+  plumbing: require('../assets/categories/plumbing_service.jpeg'),
+  pool: require('../assets/categories/pool_gym_and_specialized_maintenance.jpeg'),
+  smartHome: require('../assets/categories/smart_home_and_it_service.jpeg'),
+  solar: require('../assets/categories/solar_and_renewable_energy.jpeg'),
+  spa: require('../assets/categories/spa_and_massge_therapy.jpeg'),
+  sports: require('../assets/categories/sports_and_outdoor_service.jpeg'),
+  tech: require('../assets/categories/tech_support_and_setup.jpeg'),
+  waterproofing: require('../assets/categories/waterproofing_and_construction_repair.jpeg'),
+};
+
+// First match wins, so the more specific word comes first. Every pattern starts at a word
+// boundary: "Pet care" must not match "car", nor "Packers" match "ac".
+const RULES = [
+  ['pest', /\b(pest|termite|cockroach|mosquito|rodent|bed bug)/],
+  ['pet', /\b(pets?|dogs?|cats?|vet)\b/],
+  ['health', /\b(health|doctor|medical|nurs|physio|vaccin)/],
+  ['elder', /\b(elder|senior|geriatric)/],
+  ['baby', /\b(baby|child|nanny|babysit)/],
+  ['laundry', /\b(laundry|ironing|dry clean)/],
+  ['pool', /\b(pool|swimming)/],
+  ['solar', /\b(solar|renewable)/],
+  ['smartHome', /\b(smart home|automation|cctv|security|wi-?fi)/],
+  ['tech', /\b(tech|laptop|computer|printer)/],
+  ['software', /\b(software|web|app development)/],
+  ['marketing', /\bmarketing/],
+  ['graphic', /\b(graphic|logo)/],
+  ['photo', /\b(photo|video|camera)/],
+  ['architecture', /\b(architect|structural)/],
+  ['interior', /\binterior/],
+  ['insurance', /\b(insurance|documents?)\b/],
+  ['hr', /\b(hr|staffing|recruit)/],
+  ['astrology', /\b(astrolog|spiritual|puja|vastu)/],
+  ['bike', /\b(bike|two.?wheeler|motorcycle|scooter)/],
+  ['movers', /\b(packers?|movers?|shifting|relocat)/],
+  ['driver', /\b(drivers?|transport|chauffeur)/],
+  ['carpentry', /\b(carpent|furniture|wood)/],
+  ['painting', /\bpaint/],
+  ['waterproofing', /\b(waterproof|leakage|damp)/],
+  ['appliance', /\b(appliance|refrigerator|fridge|washing machine|microwave|ro|water purifier|geyser|tv)\b/],
+  ['ac', /\b(ac|hvac|air condition(er|ing)|cooling)\b/],
+  ['plumbing', /\b(plumb|pipe|tap|drain|toilet|sink)/],
+  ['electrical', /\b(electric|wiring|switch|fan|light)/],
+  ['spa', /\b(spa|massage|massge)/],
+  ['beauty', /\b(beauty|salon|saloon|hair|makeup|mehendi)/],
+  ['cook', /\b(cook|chef|food|cater)/],
+  ['tuition', /\b(tuition|tution|tutor|education|teacher)/],
+  ['sports', /\b(sports?|outdoor)\b/],
+  ['fitness', /\b(fitness|yoga|gym|wellness)/],
+  ['event', /\b(events?|decorat|party|dj|wedding)/],
+  ['garden', /\b(garden|landscap|lawn)/],
+  ['glass', /\b(glass|alumin|fabricat|upvc)/],
+  ['civil', /\b(civil|renovation|masonry|construction|tiling)/],
+  ['cleaning', /\b(clean|housekeep|sofa|wash)/],
+  ['car', /\b(cars?|vehicle|auto|mechanic)\b/],
+];
+
+/** The bundled photo for a category or service name, or null when nothing fits. */
+export const getServicePhoto = (name) => {
+  if (!name) return null;
+  const text = String(name).toLowerCase();
+  const rule = RULES.find(([, pattern]) => pattern.test(text));
+  return rule ? PHOTOS[rule[0]] : null;
+};
+
+export default getServicePhoto;

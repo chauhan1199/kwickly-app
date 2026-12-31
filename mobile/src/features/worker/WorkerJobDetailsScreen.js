@@ -4,21 +4,24 @@ import {
   View, 
   StyleSheet, 
   SafeAreaView, 
-  Text, 
-  TouchableOpacity,
   StatusBar,
-  TextInput,
   Alert,
   Image,
   Modal,
   Platform
 } from 'react-native';
-import { WebView } from 'react-native-webview';
+import { Text } from '../../components/ui/Text';
+import { formatMinutes } from '../../utils/helpers';
+import { TouchableOpacity } from '../../components/ui/Touchable';
+import { TextInput } from '../../components/ui/TextField';
+import MapWebView from '../../components/map/MapWebView';
+import { HOME_GLYPH, PIN, RIDER, mapHead, mapPinCss, toJs } from '../../components/map/mapHtml';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import AppBar from '../../components/AppBar';
 import { jobService } from '../../services/jobService';
 import { getCurrentPosition } from '../../utils/currentLocation';
+import { tr } from '../../i18n';
 import { 
   MapPin, 
   Calendar, 
@@ -30,6 +33,7 @@ import {
   AlertCircle,
   Navigation
 } from 'lucide-react-native';
+import { TypedText } from '../../components/ui/TypedText';
 
 const WorkerJobDetailsScreen = ({ route, navigation }) => {
   const { theme, isDarkMode } = useTheme();
@@ -86,13 +90,8 @@ const WorkerJobDetailsScreen = ({ route, navigation }) => {
     <!DOCTYPE html>
     <html>
     <head>
-      <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-      <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
-      <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-      <style>
-        body { padding: 0; margin: 0; }
-        html, body, #map { height: 100%; width: 100%; }
-      </style>
+      ${mapHead}
+      ${mapPinCss}
     </head>
     <body>
       <div id="map"></div>
@@ -103,29 +102,24 @@ const WorkerJobDetailsScreen = ({ route, navigation }) => {
         let wLng = ${initialWorkerLng};
 
         const map = L.map('map', { zoomControl: false }).setView([lat, lng], 13);
-        map.attributionControl.setPrefix(false);
-
-        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          maxZoom: 19,
-          attribution: '&copy; OpenStreetMap contributors'
-        }).addTo(map);
+        kwBaseMap(map, ${isDarkMode ? 'true' : 'false'});
 
         setTimeout(function() { map.invalidateSize(); }, 200);
 
         // Job Pin
         const jobIcon = L.divIcon({
-          html: '<div style="background-color: #ef4444; width: 22px; height: 22px; border-radius: 11px; border: 2px solid white; box-shadow: 0 0 6px rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; font-size: 11px;">🏠</div>',
-          className: '', iconSize: [22, 22], iconAnchor: [11, 11]
+          html: ${toJs(PIN('#6C47FF', HOME_GLYPH))},
+          className: 'kw-still', iconSize: [38, 48], iconAnchor: [19, 47], popupAnchor: [0, -44]
         });
-        L.marker([lat, lng], {icon: jobIcon}).addTo(map).bindPopup("<b>Customer Job Location</b>");
+        L.marker([lat, lng], {icon: jobIcon}).addTo(map).bindPopup(${toJs(`<b>${tr('Customer Job Location')}</b>`)});
 
         // Worker Pin (Draggable)
         const workerIcon = L.divIcon({
-          html: '<div style="background-color: #6C47FF; width: 24px; height: 24px; border-radius: 12px; border: 2px solid white; box-shadow: 0 0 8px rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; font-size: 12px;">📍</div>',
-          className: '', iconSize: [24, 24], iconAnchor: [12, 12]
+          html: ${toJs(RIDER)},
+          className: '', iconSize: [46, 46], iconAnchor: [23, 23], popupAnchor: [0, -18]
         });
         
-        const workerMarker = L.marker([wLat, wLng], {icon: workerIcon, draggable: true}).addTo(map).bindPopup(${hasRawCoords ? '"<b>Your Location</b> (Drag to adjust)"' : '"<b>Drag me to your location</b>"'}).openPopup();
+        const workerMarker = L.marker([wLat, wLng], {icon: workerIcon, draggable: true}).addTo(map).bindPopup(${toJs(`<b>${tr('Drag me to your location')}</b>`)}).openPopup();
         
         // Connecting line
         const routeLine = L.polyline([[wLat, wLng], [lat, lng]], {
@@ -202,7 +196,7 @@ const WorkerJobDetailsScreen = ({ route, navigation }) => {
         description
       });
       if (res.data?.status === 'success' || res.data?.quote) {
-        Alert.alert("Quote Sent! 🚀", "Your quote has been sent to the customer. You will receive an instant alert if accepted.", [
+        Alert.alert("Quote Sent!", "Your quote has been sent to the customer. You will receive an instant alert if accepted.", [
           { text: "OK", onPress: () => navigation.goBack() }
         ]);
       }
@@ -228,7 +222,7 @@ const WorkerJobDetailsScreen = ({ route, navigation }) => {
         {/* Customer & Location Card */}
         <View style={styles.customerCard}>
           <View style={styles.avatar}>
-            <Text style={styles.avatarText}>{job?.customerId?.name ? job.customerId.name[0] : 'C'}</Text>
+            <Text initial style={styles.avatarText}>{job?.customerId?.name || 'C'}</Text>
           </View>
           <View style={styles.customerInfo}>
             <Text style={styles.customerName}>{job?.customerId?.name || 'Customer'}</Text>
@@ -260,9 +254,9 @@ const WorkerJobDetailsScreen = ({ route, navigation }) => {
         {/* Problem Description */}
         <View style={styles.sectionCard}>
           <Text style={styles.sectionTitle}>Problem Description</Text>
-          <Text style={styles.problemText}>
+          <TypedText style={styles.problemText}>
             {job?.description ? `"${job.description}"` : 'No specific description provided by customer.'}
-          </Text>
+          </TypedText>
         </View>
 
         {/* Customer Media / Attached Photos */}
@@ -289,15 +283,15 @@ const WorkerJobDetailsScreen = ({ route, navigation }) => {
         <View style={[styles.sectionCard, { padding: 0, overflow: 'hidden' }]}>
           <View style={{ padding: 16 }}>
             <Text style={styles.sectionTitle}>Dispatch Distance & Estimated Arrival</Text>
-            <Text style={styles.mapSubText}>Drag the purple pin to recalculate distance from your current location.</Text>
+            <Text style={styles.mapSubText}>Drag the scooter to your current location to update the distance.</Text>
           </View>
           
           <View style={styles.mapArea}>
-            <WebView 
+            <MapWebView
               key={`${jobLat.toFixed(4)}_${jobLng.toFixed(4)}_${initialWorkerLat.toFixed(4)}_${initialWorkerLng.toFixed(4)}`}
               ref={webViewRef}
-              source={{ html: mapHTML, baseUrl: 'https://kwickly.app/' }}
-              style={{ flex: 1, backgroundColor: 'transparent' }}
+              html={mapHTML}
+              dark={isDarkMode}
               onLoadEnd={pushGpsFix}
               onMessage={(event) => {
                 const data = JSON.parse(event.nativeEvent.data);
@@ -318,11 +312,10 @@ const WorkerJobDetailsScreen = ({ route, navigation }) => {
                   setEta(time);
                 }
               }}
-              scrollEnabled={false}
             />
             {distance && (
               <View style={styles.mapLabel}>
-                <Text style={styles.mapLabelText}>📍 {distance} km away  ⏱ ~{eta} min arrival</Text>
+                <Text style={styles.mapLabelText}>{distance} km away  ~{formatMinutes(eta)} arrival</Text>
               </View>
             )}
           </View>
@@ -348,18 +341,16 @@ const WorkerJobDetailsScreen = ({ route, navigation }) => {
             onChangeText={setPrice}
             keyboardType="numeric"
             placeholder={job?.budget ? `Customer budget ₹${job.budget}` : 'Enter your price'}
-            placeholderTextColor={theme.colors.textDim}
             editable={canQuote && !isSubmitting}
           />
 
           <Text style={[styles.inputLabel, { marginTop: 16 }]}>Service Note / Estimated Time *</Text>
           <TextInput 
             style={[styles.input, { height: 85, textAlignVertical: 'top' }]}
-            value={description}
+            translated value={description}
             onChangeText={setDescription}
             multiline
             placeholder="e.g. Ready to arrive in 20 mins. Will bring all required spare parts."
-            placeholderTextColor={theme.colors.textDim}
             editable={canQuote && !isSubmitting}
           />
 
@@ -529,7 +520,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   kycWarningBox: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    backgroundColor: '#FEE2E2',
+    backgroundColor: isDarkMode ? 'rgba(239, 68, 68, 0.16)' : '#FEE2E2',
     padding: 12,
     borderRadius: 12,
     marginBottom: 16,
@@ -551,16 +542,16 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     backgroundColor: theme.colors.background,
     borderWidth: 1.5,
     borderColor: theme.colors.border,
-    borderRadius: 12,
+    borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    fontSize: 14,
+    fontSize: 15,
     color: theme.colors.text,
     fontWeight: '600',
   },
   submitBtn: {
     backgroundColor: '#6C47FF',
-    borderRadius: 14,
+    borderRadius: 16,
     paddingVertical: 15,
     alignItems: 'center',
     marginTop: 20,
@@ -581,9 +572,9 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     top: Platform.OS === 'android' ? StatusBar.currentHeight + 16 : 48,
     right: 20,
     zIndex: 10,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 36,
+    height: 36,
+    borderRadius: 11,
     backgroundColor: 'rgba(255,255,255,0.2)',
     justifyContent: 'center',
     alignItems: 'center',

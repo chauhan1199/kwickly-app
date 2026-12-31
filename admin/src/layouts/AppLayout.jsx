@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, Suspense } from 'react'
 import { Outlet, NavLink, useLocation, Link } from 'react-router-dom'
 import { useTheme } from '../contexts/ThemeContext'
 import api from '../services/api'
 import { io } from 'socket.io-client'
 import { SOCKET_URL } from '../config'
+import { LanguageButton } from '../components/LanguageSwitch'
 
 const actionIcons = {
   CREATE: '➕', UPDATE: '✏️', DELETE: '🗑️', TOGGLE_STATUS: '🔄', KYC: '🪪', PAYOUT: '💰', WALLET_CREDIT: '💚', WALLET_DEBIT: '🔴', BROADCAST: '📣', SYSTEM: '⚙️', OTHER: '📋'
@@ -58,7 +59,7 @@ export default function AppLayout({ onLogout }) {
     fetchBadges()
     fetchSettings()
     const token = localStorage.getItem('kwickly_admin_token')
-    const socket = io(SOCKET_URL, { auth: { token } })
+    const socket = io(SOCKET_URL, { auth: { token }, transports: ['websocket', 'polling'], tryAllTransports: true })
     socket.on('connect', () => {
       socket.emit('JOIN_ADMIN_ROOM')
     })
@@ -182,7 +183,8 @@ export default function AppLayout({ onLogout }) {
         <button className="sidebar-close" onClick={() => setSidebarOpen(false)} aria-label="Close menu">✕</button>
 
         <div className="sidebar-logo">
-          <img src="/logowithtext.jpeg" alt="Kwickly" className="sidebar-logo-img" style={{ width: 160, height: 44, borderRadius: 8 }} />
+          <img src="/logo-mark.png" alt="" className="sidebar-logo-img" style={{ width: 62, height: 38, borderRadius: 0 }} />
+          <span className="sidebar-logo-text" style={{ fontSize: 22 }}>Kwick<span style={{ color: 'var(--primary)' }}>ly</span></span>
         </div>
 
         <nav className="sidebar-nav">
@@ -220,6 +222,8 @@ export default function AppLayout({ onLogout }) {
           </div>
           <div className="topbar-spacer" />
           <div className="topbar-actions">
+            <LanguageButton />
+
             {/* Theme Toggle */}
             <button className="topbar-btn" onClick={toggleTheme} title={`Switch to ${isDark ? 'light' : 'dark'} mode`} aria-label={`Switch to ${isDark ? 'light' : 'dark'} mode`}>
               {isDark ? '☀️' : '🌙'}
@@ -273,7 +277,11 @@ export default function AppLayout({ onLogout }) {
           </div>
         </header>
         <div className="page-content" role="main">
-          <Outlet />
+          <Suspense fallback={<div className="table-loading" role="status"><div className="spinner" />Loading...</div>}>
+            <div key={location.pathname} className="page-enter">
+              <Outlet />
+            </div>
+          </Suspense>
         </div>
       </div>
     </div>

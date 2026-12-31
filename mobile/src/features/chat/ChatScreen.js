@@ -2,10 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View,
   StyleSheet,
-  Text,
-  TouchableOpacity,
   StatusBar,
-  TextInput,
   FlatList,
   KeyboardAvoidingView,
   Platform,
@@ -17,6 +14,9 @@ import {
   Keyboard,
   Dimensions
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import { TouchableOpacity } from '../../components/ui/Touchable';
+import { TextInput } from '../../components/ui/TextField';
 import LinearGradient from 'react-native-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
@@ -28,6 +28,7 @@ import { launchImageLibrary } from 'react-native-image-picker';
 import io from 'socket.io-client';
 import { SOCKET_URL, API_BASE_URL } from '../../config/env';
 import { getImageUrl } from '../../utils/helpers';
+import { TypedText } from '../../components/ui/TypedText';
 
 // ─── Upload helper — base64 JSON ─────────────────────────────────────────────
 const uploadImageBase64 = async (imageAsset, apiInstance) => {
@@ -216,9 +217,7 @@ const ChatScreen = ({ route, navigation }) => {
             </Pressable>
           ) : null}
           {!!item.text && item.text !== '📸 Image' ? (
-            <Text style={[styles.msgText, isMine ? styles.textMine : styles.textOther]}>
-              {item.text}
-            </Text>
+            <TypedText style={[styles.msgText, isMine ? styles.textMine : styles.textOther]}>{item.text}</TypedText>
           ) : null}
           <Text style={[styles.msgTime, isMine ? styles.timeMine : styles.timeOther]}>
             {new Date(item.createdAt).toLocaleTimeString([], {
@@ -285,7 +284,7 @@ const ChatScreen = ({ route, navigation }) => {
             }
             ListEmptyComponent={
               <View style={styles.center}>
-                <Text style={styles.emptyText}>No messages yet. Send a message to get assistance! 👋</Text>
+                <Text style={styles.emptyText}>No messages yet. Send a message to get assistance!</Text>
               </View>
             }
           />
@@ -324,7 +323,6 @@ const ChatScreen = ({ route, navigation }) => {
             <TextInput
               style={styles.input}
               placeholder="Type a message…"
-              placeholderTextColor={theme.colors.textDim}
               value={inputText}
               onChangeText={setInputText}
               multiline
@@ -379,7 +377,7 @@ const createStyles = (theme, isDarkMode, insets) =>
     backBtn: { 
       width: 36,
       height: 36,
-      borderRadius: 18,
+      borderRadius: 11,
       backgroundColor: 'rgba(255, 255, 255, 0.18)',
       justifyContent: 'center',
       alignItems: 'center',
@@ -484,9 +482,9 @@ const createStyles = (theme, isDarkMode, insets) =>
       borderColor: theme.colors.border,
     },
     sendBtn: {
-      width: 44,
-      height: 44,
-      borderRadius: 22,
+      width: 40,
+      height: 40,
+      borderRadius: 13,
       backgroundColor: '#6C47FF',
       justifyContent: 'center',
       alignItems: 'center',
@@ -505,9 +503,9 @@ const createStyles = (theme, isDarkMode, insets) =>
       zIndex: 10,
       padding: 10,
       backgroundColor: 'rgba(255,255,255,0.2)',
-      borderRadius: 20,
-      width: 40,
-      height: 40,
+      borderRadius: 11,
+      width: 36,
+      height: 36,
       justifyContent: 'center',
       alignItems: 'center',
     },

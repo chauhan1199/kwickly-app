@@ -45,7 +45,10 @@ api.interceptors.response.use(
       return api(config)
     }
 
-    if (err.response?.status === 401) {
+    // A 401 from the login call itself means wrong credentials: let the form show it
+    // instead of reloading the page and losing the message.
+    const isLoginRequest = (config?.url || '').includes('/auth/login')
+    if (err.response?.status === 401 && !isLoginRequest) {
       localStorage.removeItem('kwickly_admin_token')
       localStorage.removeItem('kwickly_admin_user')
       window.location.href = '/login'

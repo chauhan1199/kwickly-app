@@ -1,10 +1,13 @@
 import React, { useState, useCallback } from 'react';
 import {
-  View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, RefreshControl
+  View, StyleSheet, FlatList, ActivityIndicator, RefreshControl
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import IsoIcon from '../../components/iso/IsoIcon';
+import { TouchableOpacity } from '../../components/ui/Touchable';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChevronRight, Wrench } from 'lucide-react-native';
+import { ChevronRight } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import AppBar from '../../components/AppBar';
 import { jobService } from '../../services/jobService';
@@ -86,7 +89,7 @@ const MyBookingsScreen = ({ navigation }) => {
     return (
       <TouchableOpacity style={styles.card} activeOpacity={0.85} onPress={() => openJob(item)}>
         <View style={styles.iconWrap}>
-          <Wrench size={18} color="#6C47FF" />
+          <IsoIcon name="toolbox" size={28} />
         </View>
         <View style={{ flex: 1 }}>
           <View style={styles.rowBetween}>

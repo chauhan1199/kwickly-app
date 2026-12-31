@@ -46,7 +46,7 @@ async function seedRichData() {
             isSingleton: 'CONFIG',
             branding: {
                 appName: 'Kwickly',
-                logoUrl: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=200',
+                logoUrl: '',
                 iconUrl: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=100'
             },
             fees: { amount: 10, type: 'percent' },
@@ -338,7 +338,7 @@ async function seedRichData() {
             reason: 'Slight extra charge question',
             issue: 'Extra fee inquiry',
             description: 'Worker suggested extra gas refilling fee, wanted clarification.',
-            status: 'resolved',
+            status: 'RESOLVED',
             resolutionNotes: 'Customer satisfied after explanation from support.'
         });
 
@@ -361,9 +361,12 @@ async function seedRichData() {
 
     } catch (err) {
         console.error('Error during rich seeding:', err);
+        process.exitCode = 1;
     } finally {
         await mongoose.disconnect();
         console.log('Disconnected from MongoDB.');
+        // The models open a Redis client that keeps retrying; exit instead of hanging on it.
+        process.exit();
     }
 }
 

@@ -1,8 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import {
-  View, Text, StyleSheet, SafeAreaView, TouchableOpacity,
-  StatusBar, Alert, TextInput, ActivityIndicator, Modal, Linking, Platform, KeyboardAvoidingView, AppState, ScrollView
+  View, StyleSheet, SafeAreaView, 
+  StatusBar, Alert, ActivityIndicator, Modal, Linking, Platform, KeyboardAvoidingView, AppState, ScrollView
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import { TouchableOpacity } from '../../components/ui/Touchable';
+import { TextInput } from '../../components/ui/TextField';
 import Clipboard from '@react-native-clipboard/clipboard';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
@@ -198,15 +201,14 @@ const WalletTopupScreen = ({ navigation }) => {
             style={styles.amountField}
             value={amount}
             onChangeText={setAmount}
-            placeholder="100"
-            placeholderTextColor={theme.colors.textDim}
+            placeholder="0"
             keyboardType="numeric"
             maxLength={6}
           />
         </View>
         {amount !== '' && parseInt(amount) < 100 && (
           <Text style={{ fontSize: 12, color: '#EF4444', fontWeight: '700', marginTop: 4 }}>
-            ⚠️ Minimum top-up amount is ₹100
+            Minimum top-up amount is ₹100
           </Text>
         )}
       </View>
@@ -245,7 +247,7 @@ const WalletTopupScreen = ({ navigation }) => {
               <>
                 <Zap size={20} color="#fff" />
                 <Text style={styles.topupBtnText}>
-                  Top Up ₹{amount || 0}
+                  {amount ? `Top Up ₹${amount}` : 'Enter amount'}
                 </Text>
               </>
             )}
@@ -253,7 +255,7 @@ const WalletTopupScreen = ({ navigation }) => {
 
           <View style={styles.securityNote}>
             <Text style={styles.securityText}>
-              🔒 100% Secure Payments via Admin Verified UPI & Instant Settlement.
+              Pay by UPI. Your balance updates once the payment is verified.
             </Text>
           </View>
         </View>
@@ -359,7 +361,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   sectionTitle:  { fontSize: 14, fontWeight: '700', color: theme.colors.text, marginBottom: 12 },
   amountInput:   { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.colors.surface, borderRadius: 16, borderWidth: 2, borderColor: theme.colors.border, paddingHorizontal: 20 },
   rupeeSymbol:   { fontSize: 24, fontWeight: '800', color: theme.colors.primary },
-  amountField:   { flex: 1, fontSize: 32, fontWeight: '800', color: theme.colors.text, paddingVertical: 16, marginLeft: 8 },
+  amountField:   { flex: 1, minWidth: 0, fontSize: 32, fontWeight: '800', color: theme.colors.text, paddingVertical: 16, marginLeft: 8 },
   presetsSection:{ marginHorizontal: 16, marginBottom: 16, width: '92%', maxWidth: 540, alignSelf: 'center' },
   presetsGrid:   { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   presetBtn:     { paddingHorizontal: 20, paddingVertical: 12, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surface },
@@ -368,7 +370,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   presetTextActive:{ color: theme.colors.primary },
   footer:        { position: 'absolute', bottom: 0, left: 0, right: 0, padding: 16, paddingBottom: 24, backgroundColor: theme.colors.surface, borderTopWidth: 1, borderTopColor: theme.colors.border, alignItems: 'center' },
   footerInner:   { width: '100%', maxWidth: 540 },
-  topupBtn:      { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: '#6C47FF', paddingVertical: 16, borderRadius: 14 },
+  topupBtn:      { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: '#6C47FF', paddingVertical: 16, borderRadius: 16 },
   topupBtnText:  { fontSize: 16, fontWeight: '800', color: '#fff' },
   securityNote:  { marginTop: 12, alignItems: 'center' },
   securityText:  { fontSize: 11, color: theme.colors.textDim, textAlign: 'center' },

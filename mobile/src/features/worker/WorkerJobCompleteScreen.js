@@ -3,16 +3,17 @@ import {
   ScrollView, 
   View, 
   StyleSheet, 
-  Text, 
-  TouchableOpacity, 
   StatusBar,
   Platform,
   Alert,
   Modal,
   Image,
-  TextInput,
   ActivityIndicator
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import IsoScene from '../../components/iso/IsoScene';
+import { TouchableOpacity } from '../../components/ui/Touchable';
+import { TextInput } from '../../components/ui/TextField';
 import Clipboard from '@react-native-clipboard/clipboard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
@@ -142,7 +143,7 @@ const WorkerJobCompleteScreen = ({ route, navigation }) => {
               });
               if (res?.data?.status === 'success') {
                 setCurrentJob(res.data.data);
-                Alert.alert('Payment Received! 🎉', `₹${earning} has been settled and credited to your wallet.`);
+                Alert.alert('Payment Received!', `₹${earning} has been settled and credited to your wallet.`);
               }
             } catch (err) {
               Alert.alert('Could Not Confirm', err?.response?.data?.message || err?.message || 'Failed to confirm cash payment.');
@@ -199,7 +200,7 @@ const WorkerJobCompleteScreen = ({ route, navigation }) => {
         
         {/* Header Text */}
         <View style={styles.headerBox}>
-          <View style={[styles.successBadge, isPaid && { backgroundColor: '#ECFDF5' }]}>
+          <View style={[styles.successBadge, isPaid && { backgroundColor: isDarkMode ? 'rgba(16, 185, 129, 0.16)' : '#ECFDF5' }]}>
             <CheckCircle2 size={16} color={isPaid ? '#10B981' : '#F59E0B'} style={{ marginRight: 6 }} />
             <Text style={[styles.successBadgeText, isPaid && { color: '#059669' }]}>
               {isPaid ? 'PAYMENT RECEIVED & SETTLED' : (isCashPending ? 'CASH PAYMENT REQUESTED' : 'WORK MARKED COMPLETED')}
@@ -232,7 +233,7 @@ const WorkerJobCompleteScreen = ({ route, navigation }) => {
             {isCashPending && (
               <View style={styles.cashNoticeBox}>
                 <Text style={styles.cashNoticeText}>
-                  ⚠️ Only tap "Confirm Cash Received" AFTER physical cash is handed over to you.
+                  Only tap "Confirm Cash Received" AFTER physical cash is handed over to you.
                 </Text>
               </View>
             )}
@@ -281,7 +282,7 @@ const WorkerJobCompleteScreen = ({ route, navigation }) => {
 
         {/* Celebration Graphic */}
         <View style={styles.graphicBox}>
-          <Text style={styles.graphicEmoji}>🎉</Text>
+          <IsoScene name="coins" size={160} pieces="stars" />
           <Text style={styles.congratsText}>Great job, partner!</Text>
           <Text style={styles.congratsSub}>
             {isPaid 
@@ -414,7 +415,6 @@ const WorkerJobCompleteScreen = ({ route, navigation }) => {
                 <TextInput
                   style={styles.utrInput}
                   placeholder="e.g. 523456789012"
-                  placeholderTextColor={theme.colors.textDim}
                   keyboardType="numeric"
                   maxLength={12}
                   value={utrInput}
@@ -456,7 +456,7 @@ const createStyles = (theme, isDarkMode, safeTop) => StyleSheet.create({
   successBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FEF3C7',
+    backgroundColor: isDarkMode ? 'rgba(245, 158, 11, 0.16)' : '#FEF3C7',
     paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: 14,
@@ -549,7 +549,7 @@ const createStyles = (theme, isDarkMode, safeTop) => StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: '#6C47FF',
     paddingVertical: 14,
-    borderRadius: 14
+    borderRadius: 16
   },
   confirmCashBtnActive: {
     backgroundColor: '#10B981'
@@ -781,10 +781,10 @@ const createStyles = (theme, isDarkMode, safeTop) => StyleSheet.create({
     backgroundColor: isDarkMode ? '#0F172A' : '#F8FAFC',
     borderWidth: 1,
     borderColor: isDarkMode ? '#334155' : '#CBD5E1',
-    borderRadius: 12,
+    borderRadius: 14,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '700',
     color: isDarkMode ? '#F8FAFC' : '#1E293B',
     letterSpacing: 1

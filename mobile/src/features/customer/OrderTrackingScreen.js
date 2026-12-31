@@ -1,9 +1,14 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { formatStatus } from '../../utils/helpers';
 import {
-  View, Text, StyleSheet, SafeAreaView, ScrollView,
-  TouchableOpacity, StatusBar, ActivityIndicator, Alert
+  View, StyleSheet, SafeAreaView, ScrollView,
+  StatusBar, ActivityIndicator, Alert
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import IsoIcon from '../../components/iso/IsoIcon';
+import IsoScene from '../../components/iso/IsoScene';
+import { TouchableOpacity } from '../../components/ui/Touchable';
+import { SkeletonScreen } from '../../components/ui/Skeleton';
 
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
@@ -102,8 +107,8 @@ const OrderTrackingScreen = ({ route, navigation }) => {
 
   if (loading) {
     return (
-      <SafeAreaView style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
-        <ActivityIndicator size="large" color={theme.colors.primary} />
+      <SafeAreaView style={styles.container}>
+        <SkeletonScreen />
       </SafeAreaView>
     );
   }
@@ -127,9 +132,7 @@ const OrderTrackingScreen = ({ route, navigation }) => {
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {/* Status Hero */}
         <View style={[styles.heroCard, isCancelled && styles.heroCancelled]}>
-          <Text style={styles.heroEmoji}>
-            {isCancelled ? '❌' : order.status === 'DELIVERED' ? '✅' : '📦'}
-          </Text>
+          <IsoScene name={isCancelled ? 'cancelled' : order.status === 'DELIVERED' ? 'success' : order.status === 'OUT_FOR_DELIVERY' ? 'truck' : 'parcel'} size={132} />
           <Text style={styles.heroStatus}>
             {isCancelled ? 'Order Cancelled' : STATUS_MESSAGES[order.status] || order.status}
           </Text>
@@ -180,9 +183,9 @@ const OrderTrackingScreen = ({ route, navigation }) => {
               <Text style={styles.otpSub}>Share this 4-digit code with the delivery partner upon arrival</Text>
             </View>
             <View style={styles.otpDisplay}>
-              <Text style={styles.otpCode}>{order.deliveryOtp}</Text>
+              <Text raw style={styles.otpCode}>{order.deliveryOtp}</Text>
               <TouchableOpacity style={styles.otpCopyBtn} onPress={copyOtp}>
-                <Copy size={18} color="#001016" />
+                <Copy size={18} color="#FFFFFF" />
                 <Text style={styles.otpCopyText}>Copy</Text>
               </TouchableOpacity>
             </View>
@@ -198,7 +201,7 @@ const OrderTrackingScreen = ({ route, navigation }) => {
         {order.deliveryStaffName && (
           <View style={styles.staffCard}>
             <View style={styles.staffAvatar}>
-              <Text style={{ fontSize: 24 }}>🧑</Text>
+              <IsoIcon name="user" size={30} />
             </View>
             <View style={styles.staffInfo}>
               <Text style={styles.staffName}>{order.deliveryStaffName}</Text>
@@ -257,7 +260,7 @@ const OrderTrackingScreen = ({ route, navigation }) => {
           </View>
           <View style={styles.paymentBadge}>
             <Text style={styles.paymentText}>
-              💳 {(order.payment?.method === 'CASH' || order.payment?.method === 'COD') ? 'Cash on Delivery' : (order.payment?.method || 'WALLET')} · {({
+              {(order.payment?.method === 'CASH' || order.payment?.method === 'COD') ? 'Cash on Delivery' : (order.payment?.method || 'WALLET')} · {({
                 PAID: 'Paid',
                 REFUNDED: 'Refunded',
                 PENDING_VERIFICATION: 'Awaiting payment confirmation',
@@ -368,7 +371,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   otpDisplay:   { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: theme.colors.background, borderRadius: 12, padding: 16 },
   otpCode:      { fontSize: 36, fontWeight: '900', color: theme.colors.primary, letterSpacing: 8 },
   otpCopyBtn:   { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: theme.colors.primary, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10 },
-  otpCopyText:  { color: '#001016', fontSize: 13, fontWeight: '700' },
+  otpCopyText:  { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
   staffCard:    { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.colors.surface, borderRadius: 16, padding: 16, marginBottom: 16, borderWidth: 1, borderColor: theme.colors.border },
   staffAvatar:  { width: 48, height: 48, borderRadius: 24, backgroundColor: theme.colors.background, justifyContent: 'center', alignItems: 'center' },
   staffInfo:    { flex: 1, marginLeft: 12 },
@@ -405,9 +408,9 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   historyTime:  { fontSize: 11, color: theme.colors.textDim, marginTop: 2 },
   historyNote:  { fontSize: 12, color: theme.colors.textDim, fontStyle: 'italic', marginTop: 4 },
   actionsRow:   { flexDirection: 'row', gap: 12, marginTop: 8 },
-  cancelBtn:    { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, borderRadius: 14, borderWidth: 1, borderColor: '#ef4444', backgroundColor: '#ef444415' },
+  cancelBtn:    { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, borderRadius: 16, borderWidth: 1, borderColor: '#ef4444', backgroundColor: '#ef444415' },
   cancelBtnText:{ fontSize: 14, fontWeight: '700', color: '#ef4444' },
-  helpBtn:      { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, borderRadius: 14, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surface },
+  helpBtn:      { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, borderRadius: 16, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surface },
   helpBtnText:  { fontSize: 14, fontWeight: '700', color: theme.colors.text },
 });
 

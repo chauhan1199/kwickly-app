@@ -2,6 +2,9 @@ import { Share, NativeModules, Platform } from 'react-native';
 import Clipboard from '@react-native-clipboard/clipboard';
 import { KWICKLY_LOGO_BASE64 } from '../assets/logoBase64';
 import api from '../services/api';
+import { getLanguage, tr, trLines } from '../i18n';
+import { drawReceiptPdf } from '../components/ReceiptPdfHost';
+import { receiptWords } from './receiptPage';
 
 const { NativeUpiPayment } = NativeModules;
 
@@ -27,6 +30,9 @@ export const paymentModeFor = (txn) => {
   return 'Kwickly Wallet';
 };
 
+/** Names and notes people typed must stay text inside the printed page */
+const safe = (text) => String(text ?? '').replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+
 const isMongoId = (id) => /^[a-f0-9]{24}$/i.test(String(id || ''));
 
 /**
@@ -38,9 +44,14 @@ const shareServerPdf = async (url) => {
   if (Platform.OS !== 'android' || !NativeUpiPayment?.sharePdfBase64) return null;
   try {
     const res = await api.get(url);
-    const { fileName, pdfBase64 } = res?.data?.data || {};
+    const { fileName, pdfBase64, receipt } = res?.data?.data || {};
     if (!pdfBase64) return null;
-    const path = await NativeUpiPayment.sharePdfBase64({ base64: pdfBase64, fileName, title: 'Kwickly Receipt' });
+    let base64 = pdfBase64;
+    if (receipt && getLanguage() !== 'en') {
+      // The same receipt in the chosen language; the English one when this phone cannot draw it
+      base64 = await drawReceiptPdf(receiptWords(receipt, tr, formatReceiptDate)).catch(() => pdfBase64);
+    }
+    const path = await NativeUpiPayment.sharePdfBase64({ base64, fileName, title: tr('Kwickly Receipt') });
     return { action: 'SHARED_PDF', path };
   } catch (e) {
     console.warn('Server PDF receipt failed:', e?.message);
@@ -63,7 +74,7 @@ export const formatOfficialReceiptText = (txn) => {
   const amountStr = `${isCreditTxn(txn) ? '+' : '-'}₹${Math.abs(txn.amount || 0)}`;
   const balanceStr = `₹${txn.balance ?? txn.balanceAfter ?? 0}`;
 
-  return `
+  const text = `
 ========================================
        KWICKLY OFFICIAL PAYMENT RECEIPT
 ========================================
@@ -81,6 +92,8 @@ Amount Paid   : ${amountStr}
 Balance after : ${balanceStr}
 ========================================
 `.trim();
+  // Hindi and Gujarati letters have no fixed width: the labels are not lined up there
+  return getLanguage() === 'en' ? text : trLines(text.replace(/[ ]+: /g, ': '));
 };
 
 /**
@@ -100,7 +113,7 @@ export const shareOfficialReceipt = async (txn) => {
   const receiptText = formatOfficialReceiptText(txn);
   try {
     const result = await Share.share({
-      title: `Kwickly Payment Receipt - ${receiptId}`,
+      title: `${tr('Kwickly Payment Receipt')} - ${receiptId}`,
       message: receiptText,
     });
     return result;
@@ -167,28 +180,28 @@ export const printReceiptPdf = async (txn) => {
           <img class="logo-img" src="${KWICKLY_LOGO_BASE64}" alt="Kwickly Logo" />
         </div>
         <div>
-          <div class="brand">Kwick<span style="color:#C4B5FD">ly</span></div>
-          <div class="subtitle">Transaction Receipt</div>
+          <div class="brand">${tr('Kwick')}<span style="color:#C4B5FD">${tr('ly')}</span></div>
+          <div class="subtitle">${tr('Transaction Receipt')}</div>
         </div>
       </div>
-      <div class="badge">${isCr ? 'CREDITED' : 'DEBITED'}</div>
+      <div class="badge">${tr(isCr ? 'CREDITED' : 'DEBITED')}</div>
     </div>
     <div class="amount-box">
-      <div class="desc">${description}</div>
-      <div class="amount">${amountStr}</div>
-      <div class="status-pill">${status}</div>
+      <div class="desc">${safe(tr(description))}</div>
+      <div class="amount">${tr(amountStr)}</div>
+      <div class="status-pill">${safe(tr(status))}</div>
     </div>
     <div class="details-table">
-      <div class="row"><span class="key">Receipt ID</span><span class="val val-highlight">${receiptId}</span></div>
-      <div class="row"><span class="key">Date & Time</span><span class="val">${dateStr}</span></div>
-      <div class="row"><span class="key">Transaction Type</span><span class="val">${type}</span></div>
-      <div class="row"><span class="key">Payment Mode</span><span class="val">${paymentModeFor(txn)}</span></div>
-      <div class="row"><span class="key">Reference / UTR</span><span class="val val-highlight">${refId}</span></div>
-      <div class="row"><span class="key" style="font-weight:800;color:#0F172A;">Balance after this transaction</span><span class="val val-balance">${balanceStr}</span></div>
+      <div class="row"><span class="key">${tr('Receipt ID')}</span><span class="val val-highlight">${receiptId}</span></div>
+      <div class="row"><span class="key">${tr('Date & Time')}</span><span class="val">${tr(dateStr)}</span></div>
+      <div class="row"><span class="key">${tr('Transaction Type')}</span><span class="val">${safe(tr(type))}</span></div>
+      <div class="row"><span class="key">${tr('Payment Mode')}</span><span class="val">${tr(paymentModeFor(txn))}</span></div>
+      <div class="row"><span class="key">${tr('Reference / UTR')}</span><span class="val val-highlight">${safe(refId)}</span></div>
+      <div class="row"><span class="key" style="font-weight:800;color:#0F172A;">${tr('Balance after this transaction')}</span><span class="val val-balance">${tr(balanceStr)}</span></div>
     </div>
     <div class="footer">
-      <div style="font-weight:700;color:#6C47FF;">Thank you for choosing Kwickly.</div>
-      <div style="margin-top:4px;">This is a computer-generated receipt and does not require a signature.</div>
+      <div style="font-weight:700;color:#6C47FF;">${tr('Thank you for choosing Kwickly.')}</div>
+      <div style="margin-top:4px;">${tr('This is a computer-generated receipt and does not require a signature.')}</div>
     </div>
   </div>
 </body>

@@ -27,7 +27,17 @@ final class Forwarder {
     // Only bank credit messages leave the phone; everything else stays private.
     private static final Pattern CREDIT = Pattern.compile("credited|received|deposited", Pattern.CASE_INSENSITIVE);
 
+    private static final Pattern SENDER_NAME = Pattern.compile("[A-Za-z]{3}");
+
     private Forwarder() {}
+
+    /**
+     * Indian banks send from a registered name such as "AD-HDFCBK-S", never from a phone number.
+     * Without this anyone could text a fake "Rs 500 credited" message and have a payment confirmed.
+     */
+    static boolean isBankSender(String sender) {
+        return sender != null && SENDER_NAME.matcher(sender).find();
+    }
 
     static boolean isBankCredit(String body) {
         return body != null && CREDIT.matcher(body).find();

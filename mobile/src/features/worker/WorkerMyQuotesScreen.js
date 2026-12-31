@@ -1,16 +1,17 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View, 
-  Text, 
   StyleSheet, 
   ScrollView,
-  TouchableOpacity, 
   StatusBar, 
   FlatList, 
-  ActivityIndicator, 
   Alert,
   RefreshControl
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import IsoScene from '../../components/iso/IsoScene';
+import { TouchableOpacity } from '../../components/ui/Touchable';
+import { SkeletonList } from '../../components/ui/Skeleton';
 import { useTheme } from '../../context/ThemeContext';
 import { 
   Briefcase, 
@@ -18,7 +19,6 @@ import {
   XCircle, 
   Clock, 
   ChevronRight, 
-  FileText, 
   MapPin, 
   RotateCcw,
   Sparkles,
@@ -189,12 +189,10 @@ const WorkerMyQuotesScreen = ({ navigation }) => {
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#6C47FF" />
-      <WorkerHeroHeader searchQuery={searchQuery} setSearchQuery={setSearchQuery} />
+      <WorkerHeroHeader searchQuery={searchQuery} setSearchQuery={setSearchQuery} searchPlaceholder="Search your quotes" />
 
       {loading && !refreshing ? (
-        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-          <ActivityIndicator size="large" color="#6C47FF" />
-        </View>
+        <SkeletonList />
       ) : (
         <FlatList
           data={filtered}
@@ -266,14 +264,12 @@ const WorkerMyQuotesScreen = ({ navigation }) => {
           }
           ListEmptyComponent={
             <View style={styles.emptyState}>
-              <View style={styles.emptyIconContainer}>
-                <FileText size={38} color="#6C47FF" />
-              </View>
+              <IsoScene name="doc" size={170} pieces="cubes" />
               <Text style={styles.emptyTitle}>No Quotes Found</Text>
               <Text style={styles.emptyText}>
                 {searchQuery 
                   ? `No quotes matching "${searchQuery}".` 
-                  : `You don't have any ${activeFilter !== 'All' ? activeFilter.toLowerCase() : ''} quotes right now.`}
+                  : `You don't have any ${activeFilter !== 'All' ? `${activeFilter.toLowerCase()} ` : ''}quotes right now.`}
               </Text>
 
               <TouchableOpacity style={styles.refreshBtn} onPress={fetchQuotes} activeOpacity={0.8}>

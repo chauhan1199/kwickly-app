@@ -1,18 +1,20 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { formatStatus } from '../../utils/helpers';
+import { formatStatus, formatMinutes } from '../../utils/helpers';
 import { 
   View, 
-  Text, 
   StyleSheet, 
   SafeAreaView, 
   ScrollView, 
-  TouchableOpacity, 
   StatusBar, 
   ActivityIndicator, 
   Alert, 
   Share 
 } from 'react-native';
-import { WebView } from 'react-native-webview';
+import { Text } from '../../components/ui/Text';
+import IsoIcon from '../../components/iso/IsoIcon';
+import { TouchableOpacity } from '../../components/ui/Touchable';
+import MapWebView from '../../components/map/MapWebView';
+import { buildTrackingMapHtml } from '../../components/map/mapHtml';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import useSocket from '../../hooks/useSocket';
@@ -21,9 +23,10 @@ import LinearGradient from 'react-native-linear-gradient';
 import AppBar from '../../components/AppBar';
 import { distanceKm, estimateEtaMinutes, formatDistance } from '../../utils/geo';
 import { 
-  Clock, CheckCircle2, XCircle, AlertTriangle, 
+  Check, Clock, CheckCircle2, XCircle, AlertTriangle, 
   Package, MapPin, FileText, ArrowLeft, RefreshCw, Wallet, RotateCcw 
 } from 'lucide-react-native';
+import { tr, trLines } from '../../i18n';
 
 const ShopOrderDetailsScreen = ({ route, navigation }) => {
   const { theme, isDarkMode } = useTheme();
@@ -132,6 +135,21 @@ const ShopOrderDetailsScreen = ({ route, navigation }) => {
     );
   };
 
+  if (!loading && !order) {
+    return (
+      <SafeAreaView style={[styles.container, { justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
+        <Text style={{ fontSize: 17, fontWeight: '800', color: theme.colors.text }}>Could not load this order</Text>
+        <Text style={{ fontSize: 13, color: theme.colors.textDim, textAlign: 'center', marginTop: 6 }}>Check your internet connection and try again.</Text>
+        <TouchableOpacity onPress={() => fetchOrder(true)} style={{ marginTop: 18, backgroundColor: theme.colors.primary, paddingHorizontal: 26, paddingVertical: 12, borderRadius: 12 }}>
+          <Text style={{ color: '#fff', fontWeight: '800' }}>Try again</Text>
+        </TouchableOpacity>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={{ marginTop: 14, padding: 6 }}>
+          <Text style={{ color: theme.colors.primary, fontWeight: '700' }}>Go back</Text>
+        </TouchableOpacity>
+      </SafeAreaView>
+    );
+  }
+
   if (loading || !order) {
     return (
       <SafeAreaView style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
@@ -145,7 +163,7 @@ const ShopOrderDetailsScreen = ({ route, navigation }) => {
     shop: order.shopId?.name || 'Shop',
     s: order.status,
     amt: Number(order.total ?? order.payment?.amount ?? 0).toFixed(2),
-    icon: '🏪',
+    icon: 'shop',
     color: '#10b981'
   };
 
@@ -158,7 +176,8 @@ const ShopOrderDetailsScreen = ({ route, navigation }) => {
 
   const isUpiVerification = order.payment?.status === 'PENDING_VERIFICATION' && !isCancelled;
   const isWalletPaid = order.payment?.status === 'PAID' || order.payment?.method === 'WALLET';
-  const isRefunded = order.payment?.status === 'REFUNDED' || (isCancelled && isWalletPaid);
+  // A wallet order that was never charged has nothing to give back
+  const isRefunded = order.payment?.status === 'REFUNDED' || (isCancelled && order.payment?.status === 'PAID');
 
   const items = order.items || [];
   const subtotal = order.subtotal || 0;
@@ -179,130 +198,41 @@ const ShopOrderDetailsScreen = ({ route, navigation }) => {
   const routeEta = estimateEtaMinutes(routeKm);
   const routeDist = formatDistance(routeKm);
 
-  let trackingIcon = '📝';
+  let trackingIcon = 'doc';
   let trackingTitle = 'Order Placed';
   let trackingSub = 'Waiting for shop to confirm';
   // Badge shows measured shop→address distance; drive ETA only once the order is on its way
   let trackingEta = routeDist ? `${routeDist} away` : null;
 
   if (o.s === 'CONFIRMED') {
-    trackingIcon = '✓';
+    trackingIcon = 'success';
     trackingTitle = 'Order Confirmed';
     trackingSub = `${o.shop} accepted your order`;
   } else if (o.s === 'PACKING') {
-    trackingIcon = '📦';
+    trackingIcon = 'parcel';
     trackingTitle = 'Processing & Packing';
     trackingSub = 'Shop is preparing your items';
   } else if (o.s === 'OUT_FOR_DELIVERY') {
-    trackingIcon = '🛵';
+    trackingIcon = 'truck';
     trackingTitle = 'Out for Delivery';
     trackingSub = order.deliveryStaffName ? `Delivery partner: ${order.deliveryStaffName}` : 'Partner is on the way to your address';
-    trackingEta = routeEta ? `~${routeEta} min drive` : null;
+    trackingEta = routeEta ? `~${formatMinutes(routeEta)} drive` : null;
   } else if (o.s === 'DELIVERED') {
-    trackingIcon = '🎉';
+    trackingIcon = 'home';
     trackingTitle = 'Order Delivered';
     trackingSub = 'Delivered to your address';
     trackingEta = 'Delivered ✓';
   }
 
-  const mapHTML = `
-    <!DOCTYPE html>
-    <html>
-    <head>
-      <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-      <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
-      <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-      <style>
-        body { padding: 0; margin: 0; background: #f3f4f6; }
-        html, body, #map { height: 100%; width: 100%; border-radius: 16px; overflow: hidden; }
-        .leaflet-control-attribution { display: none !important; }
-        @keyframes pulse {
-          0% { transform: scale(0.9); opacity: 0.8; }
-          50% { transform: scale(1.3); opacity: 0.3; }
-          100% { transform: scale(0.9); opacity: 0.8; }
-        }
-        .pulse-beacon {
-          animation: pulse 2s infinite ease-in-out;
-        }
-      </style>
-    </head>
-    <body>
-      <div id="map"></div>
-      <script>
-        const lat = ${mapLat};
-        const lng = ${mapLng};
-        const hasShop = ${hasShopCoords ? 'true' : 'false'};
-        const sLat = ${hasShopCoords ? shopLat : 'null'};
-        const sLng = ${hasShopCoords ? shopLng : 'null'};
-        const status = "${o.s}";
-
-        const map = L.map('map', { zoomControl: false, attributionControl: false }).setView([lat, lng], 14);
-
-        const carto = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            maxZoom: 19,
-            subdomains: 'abcd'
-        }).addTo(map);
-
-        carto.on('tileerror', function() {
-            if (window.__osmFallback) return; window.__osmFallback = true;
-            L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
-        });
-
-        setTimeout(function() { map.invalidateSize(); }, 200);
-
-        if (status === 'DELIVERED') {
-          map.setView([lat, lng], 16);
-          const deliveredIcon = L.divIcon({
-            html: '<div style="background-color: #10B981; width: 34px; height: 34px; border-radius: 17px; border: 3px solid white; box-shadow: 0 4px 10px rgba(16,185,129,0.5); display: flex; align-items: center; justify-content: center; font-size: 16px;">✅</div>',
-            className: '', iconSize: [34, 34], iconAnchor: [17, 17]
-          });
-          L.marker([lat, lng], {icon: deliveredIcon}).addTo(map).bindPopup("<b>Delivered Successfully ✓</b><br/>Enjoy your order!").openPopup();
-        } else if (status === 'CANCELLED') {
-          map.setView([lat, lng], 15);
-          const cancelledIcon = L.divIcon({
-            html: '<div style="background-color: #EF4444; width: 30px; height: 30px; border-radius: 15px; border: 3px solid white; box-shadow: 0 4px 10px rgba(239,68,68,0.5); display: flex; align-items: center; justify-content: center; font-size: 14px; color: white; font-weight: bold;">✕</div>',
-            className: '', iconSize: [30, 30], iconAnchor: [15, 15]
-          });
-          L.marker([lat, lng], {icon: cancelledIcon}).addTo(map).bindPopup("<b>Order Cancelled</b>").openPopup();
-        } else {
-          // Home Pin
-          const homeIcon = L.divIcon({
-            html: '<div style="background-color: #6C47FF; width: 28px; height: 28px; border-radius: 14px; border: 3px solid white; box-shadow: 0 3px 8px rgba(108,71,255,0.45); display: flex; align-items: center; justify-content: center; font-size: 14px;">🏠</div>',
-            className: '', iconSize: [28, 28], iconAnchor: [14, 14]
-          });
-          L.marker([lat, lng], {icon: homeIcon}).addTo(map).bindPopup("<b>Delivery Address</b><br/>Your Location");
-
-          // Shop Pin
-          const shopIcon = L.divIcon({
-            html: '<div style="background-color: #0e9aa7; width: 28px; height: 28px; border-radius: 14px; border: 3px solid white; box-shadow: 0 3px 8px rgba(14,154,167,0.45); display: flex; align-items: center; justify-content: center; font-size: 14px;">🏪</div>',
-            className: '', iconSize: [28, 28], iconAnchor: [14, 14]
-          });
-          const shopPopup = status === 'NEW' ? '<b>${o.shop}</b><br/>Order placed · Awaiting acceptance' :
-                            status === 'CONFIRMED' ? '<b>${o.shop}</b><br/>Order confirmed ✓' :
-                            status === 'PACKING' ? '<b>${o.shop}</b><br/>Packing items 📦' :
-                            '<b>${o.shop}</b>';
-          // Shop pin + route only from the shop's real saved location.
-          // There is no live rider GPS for shop deliveries, so no rider pin is drawn.
-          if (hasShop) {
-            const outPopup = '<b>${o.shop}</b><br/>Out for delivery 🛵';
-            const sMarker = L.marker([sLat, sLng], {icon: shopIcon}).addTo(map).bindPopup(status === 'OUT_FOR_DELIVERY' ? outPopup : shopPopup);
-            sMarker.openPopup();
-
-            // Polyline route
-            L.polyline([[sLat, sLng], [lat, lng]], {
-              color: '#6C47FF',
-              weight: 4,
-              opacity: 0.85,
-              dashArray: '6, 8'
-            }).addTo(map);
-
-            map.fitBounds(L.latLngBounds([[lat, lng], [sLat, sLng]]), { padding: [45, 45], maxZoom: 16 });
-          }
-        }
-      </script>
-    </body>
-    </html>
-  `;
+  // There is no live rider GPS for shop deliveries, so the map shows the real shop and address
+  // with a guide line between them and never a made-up rider.
+  const mapMode = o.s === 'DELIVERED' ? 'done' : o.s === 'CANCELLED' ? 'cancelled' : 'route';
+  const mapHTML = buildTrackingMapHtml({
+    dest: { lat: mapLat, lng: mapLng },
+    origin: hasShopCoords ? { lat: shopLat, lng: shopLng } : null,
+    mode: mapMode,
+    dark: isDarkMode,
+  });
 
   return (
     <SafeAreaView style={styles.container}>
@@ -378,7 +308,7 @@ const ShopOrderDetailsScreen = ({ route, navigation }) => {
         <View style={styles.card}>
           <View style={styles.row}>
             <View style={[styles.iconBox, { backgroundColor: isCancelled ? '#ef444418' : (isActive ? '#6C47FF18' : '#10b98118') }]}>
-              <Text style={{fontSize: 22}}>{isCancelled ? '❌' : o.icon}</Text>
+              <IsoIcon name={isCancelled ? 'cancelled' : o.icon} size={34} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.cardTitle}>{o.shop}</Text>
@@ -399,11 +329,11 @@ const ShopOrderDetailsScreen = ({ route, navigation }) => {
               <Text style={styles.sectionHeader}>Order Tracking</Text>
               <View style={{ marginTop: 16 }}>
                 {[
-                  { key: 'NEW', label: 'Order Placed', icon: '📝', sub: 'Waiting for shop to accept' },
-                  { key: 'CONFIRMED', label: 'Order Confirmed', icon: '✓', sub: 'Shop confirmed your order' },
-                  { key: 'PACKING', label: 'Processing & Packing', icon: '📦', sub: 'Shop is preparing your items' },
-                  { key: 'OUT_FOR_DELIVERY', label: 'Out for Delivery', icon: '🛵', sub: 'Delivery partner on the way' },
-                  { key: 'DELIVERED', label: 'Delivered', icon: '🎉', sub: 'Order completed' }
+                  { key: 'NEW', label: 'Order Placed', icon: 'doc', sub: 'Waiting for shop to accept' },
+                  { key: 'CONFIRMED', label: 'Order Confirmed', icon: 'success', sub: 'Shop confirmed your order' },
+                  { key: 'PACKING', label: 'Processing & Packing', icon: 'parcel', sub: 'Shop is preparing your items' },
+                  { key: 'OUT_FOR_DELIVERY', label: 'Out for Delivery', icon: 'truck', sub: 'Delivery partner on the way' },
+                  { key: 'DELIVERED', label: 'Delivered', icon: 'home', sub: 'Order completed' }
                 ].map((step, idx, arr) => {
                   const statusOrder = ['NEW', 'CONFIRMED', 'PACKING', 'OUT_FOR_DELIVERY', 'DELIVERED'];
                   const currentIndex = statusOrder.indexOf(o.s);
@@ -419,7 +349,7 @@ const ShopOrderDetailsScreen = ({ route, navigation }) => {
                     <View key={step.key} style={{ flexDirection: 'row', marginBottom: idx === arr.length - 1 ? 0 : 20 }}>
                       <View style={{ alignItems: 'center', marginRight: 12 }}>
                         <View style={[styles.timelineDot, { backgroundColor: isCompleted || isCurrent ? iconColor + '20' : theme.colors.background, borderColor: iconColor, borderWidth: 2 }]}>
-                          {isCompleted ? <Text style={{fontSize: 14}}>✓</Text> : <Text style={{fontSize: 12}}>{step.icon}</Text>}
+                          {isCompleted ? <Check size={14} color="#10b981" strokeWidth={3} /> : <IsoIcon name={step.icon} size={18} style={isCurrent ? null : { opacity: 0.45 }} />}
                         </View>
                         {idx !== arr.length - 1 && (
                           <View style={[styles.timelineLine, { backgroundColor: isCompleted ? '#10b981' : theme.colors.border }]} />
@@ -447,17 +377,16 @@ const ShopOrderDetailsScreen = ({ route, navigation }) => {
             </View>
 
             <View style={{ height: 210, borderRadius: 16, overflow: 'hidden', marginTop: 12, backgroundColor: '#e2e8f0' }}>
-              <WebView 
-                key={`${o.s}_${mapLat.toFixed(4)}_${mapLng.toFixed(4)}_${shopLat.toFixed(4)}_${shopLng.toFixed(4)}`}
-                source={{ html: mapHTML, baseUrl: 'https://kwickly.app/' }}
-                style={{ flex: 1, backgroundColor: 'transparent' }}
-                scrollEnabled={false}
+              <MapWebView
+                key={`${mapMode}_${mapLat.toFixed(4)}_${mapLng.toFixed(4)}_${shopLat.toFixed(4)}_${shopLng.toFixed(4)}`}
+                html={mapHTML}
+                dark={isDarkMode}
               />
             </View>
 
             <View style={{ marginTop: 12, flexDirection: 'row', alignItems: 'center', backgroundColor: isDarkMode ? 'rgba(255,255,255,0.05)' : '#f8fafc', padding: 12, borderRadius: 12 }}>
               <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: (isDelivered ? '#10b981' : '#6C47FF') + '20', justifyContent: 'center', alignItems: 'center', marginRight: 12 }}>
-                <Text style={{ fontSize: 18 }}>{trackingIcon}</Text>
+                <IsoIcon name={trackingIcon} size={28} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: 14, fontWeight: '700', color: theme.colors.text }}>{trackingTitle}</Text>
@@ -476,7 +405,7 @@ const ShopOrderDetailsScreen = ({ route, navigation }) => {
         <View style={styles.card}>
           <Text style={styles.sectionHeader}>Delivery Address</Text>
           <View style={[styles.row, { marginTop: 10, alignItems: 'flex-start' }]}>
-            <Text style={{ fontSize: 18, marginRight: 10 }}>🏠</Text>
+            <IsoIcon name="home" size={34} style={{ marginRight: 10 }} />
             <View style={{ flex: 1 }}>
               <Text style={styles.addressTitle}>Saved Address</Text>
               <Text style={styles.addressText}>{order.deliveryAddress || 'Address not provided'}</Text>
@@ -488,7 +417,7 @@ const ShopOrderDetailsScreen = ({ route, navigation }) => {
         {isOutForDelivery && order.deliveryOtp && (
           <View style={styles.card}>
             <Text style={styles.sectionHeader}>Delivery OTP</Text>
-            <Text style={{ fontSize: 32, fontWeight: '900', color: theme.colors.primary, letterSpacing: 10, textAlign: 'center', marginTop: 16 }}>
+            <Text raw style={{ fontSize: 32, fontWeight: '900', color: theme.colors.primary, letterSpacing: 10, textAlign: 'center', marginTop: 16 }}>
               {order.deliveryOtp}
             </Text>
             <Text style={{ textAlign: 'center', color: theme.colors.textDim, marginTop: 8 }}>
@@ -564,7 +493,7 @@ const ShopOrderDetailsScreen = ({ route, navigation }) => {
         {/* Actions */}
         {isActive && (
           <TouchableOpacity style={styles.primaryBtn} onPress={() => setShowMap(true)}>
-            <Text style={styles.primaryBtnText}>📍 Live Map Tracking</Text>
+            <Text style={styles.primaryBtnText}>Live Map Tracking</Text>
           </TouchableOpacity>
         )}
 
@@ -593,7 +522,7 @@ const ShopOrderDetailsScreen = ({ route, navigation }) => {
             onPress={() => navigation.navigate('Shop', { screen: 'ShopMain' })}
             activeOpacity={0.85}
           >
-            <Text style={styles.primaryBtnText}>🛍️ Browse Shops Again</Text>
+            <Text style={styles.primaryBtnText}>Browse Shops Again</Text>
           </TouchableOpacity>
         )}
 
@@ -619,12 +548,12 @@ const ShopOrderDetailsScreen = ({ route, navigation }) => {
               `Grand Total: ${money(priceNum)}`,
               `Payment: ${order.payment?.method || 'WALLET'} (${order.payment?.status || 'PENDING'})`,
             ];
-            Share.share({ title: `Invoice ${o.id}`, message: lines.join('\n') }).catch(() => {
+            Share.share({ title: tr(`Invoice ${o.id}`), message: trLines(lines.join('\n')) }).catch(() => {
               Alert.alert('Error', 'Unable to share invoice.');
             });
           }}
         >
-          <Text style={styles.secondaryBtnText}>📄 Download Invoice</Text>
+          <Text style={styles.secondaryBtnText}>Download Invoice</Text>
         </TouchableOpacity>
 
         <View style={{ height: 40 }} />
@@ -839,12 +768,12 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   primaryBtn: {
     backgroundColor: theme.colors.primary,
     paddingVertical: 15,
-    borderRadius: 14,
+    borderRadius: 16,
     alignItems: 'center',
     marginBottom: 10,
   },
   primaryBtnText: {
-    color: '#001016',
+    color: '#FFFFFF',
     fontSize: 15,
     fontWeight: '900',
   },
@@ -857,7 +786,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     borderWidth: 1.5,
     borderColor: '#EF444450',
     paddingVertical: 14,
-    borderRadius: 14,
+    borderRadius: 16,
     marginBottom: 10,
   },
   cancelBtnText: {
@@ -870,7 +799,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     borderColor: theme.colors.border,
     backgroundColor: theme.colors.surface,
     paddingVertical: 14,
-    borderRadius: 14,
+    borderRadius: 16,
     alignItems: 'center',
     marginBottom: 10,
   },

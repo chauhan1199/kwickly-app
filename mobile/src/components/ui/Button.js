@@ -1,11 +1,11 @@
 import React from 'react';
 import { 
-  TouchableOpacity, 
-  Text, 
   StyleSheet, 
   ActivityIndicator,
   View
 } from 'react-native';
+import { Text } from './Text';
+import { TouchableOpacity } from './Touchable';
 import LinearGradient from 'react-native-linear-gradient';
 import { useTheme } from '../../context/ThemeContext';
 
@@ -19,6 +19,7 @@ const Button = ({
   iconLeft,
   iconRight,
   style,
+  wrapperStyle,
   textStyle
 }) => {
   const { theme } = useTheme();
@@ -27,7 +28,7 @@ const Button = ({
   const isGhost = variant === 'ghost';
   
   const getBackgroundColor = () => {
-    if (disabled) return theme.colors.card;
+    if (disabled) return theme.colors.surface2;
     if (isOutline || isGhost) return 'transparent';
     if (variant === 'primary') return 'transparent'; // handled by gradient
     return theme.colors[variant] || theme.colors.primary;
@@ -39,7 +40,7 @@ const Button = ({
   };
 
   const getTextColor = () => {
-    if (disabled) return theme.colors.textDim;
+    if (disabled) return theme.colors.textMuted;
     if (isOutline || isGhost) return theme.colors[variant] || theme.colors.primary;
     if (variant === 'primary') return theme.colors.white; // White text on primary gradient
     return theme.colors.white;
@@ -85,7 +86,7 @@ const Button = ({
         onPress={onPress} 
         disabled={loading} 
         activeOpacity={0.8} 
-        style={[styles.primaryShadow, { shadowColor: theme.colors.primary }]}
+        style={[styles.primaryShadow, { shadowColor: theme.colors.primary }, wrapperStyle]}
       >
         <LinearGradient
           colors={[theme.colors.primary, theme.colors.secondary]}
@@ -113,17 +114,17 @@ const Button = ({
 
 const createStyles = (theme) => StyleSheet.create({
   button: {
-    borderRadius: 14,
+    borderRadius: 16,
     justifyContent: 'center',
     alignItems: 'center',
     flexDirection: 'row',
   },
   primaryShadow: {
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.3,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.24,
     shadowRadius: 12,
-    elevation: 8,
-    borderRadius: 14,
+    elevation: 4,
+    borderRadius: 16,
   },
   content: {
     flexDirection: 'row',
@@ -138,7 +139,7 @@ const createStyles = (theme) => StyleSheet.create({
   text: {
     fontWeight: '800',
     textAlign: 'center',
-    letterSpacing: 0.5,
+    letterSpacing: 0.2,
   },
   text_sm: { fontSize: 14 },
   text_md: { fontSize: 16 },

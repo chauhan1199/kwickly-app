@@ -1,18 +1,22 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { 
   View, 
-  Text, 
   StyleSheet, 
   SafeAreaView, 
   ScrollView, 
-  TouchableOpacity, 
   StatusBar,
   ActivityIndicator,
   Alert,
   Linking,
   Platform
 } from 'react-native';
-import { WebView } from 'react-native-webview';
+import { Text } from '../../components/ui/Text';
+import { formatMinutes } from '../../utils/helpers';
+import IsoIcon from '../../components/iso/IsoIcon';
+import { TouchableOpacity } from '../../components/ui/Touchable';
+import { ChevronLeft, MessageCircle, Phone, RefreshCw } from 'lucide-react-native';
+import MapWebView from '../../components/map/MapWebView';
+import { buildTrackingMapHtml } from '../../components/map/mapHtml';
 import Button from '../../components/ui/Button';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
@@ -28,7 +32,8 @@ const LiveTrackingScreen = ({ route, navigation }) => {
 
   const [currentJob, setCurrentJob] = useState(initialJob || null);
   const [liveWorkerCoords, setLiveWorkerCoords] = useState(null);
-  const targetJobId = currentJob?._id || initialJob?._id || jobId;
+  // The route comes first, so opening another job from a notification switches to that job
+  const targetJobId = initialJob?._id || jobId || currentJob?._id;
 
   // Socket events drive updates; this poll is only a slow backup and stops once the job is over
   const fetchJobStatus = useCallback(async () => {
@@ -42,6 +47,9 @@ const LiveTrackingScreen = ({ route, navigation }) => {
       // Non-blocking poll
     }
   }, [targetJobId]);
+
+  // A position belongs to one job only
+  useEffect(() => { setLiveWorkerCoords(null); }, [targetJobId]);
 
   const isTerminalStatus = ['PAID', 'CLOSED', 'CANCELLED'].includes(currentJob?.status);
   useEffect(() => {
@@ -113,12 +121,12 @@ const LiveTrackingScreen = ({ route, navigation }) => {
   // App Bar and Status Badge labels
   let appBarTitle = 'Live Tracking';
   let appBarSub = `${workerName} is on the way`;
-  let mapPillText = etaMins ? `⏱ ETA ~${etaMins} min · ${distLabel}` : '📍 Waiting for live location';
+  let mapPillText = etaMins ? `ETA ~${formatMinutes(etaMins)} · ${distLabel}` : 'Waiting for live location';
 
   if (isInProgress) {
     appBarTitle = 'Service In Progress';
     appBarSub = `${workerName} is at your location`;
-    mapPillText = '⚡ Service In Progress';
+    mapPillText = 'Service In Progress';
   } else if (isCompleted) {
     appBarTitle = 'Work Completed';
     appBarSub = 'Please review work and verify';
@@ -129,131 +137,13 @@ const LiveTrackingScreen = ({ route, navigation }) => {
     mapPillText = '✓ Completed & Paid';
   }
 
-  // Generate Flow-Aware Leaflet Map HTML. Built once per status / job pin; the worker pin
-  // is moved later through window.setWorker so live updates don't reload the map.
-  const mapHTML = useMemo(() => `
-    <!DOCTYPE html>
-    <html>
-    <head>
-      <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-      <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
-      <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-      <style>
-        body { padding: 0; margin: 0; background: #f3f4f6; }
-        html, body, #map { height: 100%; width: 100%; border-radius: 16px; overflow: hidden; }
-        @keyframes pulse {
-          0% { transform: scale(0.9); opacity: 0.8; }
-          50% { transform: scale(1.3); opacity: 0.3; }
-          100% { transform: scale(0.9); opacity: 0.8; }
-        }
-        .pulse-beacon {
-          animation: pulse 2s infinite ease-in-out;
-        }
-      </style>
-    </head>
-    <body>
-      <div id="map"></div>
-      <script>
-        const lat = ${jobLat};
-        const lng = ${jobLng};
-        const status = ${JSON.stringify(status)};
-        const workerName = ${JSON.stringify(String(workerName))};
-        const esc = function(t) { return String(t).replace(/[&<>"']/g, function(c) { return '&#' + c.charCodeAt(0) + ';'; }); };
-
-        const map = L.map('map', { zoomControl: false });
-        map.attributionControl.setPrefix(false);
-
-        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            maxZoom: 19,
-            attribution: '&copy; OpenStreetMap contributors'
-        }).addTo(map);
-
-        setTimeout(function() { map.invalidateSize(); }, 200);
-
-        if (status === 'IN_PROGRESS') {
-          // On Site: Single animated service beacon centered directly at job location
-          map.setView([lat, lng], 17);
-
-          const inProgressIcon = L.divIcon({
-            html: '<div style="position:relative; width:48px; height:48px; display:flex; align-items:center; justify-content:center;">' +
-                  '<div class="pulse-beacon" style="position:absolute; width:48px; height:48px; border-radius:24px; background:rgba(108,71,255,0.35);"></div>' +
-                  '<div style="background-color: #6C47FF; width: 30px; height: 30px; border-radius: 15px; border: 3px solid white; box-shadow: 0 4px 10px rgba(108,71,255,0.5); display: flex; align-items: center; justify-content: center; font-size: 14px; z-index:2;">🔧</div>' +
-                  '</div>',
-            className: '',
-            iconSize: [48, 48],
-            iconAnchor: [24, 24]
-          });
-          L.marker([lat, lng], {icon: inProgressIcon}).addTo(map).bindPopup("<b>Service In Progress</b><br/>" + esc(workerName) + " is at your location").openPopup();
-
-        } else if (status === 'COMPLETED') {
-          // Completed: Centered on job location with completion checkmark
-          map.setView([lat, lng], 16);
-
-          const completedIcon = L.divIcon({
-            html: '<div style="background-color: #10B981; width: 30px; height: 30px; border-radius: 15px; border: 3px solid white; box-shadow: 0 4px 10px rgba(16,185,129,0.5); display: flex; align-items: center; justify-content: center; font-size: 15px;">✅</div>',
-            className: '',
-            iconSize: [30, 30],
-            iconAnchor: [15, 15]
-          });
-          L.marker([lat, lng], {icon: completedIcon}).addTo(map).bindPopup("<b>Work Completed</b><br/>Please verify & pay").openPopup();
-
-        } else if (status === 'PAID' || status === 'CLOSED') {
-          // Closed & Paid: Centered with verified shield
-          map.setView([lat, lng], 16);
-
-          const closedIcon = L.divIcon({
-            html: '<div style="background-color: #059669; width: 30px; height: 30px; border-radius: 15px; border: 3px solid white; box-shadow: 0 4px 10px rgba(5,150,105,0.5); display: flex; align-items: center; justify-content: center; font-size: 15px;">🛡️</div>',
-            className: '',
-            iconSize: [30, 30],
-            iconAnchor: [15, 15]
-          });
-          L.marker([lat, lng], {icon: closedIcon}).addTo(map).bindPopup("<b>Job Completed & Paid ✓</b><br/>Service finished successfully").openPopup();
-
-        } else {
-          // En Route (ALLOCATED / ARRIVING): Customer & Worker pins with dashed route
-          map.setView([lat, lng], 15);
-
-          const jobIcon = L.divIcon({
-            html: '<div style="background-color: #6C47FF; width: 26px; height: 26px; border-radius: 13px; border: 3px solid white; box-shadow: 0 3px 8px rgba(108,71,255,0.45); display: flex; align-items: center; justify-content: center; font-size: 13px;">🏠</div>',
-            className: '',
-            iconSize: [26, 26],
-            iconAnchor: [13, 13]
-          });
-          L.marker([lat, lng], {icon: jobIcon}).addTo(map).bindPopup("<b>Your Location</b>");
-
-          // Worker pin + route only once we know where the worker really is (pushed via setWorker)
-          let workerMarker = null;
-          let routeLine = null;
-          window.setWorker = function(wLat, wLng) {
-            if (workerMarker) {
-              workerMarker.setLatLng([wLat, wLng]);
-              routeLine.setLatLngs([[wLat, wLng], [lat, lng]]);
-              return;
-            }
-            const workerIcon = L.divIcon({
-              html: '<div style="background-color: #10B981; width: 26px; height: 26px; border-radius: 13px; border: 3px solid white; box-shadow: 0 3px 8px rgba(16,185,129,0.45); display: flex; align-items: center; justify-content: center; font-size: 13px;">🛵</div>',
-              className: '',
-              iconSize: [26, 26],
-              iconAnchor: [13, 13]
-            });
-            workerMarker = L.marker([wLat, wLng], {icon: workerIcon}).addTo(map).bindPopup("<b>" + esc(workerName) + " (" + (status === 'ARRIVING' ? 'En Route' : 'Assigned') + ")</b>").openPopup();
-
-            // Connect with route path
-            routeLine = L.polyline([[wLat, wLng], [lat, lng]], {
-              color: '#6C47FF',
-              weight: 4,
-              opacity: 0.85,
-              dashArray: '6, 8'
-            }).addTo(map);
-
-            const bounds = L.latLngBounds([[lat, lng], [wLat, wLng]]);
-            map.fitBounds(bounds, { padding: [45, 45], maxZoom: 16 });
-          };
-        }
-      </script>
-    </body>
-    </html>
-  `, [status, jobLat, jobLng, workerName]);
+  // Built once per map mode / job pin; the worker pin is moved later through window.setWorker,
+  // so live updates never reload the map.
+  const mapMode = isInProgress ? 'onsite' : (isCompleted || isSettled) ? 'done' : 'route';
+  const mapHTML = useMemo(
+    () => buildTrackingMapHtml({ dest: { lat: jobLat, lng: jobLng }, mode: mapMode, dark: isDarkMode }),
+    [mapMode, jobLat, jobLng, isDarkMode]
+  );
 
   const handleCancelJob = () => {
     Alert.alert(
@@ -292,8 +182,9 @@ const LiveTrackingScreen = ({ route, navigation }) => {
     if (w._id) {
       navigation.navigate('Chat', {
         jobId: job?._id,
-        recipientId: w._id,
-        recipientName: workerName
+        partnerId: w._id,
+        partnerName: workerName,
+        partnerRole: job?.category || 'Professional'
       });
     } else {
       Alert.alert('Chat', 'Opening chat with ' + workerName);
@@ -318,15 +209,15 @@ const LiveTrackingScreen = ({ route, navigation }) => {
       
       {/* App Bar */}
       <View style={styles.appBar}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-          <Text style={styles.backBtnText}>‹</Text>
+        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Go back">
+          <ChevronLeft size={22} color={theme.colors.text} />
         </TouchableOpacity>
         <View style={{ flex: 1, marginLeft: 12 }}>
           <Text style={styles.appBarTitle} numberOfLines={1}>{appBarTitle}</Text>
           <Text style={styles.appBarSub} numberOfLines={1}>{appBarSub}</Text>
         </View>
-        <TouchableOpacity style={styles.bellBtn} onPress={fetchJobStatus}>
-          <Text style={{fontSize: 16}}>🔄</Text>
+        <TouchableOpacity style={styles.bellBtn} onPress={fetchJobStatus} accessibilityRole="button" accessibilityLabel="Refresh">
+          <RefreshCw size={18} color={theme.colors.primary} />
         </TouchableOpacity>
       </View>
 
@@ -334,14 +225,12 @@ const LiveTrackingScreen = ({ route, navigation }) => {
         
         {/* Leaflet Map Area */}
         <View style={styles.mapArea}>
-          <WebView 
+          <MapWebView
+            key={`${mapMode}_${jobLat}_${jobLng}`}
             ref={webViewRef}
-            source={{ html: mapHTML, baseUrl: 'https://kwickly.app/' }}
+            html={mapHTML}
+            dark={isDarkMode}
             onLoadEnd={pushWorkerToMap}
-            style={{ flex: 1, backgroundColor: 'transparent' }}
-            scrollEnabled={false}
-            showsVerticalScrollIndicator={false}
-            showsHorizontalScrollIndicator={false}
           />
           <View style={styles.mapLabel}>
             <Text style={styles.mapLabelText}>{mapPillText}</Text>
@@ -352,17 +241,17 @@ const LiveTrackingScreen = ({ route, navigation }) => {
         <View style={styles.card}>
           <View style={styles.row}>
             <View style={styles.workerAvatar}>
-              <Text style={styles.workerAvatarText}>{workerName ? workerName[0] : 'W'}</Text>
+              <Text initial style={styles.workerAvatarText}>{workerName || 'W'}</Text>
             </View>
             <View style={{ flex: 1, marginLeft: 16 }}>
               <Text style={styles.workerName}>{workerName}</Text>
               <Text style={styles.workerMuted}>{workerRating ? `★ ${workerRating.toFixed(1)}` : 'New'} · {w.category || job?.category || 'Professional'}</Text>
             </View>
-            <TouchableOpacity style={styles.actionBtn} onPress={handleCall}>
-              <Text style={{fontSize: 16}}>📞</Text>
+            <TouchableOpacity style={styles.actionBtn} onPress={handleCall} accessibilityRole="button" accessibilityLabel="Call">
+              <Phone size={18} color={theme.colors.success} />
             </TouchableOpacity>
-            <TouchableOpacity style={styles.actionBtn} onPress={handleChat}>
-              <Text style={{fontSize: 16}}>💬</Text>
+            <TouchableOpacity style={styles.actionBtn} onPress={handleChat} accessibilityRole="button" accessibilityLabel="Chat">
+              <MessageCircle size={18} color={theme.colors.primary} />
             </TouchableOpacity>
           </View>
         </View>
@@ -374,7 +263,7 @@ const LiveTrackingScreen = ({ route, navigation }) => {
             <Text style={styles.cardSub}>Share this 4-digit OTP with {workerName} upon arrival</Text>
             {otp ? (
               <View style={styles.otpBox}>
-                <Text style={styles.otpText}>{otp}</Text>
+                <Text raw style={styles.otpText}>{otp}</Text>
               </View>
             ) : (
               <View style={[styles.otpBox, { backgroundColor: 'transparent' }]}>
@@ -388,7 +277,7 @@ const LiveTrackingScreen = ({ route, navigation }) => {
         {isInProgress && (
           <View style={[styles.card, { borderColor: theme.colors.primary, borderWidth: 1 }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Text style={{ fontSize: 20, marginRight: 8 }}>⚡</Text>
+              <IsoIcon name="toolbox" size={38} style={{ marginRight: 10 }} />
               <Text style={styles.cardTitle}>Work In Progress</Text>
             </View>
             <Text style={[styles.cardSub, { marginTop: 4 }]}>
@@ -400,7 +289,7 @@ const LiveTrackingScreen = ({ route, navigation }) => {
         {isCompleted && (
           <View style={[styles.card, { borderColor: '#10B981', borderWidth: 1.5 }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Text style={{ fontSize: 22, marginRight: 8 }}>🎉</Text>
+              <IsoIcon name="success" size={38} style={{ marginRight: 10 }} />
               <View style={{ flex: 1 }}>
                 <Text style={[styles.cardTitle, { color: '#10B981' }]}>Work Completed!</Text>
                 <Text style={styles.cardSub}>{workerName} has finished the job. Please verify and complete payment.</Text>
@@ -455,7 +344,7 @@ const LiveTrackingScreen = ({ route, navigation }) => {
               <View style={(!isEnRoute) ? styles.tlLineDone : styles.tlLine} />
               <View style={styles.tlContent}>
                 <Text style={[styles.tlTitle, isEnRoute ? {color: theme.colors.primary} : {}]}>On the Way</Text>
-                <Text style={styles.tlSub}>{isEnRoute ? (etaMins ? `ETA ~${etaMins} min` : 'Waiting for live location') : 'Completed'}</Text>
+                <Text style={styles.tlSub}>{isEnRoute ? (etaMins ? `ETA ~${formatMinutes(etaMins)}` : 'Waiting for live location') : 'Completed'}</Text>
               </View>
             </View>
 
@@ -544,13 +433,8 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     height: 36,
     justifyContent: 'center',
     alignItems: 'center',
-    borderRadius: 18,
+    borderRadius: 11,
     backgroundColor: isDarkMode ? theme.colors.surface : '#f1f5f9',
-  },
-  backBtnText: {
-    fontSize: 24,
-    color: theme.colors.text,
-    lineHeight: 28,
   },
   appBarTitle: {
     fontSize: 17,
@@ -567,7 +451,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     height: 36,
     justifyContent: 'center',
     alignItems: 'center',
-    borderRadius: 18,
+    borderRadius: 11,
     backgroundColor: isDarkMode ? theme.colors.surface : '#f1f5f9',
     position: 'relative',
   },
@@ -588,7 +472,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     alignSelf: 'center',
   },
   mapArea: {
-    height: 200,
+    height: 300,
     backgroundColor: isDarkMode ? '#0f172a' : '#e2e8f0',
     borderRadius: 16,
     marginBottom: 16,
@@ -618,9 +502,14 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     bottom: 12,
     left: 12,
     backgroundColor: theme.colors.surface,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 16,
+    elevation: 3,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 5,
   },
   mapLabelText: {
     fontSize: 11,
@@ -656,9 +545,9 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     color: theme.colors.textDim,
   },
   actionBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
+    width: 38,
+    height: 38,
+    borderRadius: 12,
     backgroundColor: isDarkMode ? 'rgba(255,255,255,0.05)' : '#f1f5f9',
     justifyContent: 'center',
     alignItems: 'center',
@@ -753,13 +642,13 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     backgroundColor: theme.colors.primary,
     paddingHorizontal: 16,
     paddingVertical: 14,
-    borderRadius: 12,
+    borderRadius: 16,
     alignItems: 'center',
     marginTop: 10,
     marginBottom: 20,
   },
   simulateBtnText: {
-    color: '#001016',
+    color: '#FFFFFF',
     fontSize: 15,
     fontWeight: '800',
   },
@@ -769,7 +658,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     borderColor: '#ef4444',
     borderWidth: 1,
     paddingVertical: 14,
-    borderRadius: 12,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
     width: '100%',

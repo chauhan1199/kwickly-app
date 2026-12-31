@@ -4,15 +4,17 @@ import {
   View,
   StyleSheet,
   RefreshControl,
-  Text,
-  TouchableOpacity,
   StatusBar,
   useWindowDimensions,
   Platform,
   Image,
   Animated,
-  ActivityIndicator,
 } from 'react-native';
+import { Text } from '../../components/ui/Text';
+import { matchesSearch } from '../../i18n';
+import { Stagger } from '../../components/ui/Reveal';
+import IsoIcon from '../../components/iso/IsoIcon';
+import { TouchableOpacity } from '../../components/ui/Touchable';
 import { useFocusEffect } from '@react-navigation/native';
 
 import { useTheme } from '../../context/ThemeContext';
@@ -101,6 +103,12 @@ const HomeScreen = ({ navigation }) => {
   const displayLocation = primaryAddress 
     ? ([primaryAddress.area, primaryAddress.city].filter(Boolean).join(', ') || primaryAddress.label || 'Saved address')
     : (user?.city || 'Set your location');
+
+  // Real category names for the rolling "Search for …" hint in the search bar
+  const searchHints = React.useMemo(
+    () => sortedTopServices.slice(0, 8).map((c) => c.name || c.label).filter(Boolean),
+    [sortedTopServices]
+  );
 
   // Load cached categories, shops, promos and banners immediately on launch
   useEffect(() => {
@@ -318,8 +326,8 @@ const HomeScreen = ({ navigation }) => {
   const matchedServices = useMemo(() => {
     if (!isSearching) return categories;
     return categories.filter(c =>
-      (c.label || c.name || '').toLowerCase().includes(q) ||
-      c.subs?.some(s => s.name?.toLowerCase().includes(q))
+      matchesSearch(c.label || c.name, q) ||
+      c.subs?.some(s => matchesSearch(s.name, q))
     );
   }, [categories, isSearching, q]);
 
@@ -388,7 +396,7 @@ const HomeScreen = ({ navigation }) => {
                 />
               ) : (
                 <View style={[styles.heroMascot, { backgroundColor: 'rgba(255,255,255,0.2)', justifyContent: 'center', alignItems: 'center' }]}>
-                  <Text style={{ fontSize: 24, fontWeight: '800', color: '#fff' }}>{firstName[0]?.toUpperCase()}</Text>
+                  <Text initial style={{ fontSize: 24, fontWeight: '800', color: '#fff' }}>{firstName}</Text>
                 </View>
               )}
             </TouchableOpacity>
@@ -400,7 +408,8 @@ const HomeScreen = ({ navigation }) => {
           <SearchBar 
             value={searchQuery}
             onChangeText={setSearchQuery}
-            placeholder="Search services, shops, products..."
+            placeholder="Search services, shops, products"
+            hints={searchHints}
             theme={theme}
             onFilterPress={() => navigation.navigate('Book')}
             style={{ marginHorizontal: 16, marginTop: -22 }}
@@ -573,7 +582,7 @@ const HomeScreen = ({ navigation }) => {
             /* ═══════════════════════════════════════
                DEFAULT HOME DASHBOARD (NO SEARCH)
             ═══════════════════════════════════════ */
-            <>
+            <Stagger>
               {/* ── ACTIVE JOBS (LIVE BROADCAST / ASSIGNED) ── */}
               {activeJobs.length > 0 && (
                 <View style={{ marginBottom: 16 }}>
@@ -584,8 +593,14 @@ const HomeScreen = ({ navigation }) => {
                         <Text style={styles.countBadgeText}>{activeJobs.length}</Text>
                       </View>
                     </View>
+                    {activeJobs.length > 1 && (
+                      <TouchableOpacity style={styles.viewAllRow} onPress={() => navigation.navigate('Quotes')}>
+                        <Text style={styles.viewAllText}>View All</Text>
+                        <ChevronRight size={14} color={PURPLE} />
+                      </TouchableOpacity>
+                    )}
                   </View>
-                  {activeJobs.map(job => (
+                  {activeJobs.slice(0, 1).map(job => (
                     <ActiveJobCard key={job.id} job={job} navigation={navigation} theme={theme} categories={categories} />
                   ))}
                 </View>
@@ -601,8 +616,14 @@ const HomeScreen = ({ navigation }) => {
                         <Text style={styles.countBadgeText}>{activeShopOrders.length}</Text>
                       </View>
                     </View>
+                    {activeShopOrders.length > 1 && (
+                      <TouchableOpacity style={styles.viewAllRow} onPress={() => navigation.navigate('CustomerShopOrders')}>
+                        <Text style={styles.viewAllText}>View All</Text>
+                        <ChevronRight size={14} color={PURPLE} />
+                      </TouchableOpacity>
+                    )}
                   </View>
-                  {activeShopOrders.map(order => (
+                  {activeShopOrders.slice(0, 1).map(order => (
                     <TouchableOpacity
                       key={order._id}
                       style={[styles.jobCard, { backgroundColor: theme.colors.card, borderLeftColor: PURPLE, borderLeftWidth: 4 }]}
@@ -611,7 +632,7 @@ const HomeScreen = ({ navigation }) => {
                     >
                       <View style={styles.jobCardTop}>
                         <View style={[styles.jobIconBox, { backgroundColor: PURPLE + '18' }]}>
-                          <Text style={{ fontSize: 22 }}>📦</Text>
+                          <IsoIcon name="parcel" size={34} />
                         </View>
                         <View style={{ flex: 1, marginLeft: 12 }}>
                           <Text style={[styles.jobTitle, { color: theme.colors.text }]} numberOfLines={1}>Order from {order.shopId?.name || 'Shop'}</Text>
@@ -755,7 +776,7 @@ const HomeScreen = ({ navigation }) => {
                 {TRUST_ITEMS.map((item, i) => (
                   <View key={i} style={styles.trustItem}>
                     <View style={[styles.trustIconCircle, { borderColor: theme.colors.border }]}>
-                      <Text style={styles.trustIcon}>{item.icon}</Text>
+                      <IsoIcon name={item.icon} size={34} />
                     </View>
                     <Text style={[styles.trustLabel, { color: theme.colors.text }]}>{item.label}</Text>
                   </View>
@@ -781,7 +802,7 @@ const HomeScreen = ({ navigation }) => {
                   </LinearGradient>
                 </TouchableOpacity>
               )}
-            </>
+            </Stagger>
           )}
         </View>
       </ScrollView>
@@ -818,7 +839,7 @@ const ActiveJobCard = ({ job, navigation, theme, categories = [] }) => {
           ) : serviceImg ? (
             <Image source={serviceImg} style={{ width: 44, height: 44, borderRadius: 12 }} resizeMode="cover" />
           ) : (
-            <Text style={{ fontSize: 24 }}>{job.isCompleted ? '✅' : job.isIP ? '⚡' : '🔧'}</Text>
+            <IsoIcon name={job.isCompleted ? 'success' : job.isIP ? 'bolt' : 'wrench'} size={34} />
           )}
         </View>
         <View style={{ flex: 1, marginLeft: 12 }}>
@@ -834,7 +855,7 @@ const ActiveJobCard = ({ job, navigation, theme, categories = [] }) => {
           </View>
           
           <Text style={styles.jobSub} numberOfLines={1}>
-            {job.status === 'BROADCASTING' ? '⚡ Searching for nearby workers...' :
+            {job.status === 'BROADCASTING' ? 'Searching for nearby workers...' :
              job.hasQuotes ? 'Quotes received — tap to accept!' :
              job.isIP ? `Worker: ${job.worker || 'On the way'}` :
              job.isCompleted ? (job.rawJob?.payment?.status === 'PENDING_VERIFICATION' ? 'UPI payment being verified' : 'Work finished · payment due') : 'Pending assignment'}
@@ -868,10 +889,10 @@ const ActiveJobCard = ({ job, navigation, theme, categories = [] }) => {
 
 // ── Trust items ─────────────────────────────────────────
 const TRUST_ITEMS = [
-  { icon: '✔', label: 'Verified\nProfessionals' },
-  { icon: '⏰', label: 'On-Time\nService' },
-  { icon: '🔒', label: 'Secure\nPayments' },
-  { icon: '🎧', label: '24/7 Customer\nSupport' },
+  { icon: 'shield', label: 'Verified\nProfessionals' },
+  { icon: 'clock', label: 'On-Time\nService' },
+  { icon: 'lock', label: 'Secure\nPayments' },
+  { icon: 'chat', label: '24/7 Customer\nSupport' },
 ];
 
 const styles = StyleSheet.create({
