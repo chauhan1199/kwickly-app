@@ -1,5 +1,5 @@
 /** Phone push: registering, sign-out, and what a tapped notification opens. */
-import { PermissionsAndroid, Platform } from 'react-native';
+import { PermissionsAndroid } from 'react-native';
 
 const mockApi = {
   getMessaging: jest.fn(() => 'm'),
@@ -14,7 +14,6 @@ jest.mock('@react-native-firebase/messaging', () => mockApi);
 jest.mock('../src/services/notificationService', () => ({ notificationService: { registerPushToken: jest.fn(async () => {}) } }));
 jest.mock('../src/services/jobService', () => ({ jobService: { getAvailableJobsForWorker: jest.fn() } }));
 
-const os = Platform.OS;
 let push; let register; let jobService;
 beforeEach(() => {
   jest.resetModules();
@@ -23,9 +22,9 @@ beforeEach(() => {
   mockApi.getToken.mockImplementation(async () => 'tok-1');
   register = require('../src/services/notificationService').notificationService.registerPushToken;
   ({ jobService } = require('../src/services/jobService'));
+  require('react-native').Platform.OS = 'android';
   push = require('../src/utils/pushNotification');
 });
-afterAll(() => { Platform.OS = os; });
 
 describe('registering the phone', () => {
   it('sends the token once, and again when a new user signs in', async () => {
@@ -55,12 +54,20 @@ describe('registering the phone', () => {
   });
   it('asks for the notification permission on Android 13+', async () => {
     const RN = require('react-native');
-    RN.Platform.OS = 'android';
     Object.defineProperty(RN.Platform, 'Version', { configurable: true, get: () => 34 });
     const ask = jest.spyOn(RN.PermissionsAndroid, 'request').mockResolvedValue('denied');
     await push.registerForPushNotifications();
     expect(ask).toHaveBeenCalledWith(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
     expect(register).toHaveBeenCalledWith('tok-1');
+  });
+  it('an iPhone never loads Firebase, which is not in the iOS build', async () => {
+    require('react-native').Platform.OS = 'ios';
+    push.setUpBackgroundPush();
+    await push.registerForPushNotifications();
+    push.listenForPushTaps(() => {})();
+    push.unregisterFromPushNotifications();
+    expect(mockApi.getMessaging).not.toHaveBeenCalled();
+    expect(register).not.toHaveBeenCalled();
   });
   it('a build without google-services.json works as before', async () => {
     mockApi.getMessaging.mockImplementation(() => { throw new Error('No Firebase App'); });

@@ -1,0 +1,96 @@
+# Builds the iPhone app on GitHub's Mac. The IPA is not signed: a tool such as Sideloadly signs it
+# with the owner's Apple ID while installing. Start it from the Actions tab > iOS build > Run workflow.
+name: iOS build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ios.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        sdk: [iphoneos, iphonesimulator]
+    name: ${{ matrix.sdk == 'iphoneos' && 'IPA for iPhone' || 'Start check in simulator' }}
+    runs-on: macos-26
+    timeout-minutes: 75
+    defaults:
+      run:
+        working-directory: mobile
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci --no-audit --no-fund
+
+      - name: Install pods
+        working-directory: mobile/ios
+        run: |
+          set -o pipefail
+          pod install 2>&1 | tee ../pod.log || { tail -15 ../pod.log | sed 's/^/::error::/'; exit 1; }
+
+      - name: Build
+        working-directory: mobile/ios
+        run: |
+          set -o pipefail
+          xcodebuild -workspace KwicklyMobile.xcworkspace -scheme KwicklyMobile -configuration Release \
+            -sdk ${{ matrix.sdk }} -derivedDataPath build \
+            -destination 'generic/platform=${{ matrix.sdk == 'iphoneos' && 'iOS' || 'iOS Simulator' }}' \
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO > ../build.log 2>&1 || {
+              grep -E "error:|Error:" ../build.log | sort -u | head -8 | cut -c1-600 | sed 's/^/::error::/'
+              tail -60 ../build.log; exit 1; }
+
+      - name: Pack the IPA
+        if: matrix.sdk == 'iphoneos'
+        run: |
+          mkdir Payload
+          cp -R ios/build/Build/Products/Release-iphoneos/*.app Payload/
+          test -f Payload/*.app/main.jsbundle
+          zip -qry Kwickly.ipa Payload
+          echo "::notice::IPA ready, $(du -h Kwickly.ipa | cut -f1)"
+      - uses: actions/upload-artifact@v7
+        if: matrix.sdk == 'iphoneos'
+        with:
+          name: Kwickly-iPhone
+          path: mobile/Kwickly.ipa
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Start the app and read its screen
+        if: matrix.sdk == 'iphonesimulator'
+        run: |
+          id=$(xcrun simctl list devices available | grep -E '^ +iPhone' | head -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl bootstatus "$id" -b
+          xcrun simctl install "$id" ios/build/Build/Products/Release-iphonesimulator/*.app
+          xcrun simctl launch "$id" com.kwicklymobile
+          sleep 45
+          xcrun simctl io "$id" screenshot screen.png
+          cat > read.swift <<'SWIFT'
+          import Vision
+          import Foundation
+          let request = VNRecognizeTextRequest()
+          try VNImageRequestHandler(url: URL(fileURLWithPath: "screen.png")).perform([request])
+          print((request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: " | "))
+          SWIFT
+          echo "::notice::On screen: $(swift read.swift)"
+          xcrun simctl spawn "$id" launchctl list | grep -q com.kwicklymobile || { echo "::error::The app closed by itself"; exit 1; }
+      - uses: actions/upload-artifact@v7
+        if: always() && matrix.sdk == 'iphonesimulator'
+        with:
+          name: simulator-screen
+          path: mobile/screen.png
+          retention-days: 14

@@ -3,6 +3,7 @@
  *
  * Firebase needs the project owner's `android/app/google-services.json`. In a build made
  * without that file every function here does nothing and the app works as before.
+ * The iOS build has no Firebase (react-native.config.js), so iPhones skip all of this.
  */
 import { PermissionsAndroid, Platform } from 'react-native';
 import { notificationService } from '../services/notificationService';
@@ -15,6 +16,8 @@ let tokenRemoval = Promise.resolve();
 let launchPushRead = false;
 
 const loadMessaging = () => {
+  // On iOS even loading the package would crash the app: its native half is not in the build
+  if (Platform.OS !== 'android') return null;
   try {
     // eslint-disable-next-line global-require
     const api = require('@react-native-firebase/messaging');
@@ -30,10 +33,8 @@ const registerToken = async (token) => {
   registeredToken = token;
 };
 
-const askPermission = async ({ api, messaging }) => {
-  if (Platform.OS !== 'android') {
-    await api.requestPermission(messaging);
-  } else if (Platform.Version >= 33) {
+const askPermission = async () => {
+  if (Platform.Version >= 33) {
     await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
   }
 };
@@ -49,7 +50,7 @@ export const registerForPushNotifications = async () => {
   const current = session;
   try {
     await tokenRemoval;
-    await askPermission(push).catch(() => {});
+    await askPermission().catch(() => {});
     const token = await api.getToken(messaging);
     if (current !== session) return;
     stopTokenRefresh?.();
