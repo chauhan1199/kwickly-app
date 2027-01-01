@@ -6,6 +6,9 @@ const Quote = require('../modules/quote/quote.model');
 const Shop = require('../modules/shop/shop.model');
 const ShopOrder = require('../modules/shoporder/shoporder.model');
 const BankCredit = require('../modules/payment/bankCredit.model');
+const WalletTxn = require('../modules/wallet/wallet.model');
+const { registerPaymentIntent } = require('../services/upiProvider.service');
+const { AdminWallet } = require('../modules/adminWallet/adminWallet.model');
 const AppSettings = require('../modules/settings/settings.model');
 const { setup, teardown, clearCollections, createTestUser, generateToken } = require('./testSetup');
 
@@ -104,5 +107,31 @@ describe('support contact', () => {
         expect((await set({ supportPhone: 'call me' })).status).toBe(400);
         expect((await set({ supportPhone: '' })).status).toBe(200);
         expect((await publicSettings()).supportPhone).toBe('');
+    });
+});
+
+describe('UPI payment link', () => {
+    const topup = () => request(app).post('/api/v1/wallet/topup').set(auth(customer)).send({ amount: 200 });
+    afterEach(() => { process.env.NODE_ENV = 'test'; });
+
+    it('is never made for an invented UPI ID when the admin has not set one', async () => {
+        const saved = { a: process.env.PLATFORM_UPI_ID, b: process.env.ADMIN_UPI_ID };
+        delete process.env.PLATFORM_UPI_ID;
+        delete process.env.ADMIN_UPI_ID;
+        process.env.NODE_ENV = 'development';
+        try {
+            const none = await topup();
+            expect(none.status).toBe(400);
+            expect(none.body.message).toBe('UPI payment is not available right now. Please try again later.');
+            expect(await WalletTxn.countDocuments()).toBe(0);
+            await expect(registerPaymentIntent({ amount: 10, internalId: 'x', purpose: 'shop_order', userId: customer._id })).rejects.toMatchObject({ statusCode: 400 });
+            await AdminWallet.create({ upiId: 'real@bank' });
+            const set = await topup();
+            expect(set.status).toBeLessThan(300);
+            expect(JSON.stringify(set.body)).toContain('pa=real@bank');
+        } finally {
+            if (saved.a) process.env.PLATFORM_UPI_ID = saved.a;
+            if (saved.b) process.env.ADMIN_UPI_ID = saved.b;
+        }
     });
 });

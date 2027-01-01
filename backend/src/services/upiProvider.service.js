@@ -23,6 +23,9 @@ const PROVIDER_KEY  = process.env.UPI_PROVIDER_API_KEY  || '';
  */
 const isProviderConfigured = () => Boolean(PROVIDER_KEY);
 
+// Never a made-up UPI ID outside tests: the customer's money would go to a stranger
+const ENV_VPA = () => process.env.PLATFORM_UPI_ID || process.env.ADMIN_UPI_ID || (process.env.NODE_ENV === 'test' ? 'kwickly@upi' : '');
+
 /**
  * Dynamically fetches the current platform UPI ID and Payee Name
  * directly from the AdminWallet collection (set in Admin Panel).
@@ -38,7 +41,7 @@ const getPlatformUpiConfig = async () => {
                 AppSettings.findOne({ isSingleton: 'CONFIG' }).lean()
             ]);
             
-            const upiId = adminWallet?.upiId || appSettings?.wallet?.upiId || process.env.PLATFORM_UPI_ID || process.env.ADMIN_UPI_ID || 'kwickly@upi';
+            const upiId = adminWallet?.upiId || appSettings?.wallet?.upiId || ENV_VPA();
             const payeeName = adminWallet?.bankDetails?.accountHolder || appSettings?.wallet?.accountHolder || process.env.PLATFORM_PAYEE_NAME || 'Kwickly PVT LTD';
 
             return {
@@ -49,7 +52,7 @@ const getPlatformUpiConfig = async () => {
         }
 
         return {
-            vpa: (process.env.PLATFORM_UPI_ID || 'kwickly@upi').trim(),
+            vpa: ENV_VPA().trim(),
             payeeName: (process.env.PLATFORM_PAYEE_NAME || 'Kwickly PVT LTD').trim(),
             bankDetails: {}
         };
@@ -73,7 +76,9 @@ const buildUpiDeeplink = async ({ amount, internalId, purpose, vpa: customVpa, p
         : await getPlatformUpiConfig();
 
     if (!config.vpa) {
-        throw new Error('Admin UPI ID is not configured. Please configure your UPI ID in Admin Panel -> Admin Wallet -> Edit Bank Details.');
+        // Customers, workers and shops see the error text; how to fix it is for the log
+        logger.warn('[UpiProvider] Admin UPI ID is not configured: set it in Admin Panel -> Admin Wallet -> Edit Bank Details');
+        throw Object.assign(new Error('UPI payment is not available right now. Please try again later.'), { statusCode: 400 });
     }
 
     const cleanVpa = config.vpa.trim();
@@ -212,5 +217,6 @@ module.exports = {
     isProviderConfigured,
     registerPaymentIntent,
     checkTransactionStatus,
-    buildUpiDeeplink
+    buildUpiDeeplink,
+    getPlatformUpiConfig
 };

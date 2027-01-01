@@ -14,7 +14,7 @@ const { delCache } = require('../../helpers/redis.helper');
 const logger = require('../../helpers/logger.helper');
 const mongoose = require('mongoose');
 const { supportsTransactions } = require('../../helpers/transaction.helper');
-const { registerPaymentIntent } = require('../../services/upiProvider.service');
+const { registerPaymentIntent, getPlatformUpiConfig } = require('../../services/upiProvider.service');
 const { buildReceiptPdf, walletReceiptData } = require('../../helpers/receiptPdf.helper');
 
 // In-process lock against concurrent race condition UTR submissions
@@ -458,6 +458,10 @@ exports.topupWallet = catchAsync(async (req, res) => {
     }
 
     // Mode 2: Payment Intent Registration (for direct deeplink opening)
+    if (!(await getPlatformUpiConfig()).vpa) {
+        logger.warn('[Wallet] Admin UPI ID is not configured: set it in Admin Panel -> Admin Wallet -> Edit Bank Details');
+        return errorResponse(res, 'UPI payment is not available right now. Please try again later.', StatusCodes.BAD_REQUEST);
+    }
     const txn = await WalletTxn.create({
         userId: req.user._id,
         type: 'TOPUP',
