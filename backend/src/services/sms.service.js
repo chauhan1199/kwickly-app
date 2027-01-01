@@ -14,6 +14,57 @@ const logger = require('../helpers/logger.helper');
 // A provider that does not answer must not keep the person waiting on the login screen
 const PROVIDER_TIMEOUT_MS = 8000;
 
+/**
+ * Sends an OTP on WhatsApp through Meta's WhatsApp Cloud API (an approved "authentication"
+ * template with a copy-code button). Returns the OTP, or null when WhatsApp is not set up or
+ * did not accept the message, so that the caller can send an SMS instead.
+ */
+exports.sendWhatsAppOTP = async (phone) => {
+    const otp = String(crypto.randomInt(1000, 10000));
+    if (process.env.ENABLE_REAL_SMS !== 'true') {
+        const devOtp = process.env.DEV_STATIC_OTP || otp;
+        logger.info(`[WhatsApp Dev] OTP for ${phone}: ${devOtp} (set ENABLE_REAL_SMS=true for production)`);
+        return devOtp;
+    }
+
+    const { WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_OTP_TEMPLATE } = process.env;
+    if (!WHATSAPP_ACCESS_TOKEN || !WHATSAPP_PHONE_NUMBER_ID || !WHATSAPP_OTP_TEMPLATE) {
+        logger.warn('[WhatsApp] WHATSAPP_* is not configured. Sending the OTP by SMS instead.');
+        return null;
+    }
+    try {
+        const version = process.env.WHATSAPP_API_VERSION || 'v26.0';
+        const parameters = [{ type: 'text', text: otp }];
+        const res = await fetch(`https://graph.facebook.com/${version}/${WHATSAPP_PHONE_NUMBER_ID}/messages`, {
+            signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${WHATSAPP_ACCESS_TOKEN}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                messaging_product: 'whatsapp',
+                to: `91${phone.replace(/\D/g, '').slice(-10)}`,
+                type: 'template',
+                template: {
+                    name: WHATSAPP_OTP_TEMPLATE,
+                    language: { code: process.env.WHATSAPP_OTP_TEMPLATE_LANG || 'en' },
+                    components: [
+                        { type: 'body', parameters },
+                        { type: 'button', sub_type: 'url', index: '0', parameters }
+                    ]
+                }
+            })
+        });
+        const data = await res.json();
+        if (res.ok && data?.messages?.[0]?.id) return otp;
+        logger.warn(`[WhatsApp] OTP not accepted: ${data?.error?.message || res.status}`);
+    } catch (err) {
+        logger.error(`[WhatsApp] OTP dispatch failed: ${err.message}`);
+    }
+    return null;
+};
+
 exports.sendOTP = async (phone) => {
     // Generate a cryptographically secure 4-digit OTP
     const otp = String(crypto.randomInt(1000, 10000));
@@ -105,6 +156,7 @@ exports.sendOTP = async (phone) => {
 
         if (!sent) {
             logger.warn(`[SMS Warning] ENABLE_REAL_SMS is true but no SMS provider succeeded. The OTP was not delivered.`);
+            return null; // the caller must not tell the person that a code is on its way
         }
         return otp;
     }

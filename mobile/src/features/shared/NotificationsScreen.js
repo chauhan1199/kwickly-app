@@ -19,6 +19,7 @@ import AppBar from '../../components/AppBar';
 import notificationService from '../../services/notificationService';
 import { useFocusEffect } from '@react-navigation/native';
 import { SearchBar } from '../../components/ui/SearchBar';
+import { openWorkerJob } from '../../utils/openWorkerJob';
 
 // ─── Icon / colour mapping by entityType ─────────────────────────────────────
 const TYPE_CONFIG = {
@@ -148,11 +149,18 @@ const cleanNotificationText = (str) => {
     const isWorker = user?.role === 'WORKER';
     const isShop = user?.role === 'SHOP' || user?.role === 'SHOP_OWNER';
 
+    // A screen that this tab does not have is opened in the tab that has it
+    const open = (tab, screen, params) => (
+      navigation.getState?.()?.routeNames?.includes(screen)
+        ? navigation.navigate(screen, params)
+        : navigation.navigate(tab, { screen, params, initial: false })
+    );
+
     try {
       if (item.entityType === 'ORDER' || item.typeKey === 'ORDER') {
         if (isCustomer) {
           if (item.entityId) {
-            navigation.navigate('OrderTracking', { orderId: item.entityId });
+            open('Home', 'OrderTracking', { orderId: item.entityId });
           } else {
             navigation.navigate('CustomerShopOrders');
           }
@@ -166,32 +174,35 @@ const cleanNotificationText = (str) => {
       } else if (item.entityType === 'JOB' || item.typeKey === 'JOB') {
         if (isCustomer) {
           if (item.action === 'QUOTE_RECEIVED' || item.action === 'NEW_QUOTE') {
-            navigation.navigate('LiveBids', { jobId: item.entityId });
+            open('Home', 'LiveBids', { jobId: item.entityId });
           } else if (item.action === 'WORKER_ARRIVED' || item.action === 'JOB_STARTED') {
-            navigation.navigate('LiveTracking', { jobId: item.entityId });
+            open('Home', 'LiveTracking', { jobId: item.entityId });
           } else if (item.entityId) {
-            navigation.navigate('PastJobDetails', { jobId: item.entityId });
+            open('Home', 'PastJobDetails', { jobId: item.entityId });
           }
         } else if (isWorker) {
-          if (item.entityId) {
-            navigation.navigate('WorkerActiveJob', { jobId: item.entityId });
+          if (item.entityId && (item.action === 'NEW_JOB' || item.action === 'DIRECT_JOB_REQUEST')) {
+            openWorkerJob(navigation, item.entityId);
+          } else if (item.entityId) {
+            open('Dashboard', 'WorkerActiveJob', { jobId: item.entityId });
           }
         }
       } else if (item.entityType === 'WALLET' || item.typeKey === 'WALLET') {
         if (isCustomer) {
-          navigation.navigate('WalletMain');
+          open('Wallet', 'WalletMain');
         } else if (isShop) {
           navigation.navigate('ShopWallet');
         } else if (isWorker) {
-          navigation.navigate('WorkerEarnings');
+          open('Earnings', 'WorkerEarnings');
         }
       } else if (item.entityType === 'KYC') {
-        navigation.navigate('EditProfile');
+        if (isWorker) open('Profile', 'WorkerProfile');
+        else open('Profile', 'EditProfile');
       } else if (item.entityType === 'SUBSCRIPTION' || item.action === 'SUBSCRIPTION_EXPIRING' || item.action === 'SUBSCRIPTION_EXPIRED') {
         if (isShop) {
           navigation.navigate('ShopWallet');
         } else if (isWorker) {
-          navigation.navigate('WorkerEarnings');
+          open('Earnings', 'WorkerEarnings');
         }
       }
     } catch (err) {

@@ -7,7 +7,7 @@ const logger = require('../helpers/logger.helper');
 const { emitToRoom, emitToAll } = require('../helpers/socket.helper');
 const { findEligibleWorkers } = require('../helpers/worker.helper');
 const { delCache, acquireLock, releaseLock } = require('../helpers/redis.helper');
-const { notifyUser } = require('../helpers/notifyUser.helper');
+const { notifyUser, notifyNewJob } = require('../helpers/notifyUser.helper');
 const Quote = require('../modules/quote/quote.model');
 const mongoose = require('mongoose');
 const { supportsTransactions } = require('../helpers/transaction.helper');
@@ -189,6 +189,7 @@ const sweepBroadcastingJobs = async () => {
                 eligibleWorkerIds.forEach(workerId => {
                     emitToRoom(`worker_${workerId}`, 'NEW_JOB_ALERT', alertPayload);
                 });
+                notifyNewJob(job, eligibleWorkerIds);
             }
         } catch (jobErr) {
             logger.error(`[Cron] Error processing job ${job._id}: ${jobErr.message}`);

@@ -63,7 +63,7 @@ const addAddressSchema = Joi.object({
   label: Joi.string().min(1).max(50).required(),
   street: Joi.string().min(2).required(),
   city: Joi.string().min(2).required(),
-  area: Joi.string().optional(),
+  area: Joi.string().allow('').optional(),
   pincode: Joi.string().pattern(/^[1-9][0-9]{5}$/).required(),
   isPrimary: Joi.boolean().optional(),
   location: Joi.object({
@@ -76,7 +76,7 @@ const updateAddressSchema = Joi.object({
   label: Joi.string().min(1).max(50).optional(),
   street: Joi.string().min(2).optional(),
   city: Joi.string().min(2).optional(),
-  area: Joi.string().optional(),
+  area: Joi.string().allow('').optional(),
   pincode: Joi.string().pattern(/^[1-9][0-9]{5}$/).optional(),
   isPrimary: Joi.boolean().optional(),
   location: Joi.object({

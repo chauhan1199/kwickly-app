@@ -42,6 +42,8 @@ export const AuthProvider = ({ children }) => {
       setUser(null);
       setCrashUserContext(null, null);
       setPendingDeepLink(null);
+      const { unregisterFromPushNotifications } = require('../utils/pushNotification');
+      unregisterFromPushNotifications();
     } catch (e) {
       console.error('SignOut Error:', e);
     }

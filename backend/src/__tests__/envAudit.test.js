@@ -4,7 +4,7 @@ const goodProd = {
     NODE_ENV: 'production', JWT_SECRET: 'x'.repeat(40), ENABLE_REAL_SMS: 'true', FAST2SMS_API_KEY: 'k',
     UPI_PROVIDER_WEBHOOK_SECRET: 's', REDIS_URL: 'redis://x', CLOUDINARY_CLOUD_NAME: 'a',
     CLOUDINARY_API_KEY: 'b', CLOUDINARY_API_SECRET: 'c', ALLOWED_ORIGINS: 'https://kwickly-app.vercel.app',
-    ADMIN_DEFAULT_PASSWORD: 'Str0ng-Pass!word'
+    ADMIN_DEFAULT_PASSWORD: 'Str0ng-Pass!word', FIREBASE_SERVICE_ACCOUNT: '{}'
 };
 
 describe('auditEnvironment', () => {

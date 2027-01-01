@@ -89,6 +89,7 @@ const notifyUser = async (params = {}) => {
 
         if (user?.fcmToken) {
             await sendFCMPush(user.fcmToken, title, message, {
+                targetRole,
                 action,
                 entityType,
                 entityId: entityId ? String(entityId) : undefined,
@@ -101,8 +102,115 @@ const notifyUser = async (params = {}) => {
 };
 
 /**
+ * notifyNewJob — Tell nearby workers about a new job: bell, in-app banner and phone push,
+ * so a worker hears about it on any screen and also with the app closed.
+ * A job is broadcast again each time its search radius grows; a worker is told only once.
+ */
+const notifyNewJob = async (job, workerIds = []) => {
+    try {
+        const told = await Notification.distinct('userId', {
+            userId: { $in: workerIds },
+            action: 'NEW_JOB',
+            entityId: job._id
+        });
+        const skip = new Set([...told, job.preferredWorkerId].filter(Boolean).map(String)); // the chosen worker got a direct request
+        const targets = workerIds.filter(id => !skip.has(String(id)));
+
+        const service = job.subcategory ? `${job.category} (${job.subcategory})` : job.category;
+        const place = [job.addressDetails?.area, job.addressDetails?.city].filter(Boolean).join(', ');
+
+        for (let i = 0; i < targets.length; i += 20) {
+            await Promise.all(targets.slice(i, i + 20).map(userId => notifyUser({
+                userId,
+                title: 'New Job Near You!',
+                message: `${service}${place ? ' in ' + place : ''}. Open the app and send your quote.`,
+                action: 'NEW_JOB',
+                entityType: 'JOB',
+                entityId: job._id,
+                targetRole: 'WORKER'
+            })));
+        }
+    } catch (err) {
+        logger.error('[notifyNewJob] Failed:', err.message);
+    }
+};
+
+const PUSH_TIMEOUT_MS = 10000;
+const JOB_PUSH_TTL = '1800s'; // a phone that comes back online later must not ring for an old job
+
+/** The Firebase service account from FIREBASE_SERVICE_ACCOUNT (the JSON itself, or that JSON in base64) */
+const getServiceAccount = () => {
+    const raw = (process.env.FIREBASE_SERVICE_ACCOUNT || '').trim();
+    if (!raw) return null;
+    try {
+        const account = JSON.parse(raw.startsWith('{') ? raw : Buffer.from(raw, 'base64').toString('utf8'));
+        if (account.project_id && account.client_email && account.private_key) return account;
+    } catch { /* reported below */ }
+    logger.error('[FCM] FIREBASE_SERVICE_ACCOUNT is not a valid service account JSON');
+    return null;
+};
+
+let accessToken = { value: null, expiresAt: 0, email: null };
+const getAccessToken = async (account) => {
+    if (accessToken.value && accessToken.email === account.client_email && Date.now() < accessToken.expiresAt) {
+        return accessToken.value;
+    }
+    const assertion = require('jsonwebtoken').sign(
+        { scope: 'https://www.googleapis.com/auth/firebase.messaging' },
+        account.private_key,
+        { algorithm: 'RS256', issuer: account.client_email, audience: 'https://oauth2.googleapis.com/token', expiresIn: 3600 }
+    );
+    const res = await fetch('https://oauth2.googleapis.com/token', {
+        method: 'POST',
+        body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion }),
+        signal: AbortSignal.timeout(PUSH_TIMEOUT_MS)
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok || !body.access_token) throw new Error(`Google sign-in failed (${res.status}) ${body.error || ''}`);
+    accessToken = {
+        value: body.access_token,
+        expiresAt: Date.now() + ((body.expires_in || 3600) - 300) * 1000,
+        email: account.client_email
+    };
+    return accessToken.value;
+};
+
+/** FCM HTTP v1. A device that no longer has the app is forgotten. */
+const sendViaServiceAccount = async (account, fcmToken, title, body, data) => {
+    const res = await fetch(`https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${await getAccessToken(account)}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            message: {
+                token: fcmToken,
+                notification: { title, body },
+                data,
+                android: {
+                    priority: 'HIGH',
+                    ...(data.action === 'NEW_JOB' || data.action === 'DIRECT_JOB_REQUEST' ? { ttl: JOB_PUSH_TTL } : {}),
+                    notification: { sound: 'default', channel_id: 'kwickly_notifications' }
+                },
+                apns: { payload: { aps: { sound: 'default', badge: 1 } } }
+            }
+        }),
+        signal: AbortSignal.timeout(PUSH_TIMEOUT_MS)
+    });
+    if (res.ok) return;
+
+    const error = (await res.json().catch(() => ({}))).error || {};
+    if (res.status === 401) accessToken = { value: null, expiresAt: 0, email: null };
+    if ((error.details || []).some(d => d.errorCode === 'UNREGISTERED')) {
+        const Customer = require('../modules/customer/customer.model');
+        await Customer.updateMany({ fcmToken }, { $unset: { fcmToken: 1 } });
+        return;
+    }
+    throw new Error(`${res.status} ${error.status || ''} ${error.message || ''}`);
+};
+
+/**
  * sendFCMPush — Send push notification via Firebase Cloud Messaging
- * Uses FCM HTTP v1 API via Firebase Admin SDK (if initialized) or legacy API as fallback
+ * Uses the FCM HTTP v1 API with FIREBASE_SERVICE_ACCOUNT; without it, the Firebase Admin SDK
+ * (if initialized) or the legacy API as fallback
  */
 const sendFCMPush = async (fcmToken, title, body, data = {}) => {
     if (!fcmToken) return;
@@ -114,7 +222,17 @@ const sendFCMPush = async (fcmToken, title, body, data = {}) => {
             .map(([k, v]) => [k, String(v)])
     );
 
-    // Try Firebase Admin SDK first (preferred)
+    const account = getServiceAccount();
+    if (account) {
+        try {
+            await sendViaServiceAccount(account, fcmToken, title, body, sanitizedData);
+        } catch (err) {
+            logger.error('[FCM] Push failed: ' + err.message);
+        }
+        return;
+    }
+
+    // Try Firebase Admin SDK next
     try {
         const admin = getFirebaseAdmin();
         if (admin) {
@@ -204,4 +322,4 @@ const getFirebaseAdmin = () => {
     }
 };
 
-module.exports = { notifyUser, sendFCMPush };
+module.exports = { notifyUser, notifyNewJob, sendFCMPush };

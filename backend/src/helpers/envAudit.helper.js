@@ -34,6 +34,16 @@ const auditEnvironment = (env = process.env) => {
         add('ENABLE_REAL_SMS=true but no SMS provider key is set (FAST2SMS_API_KEY, MSG91_AUTH_KEY or TWILIO_*).');
     }
 
+    const whatsAppSet = ['WHATSAPP_ACCESS_TOKEN', 'WHATSAPP_PHONE_NUMBER_ID', 'WHATSAPP_OTP_TEMPLATE'].filter((k) => has(env, k)).length;
+    if (whatsAppSet !== 0 && whatsAppSet !== 3) {
+        add('WhatsApp OTP is partly configured — set WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID and WHATSAPP_OTP_TEMPLATE.');
+    }
+
+    // Push notifications
+    if (prod && !has(env, 'FIREBASE_SERVICE_ACCOUNT')) {
+        add('FIREBASE_SERVICE_ACCOUNT is not set — phones get no push notification while the app is closed.');
+    }
+
     // Payments
     if (prod && !has(env, 'UPI_PROVIDER_WEBHOOK_SECRET')) {
         add('UPI_PROVIDER_WEBHOOK_SECRET is not set — bank-SMS top-ups cannot be auto-verified.');

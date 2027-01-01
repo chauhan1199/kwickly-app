@@ -521,6 +521,8 @@ const DescribeJobScreen = ({ route, navigation }) => {
       if (!newJob?._id) throw new Error('Invalid response from server.');
 
       setSubmitSuccess(true);
+      // Close this form first: left open in its tab, it would come back with the button still locked
+      navigation.popToTop();
       navigation.navigate('Home', { screen: 'HomeMain', params: { refresh: Date.now() } });
     } catch (error) {
       const serverErrors = error.response?.data?.errors;
@@ -580,7 +582,7 @@ const DescribeJobScreen = ({ route, navigation }) => {
 
           <View style={{ flex: 1, marginLeft: 8 }}>
             <Text style={styles.headerTitle} numberOfLines={1}>Describe your job</Text>
-            <Text style={styles.headerSub} numberOfLines={2}>{category.name} · {subcategory}</Text>
+            <Text style={styles.headerSub} numberOfLines={2}>{category?.name || category} · {subcategory}</Text>
           </View>
 
           <TouchableOpacity

@@ -30,7 +30,8 @@ const geoPointSchema = Joi.object({
 // Add address schema (matches controller + mobile app contract: label/street/city/pincode/location)
 const addAddressSchema = Joi.object({
   label: Joi.string().min(2).max(50).required(),
-  street: Joi.string().min(3).required(),
+  street: Joi.string().min(2).required(),
+  area: Joi.string().allow('').optional(),
   city: Joi.string().min(2).required(),
   pincode: Joi.string().pattern(/^[0-9]{6}$/).required(),
   location: geoPointSchema.optional(),
@@ -40,7 +41,8 @@ const addAddressSchema = Joi.object({
 // Update address schema
 const updateAddressSchema = Joi.object({
   label: Joi.string().min(2).max(50).optional(),
-  street: Joi.string().min(3).optional(),
+  street: Joi.string().min(2).optional(),
+  area: Joi.string().allow('').optional(),
   city: Joi.string().min(2).optional(),
   pincode: Joi.string().pattern(/^[0-9]{6}$/).optional(),
   location: geoPointSchema.optional(),

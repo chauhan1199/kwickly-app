@@ -38,6 +38,14 @@ Everything deploys from `main`. Push to `main` → Render and Vercel rebuild.
 | `REDIS_URL`        | Optional. Without it: no cross-instance socket fan-out and no distributed cron locks, so run exactly one instance. |
 | `CLOUDINARY_*`     | Image uploads (KYC docs, product photos) |
 | `ENABLE_REAL_SMS` + provider keys (`FAST2SMS_API_KEY` / `MSG91_*` / `TWILIO_*`) | Real OTP delivery. Unset ⇒ OTPs are logged, not sent. |
+| `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_OTP_TEMPLATE` | WhatsApp OTP (needs `ENABLE_REAL_SMS=true`). Unset ⇒ the WhatsApp option falls back to SMS. |
+| `FIREBASE_SERVICE_ACCOUNT` | Phone push (new jobs, quotes, orders) while the app is closed. Unset ⇒ only the bell and the in-app banner. See below. |
+
+**Phone push setup (once).** Firebase Console → create a project → add an Android app
+with the package name `com.kwicklymobile` → download `google-services.json` into
+`mobile/android/app/` and build the app again. Then Project settings → Service accounts →
+Generate new private key, and paste that whole JSON (or its base64) into
+`FIREBASE_SERVICE_ACCOUNT` on Render. The key is a secret: never commit it.
 
 **Keep-alive / cold starts.** An idle-scaled instance is suspended after ~15 min
 with no inbound traffic. While suspended **the cron engine does not run** —

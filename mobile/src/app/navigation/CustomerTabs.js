@@ -71,6 +71,8 @@ const HomeStack = () => (
     <Stack.Screen name="Cart"               component={CartScreen} />
     <Stack.Screen name="ShopOrderDetails"   component={ShopOrderDetailsScreen} />
     <Stack.Screen name="Notifications"      component={NotificationsScreen} />
+    <Stack.Screen name="WalletTopup"         component={WalletTopupScreen} />
+    <Stack.Screen name="HelpSupport"         component={HelpSupportScreen} />
   </Stack.Navigator>
 );
 
@@ -83,6 +85,9 @@ const ShopStack = () => (
     <Stack.Screen name="ShopOrderDetails" component={ShopOrderDetailsScreen} />
     <Stack.Screen name="OrderTracking"    component={OrderTrackingScreen} />
     <Stack.Screen name="Notifications"    component={NotificationsScreen} />
+    <Stack.Screen name="SavedAddresses"      component={SavedAddressesScreen} />
+    <Stack.Screen name="WalletTopup"         component={WalletTopupScreen} />
+    <Stack.Screen name="HelpSupport"         component={HelpSupportScreen} />
   </Stack.Navigator>
 );
 
@@ -102,6 +107,8 @@ const BookStack = () => (
     <Stack.Screen name="ShopOrderDetails"   component={ShopOrderDetailsScreen} />
     <Stack.Screen name="OrderTracking"      component={OrderTrackingScreen} />
     <Stack.Screen name="Notifications"      component={NotificationsScreen} />
+    <Stack.Screen name="PastJobDetails"      component={PastJobDetailsScreen} />
+    <Stack.Screen name="HelpSupport"         component={HelpSupportScreen} />
   </Stack.Navigator>
 );
 
@@ -113,6 +120,7 @@ const WalletStack = () => (
     <Stack.Screen name="ShopOrderDetails"   component={ShopOrderDetailsScreen} />
     <Stack.Screen name="OrderTracking"      component={OrderTrackingScreen} />
     <Stack.Screen name="Notifications"      component={NotificationsScreen} />
+    <Stack.Screen name="HelpSupport"         component={HelpSupportScreen} />
   </Stack.Navigator>
 );
 
@@ -138,6 +146,8 @@ const ProfileStack = () => (
     <Stack.Screen name="HelpSupport"         component={HelpSupportScreen} />
     <Stack.Screen name="Privacy"             component={PrivacyScreen} />
     <Stack.Screen name="Notifications"       component={NotificationsScreen} />
+    <Stack.Screen name="DescribeJob"         component={DescribeJobScreen} />
+    <Stack.Screen name="WalletTopup"         component={WalletTopupScreen} />
   </Stack.Navigator>
 );
 

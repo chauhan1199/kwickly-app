@@ -19,9 +19,10 @@ const { emitToRoom } = require('../helpers/socket.helper');
 
 // Mock notifyUser
 jest.mock('../helpers/notifyUser.helper', () => ({
-    notifyUser: jest.fn()
+    notifyUser: jest.fn(),
+    notifyNewJob: jest.fn()
 }));
-const { notifyUser } = require('../helpers/notifyUser.helper');
+const { notifyUser, notifyNewJob } = require('../helpers/notifyUser.helper');
 
 // Mock worker.helper so findEligibleWorkers is a jest.fn()
 jest.mock('../helpers/worker.helper', () => ({
@@ -208,6 +209,7 @@ describe('Cron Engine — sweepBroadcastingJobs', () => {
             'NEW_JOB_ALERT',
             expect.objectContaining({ jobId: job._id })
         );
+        expect(notifyNewJob).toHaveBeenCalledWith(expect.objectContaining({ _id: job._id }), [workerId1, workerId2]);
     });
 
     it('should skip jobs with recent lastAttemptAt (< 1 min ago)', async () => {

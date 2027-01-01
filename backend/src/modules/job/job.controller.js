@@ -8,7 +8,7 @@ const { emitToRoom, emitToAll, triggerDashboardUpdate } = require('../../helpers
 const { setCache, delCache } = require('../../helpers/redis.helper');
 const { uploadImage } = require('../../services/cloudinary.service');
 const { validateMediaUrl } = require('../../helpers/uploadValidation.helper');
-const { notifyUser } = require('../../helpers/notifyUser.helper');
+const { notifyUser, notifyNewJob } = require('../../helpers/notifyUser.helper');
 const { findEligibleWorkers } = require('../../helpers/worker.helper');
 const { haversineDistance, calculateETA } = require('../../helpers/geo.helper');
 const { MAX_ACTIVE_JOBS, MAX_AVAILABLE_JOBS, GEOFENCE_MAX_METERS, JOB_ELIGIBLE_WORKERS_TTL, OTP_MIN, OTP_MAX } = require('../../constants/business');
@@ -234,6 +234,7 @@ exports.createJob = catchAsync(async (req, res) => {
                         emitToRoom(`worker_${workerId}`, 'NEW_JOB_ALERT', alertPayload);
                     }
                 });
+                notifyNewJob(job, eligibleWorkerIds);
             }
 
             // ─── Cache eligible worker IDs for this job ───────────────────────

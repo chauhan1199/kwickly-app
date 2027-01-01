@@ -131,7 +131,7 @@ exports.checkStatus = catchAsync(async (req, res) => {
 });
 
 exports.sendOTP = catchAsync(async (req, res) => {
-    const { phone } = req.body;
+    const { phone, method } = req.body;
 
     // Check if this phone is rate-limited
     const attempts = await checkOtpAttempts(phone);
@@ -145,12 +145,16 @@ exports.sendOTP = catchAsync(async (req, res) => {
 
     await incrementOtpAttempts(phone);
 
-    const otp = await smsService.sendOTP(phone);
+    // WhatsApp when asked for; SMS otherwise, and whenever WhatsApp cannot deliver
+    let otp = method === 'WHATSAPP' ? await smsService.sendWhatsAppOTP(phone) : null;
+    const channel = otp ? 'WHATSAPP' : 'SMS';
+    if (!otp) otp = await smsService.sendOTP(phone);
+    if (!otp) return errorResponse(res, AUTH.OTP_NOT_SENT, StatusCodes.SERVICE_UNAVAILABLE);
 
     // Store OTP in Redis
     await setCache(`otp:${phone}`, otp, OTP_TTL);
 
-    return successResponse(res, null, AUTH.OTP_SENT);
+    return successResponse(res, { channel }, AUTH.OTP_SENT);
 });
 
 exports.verifyOTP = catchAsync(async (req, res) => {
@@ -373,6 +377,7 @@ exports.forgotPassword = catchAsync(async (req, res) => {
     await incrementOtpAttempts(`reset_${roleScope}_${phone}`);
 
     const otp = await smsService.sendOTP(phone);
+    if (!otp) return errorResponse(res, AUTH.OTP_NOT_SENT, StatusCodes.SERVICE_UNAVAILABLE);
     await setCache(`reset_otp:${roleScope}:${phone}`, otp, 300);
 
     return successResponse(res, null, 'Reset OTP sent successfully');

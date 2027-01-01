@@ -1383,6 +1383,8 @@ exports.adminCreateJob = catchAsync(async (req, res) => {
         customerId: { _id: customer._id, name: customer.name, profileImage: customer.profileImage }
     };
     eligibleWorkers.forEach(w => emitToRoom(`worker_${w._id}`, 'NEW_JOB_ALERT', alertPayload));
+    const { notifyNewJob } = require('../../helpers/notifyUser.helper');
+    notifyNewJob(job, eligibleWorkers.map(w => w._id));
 
     await delCache('admin_dashboard_stats');
     await delCache('admin_badge_counts');

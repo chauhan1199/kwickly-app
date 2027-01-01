@@ -12,6 +12,7 @@ import { View, ActivityIndicator } from 'react-native';
 import Theme from '../../constants/Theme';
 import { watchDeepLinksWhileLoggedOut } from '../../utils/deepLink';
 import { takePendingBooking } from '../../utils/pendingBooking';
+import { listenForPushTaps, openPush } from '../../utils/pushNotification';
 
 const Stack = createStackNavigator();
 
@@ -81,6 +82,14 @@ const RootNavigator = () => {
     if (booking && userRole === 'CUSTOMER' && navigationRef.isReady()) {
       navigationRef.navigate('CustomerApp', { screen: 'Home', params: { screen: 'DescribeJob', params: booking, initial: false } });
     }
+  }, [isLoading, userToken, userRole]);
+
+  // A tapped phone notification opens its job or the notification list
+  useEffect(() => {
+    if (isLoading || userToken == null || !userRole) return undefined;
+    return listenForPushTaps((data) => {
+      if (navigationRef.isReady()) openPush(navigationRef, data, userRole);
+    });
   }, [isLoading, userToken, userRole]);
 
   if (isLoading) {

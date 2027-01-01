@@ -107,16 +107,17 @@ export const SavedAddressesScreen = ({ route, navigation }) => {
   };
 
   const handleSaveAddressPayload = async (payload) => {
-    let savedAddr = null;
+    // The server answers with the whole user, so the address to hand back is the one just saved
+    let savedAddr;
     if (selectedEditAddress?._id) {
       const res = await customerService.updateAddress(selectedEditAddress._id, payload);
-      savedAddr = res.data?.data || payload;
+      savedAddr = res.data?.data?.addresses?.find(a => a._id === selectedEditAddress._id) || payload;
     } else {
       const res = await customerService.addAddress({
         ...payload,
         isPrimary: addresses.length === 0
       });
-      savedAddr = res.data?.data || payload;
+      savedAddr = res.data?.data?.addresses?.slice(-1)[0] || payload;
     }
     await fetchUser();
     refreshUnread();

@@ -27,6 +27,8 @@ import {
   User,
   Wrench,
   Store,
+  MessageSquare,
+  Smartphone,
   CheckCircle2,
   ShieldCheck,
   X,
@@ -60,6 +62,7 @@ const RoleSelection = ({ navigation, route }) => {
   const [selectedRole, setSelectedRole] = useState(route?.params?.role || 'CUSTOMER');
   const [phoneNumber, setPhoneNumber] = useState(route?.params?.prefillPhone || '');
   const [fullName, setFullName] = useState('');
+  const [otpMethod, setOtpMethod] = useState('SMS');
   const [focusedInput, setFocusedInput] = useState(null);
   const [loading, setLoading] = useState(false);
   const [alertConfig, setAlertConfig] = useState({ visible: false, title: '', message: '', type: 'error', onConfirm: null });
@@ -140,15 +143,17 @@ const RoleSelection = ({ navigation, route }) => {
         console.log('[RoleSelection] check-status error (non-fatal):', checkErr?.message);
       }
 
-      await api.post('/auth/send-otp', {
+      const sent = await api.post('/auth/send-otp', {
         phone: phoneNumber,
         role: selectedRole,
-        method: 'SMS',
+        method: otpMethod,
       });
 
       navigation.navigate('OTPVerify', {
         phone: phoneNumber,
         role: selectedRole,
+        // What the server really used: it sends an SMS when WhatsApp cannot deliver
+        otpMethod: sent.data?.data?.channel || 'SMS',
         fullName: fullName.trim(),
       });
     } catch (error) {
@@ -335,6 +340,65 @@ const RoleSelection = ({ navigation, route }) => {
                     </TouchableOpacity>
                   ) : null}
                 </TouchableOpacity>
+
+                {/* OTP Delivery Method Selection */}
+                <Text style={[styles.fieldLabel, { color: textSub, marginTop: isSmallScreen ? 4 : 8, fontSize: isSmallScreen ? 10 : 10.5, marginBottom: isSmallScreen ? 3 : 6 }]}>Receive OTP Via</Text>
+                <View style={styles.methodRow}>
+                  <TouchableOpacity
+                    style={[
+                      styles.methodCard,
+                      isSmallScreen && { paddingVertical: 4, paddingHorizontal: 6 },
+                      {
+                        backgroundColor: otpMethod === 'SMS' ? (isDarkMode ? '#1E1B4B' : '#F5F3FF') : inputBg,
+                        borderColor: otpMethod === 'SMS' ? PURPLE : inputBorder,
+                      },
+                    ]}
+                    onPress={() => setOtpMethod('SMS')}
+                    activeOpacity={0.8}
+                  >
+                    <View style={[styles.methodIconBox, isSmallScreen && { width: 22, height: 22 }, { backgroundColor: PURPLE }]}>
+                      <MessageSquare size={isSmallScreen ? 12 : 14} color="#FFF" />
+                    </View>
+                    <View style={styles.methodTextBox}>
+                      <Text style={[styles.methodTitle, { color: textMain, fontSize: isSmallScreen ? 11 : 12.5 }]} numberOfLines={1}>SMS</Text>
+                      <Text style={[styles.methodSub, { color: textSub, fontSize: isSmallScreen ? 10 : 10.5 }]} numberOfLines={1}>Quick SMS</Text>
+                    </View>
+                    <View style={[styles.checkCircle, isSmallScreen && { width: 14, height: 14 }, { backgroundColor: otpMethod === 'SMS' ? PURPLE : 'transparent', borderColor: otpMethod === 'SMS' ? PURPLE : inputBorder }]}>
+                      {otpMethod === 'SMS' && <Check size={8} color="#FFF" strokeWidth={3} />}
+                    </View>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[
+                      styles.methodCard,
+                      isSmallScreen && { paddingVertical: 4, paddingHorizontal: 6 },
+                      {
+                        backgroundColor: otpMethod === 'WHATSAPP' ? (isDarkMode ? 'rgba(16, 185, 129, 0.12)' : '#F0FDF4') : inputBg,
+                        borderColor: otpMethod === 'WHATSAPP' ? '#10B981' : inputBorder,
+                      },
+                    ]}
+                    onPress={() => setOtpMethod('WHATSAPP')}
+                    activeOpacity={0.8}
+                  >
+                    <View style={[styles.methodIconBox, isSmallScreen && { width: 22, height: 22 }, { backgroundColor: '#10B981' }]}>
+                      <Smartphone size={isSmallScreen ? 12 : 14} color="#FFF" />
+                    </View>
+                    <View style={styles.methodTextBox}>
+                      <Text 
+                        style={[styles.methodTitle, { color: textMain, fontSize: isSmallScreen ? 11 : 12.5 }]} 
+                        numberOfLines={1}
+                        adjustsFontSizeToFit={true}
+                        minimumFontScale={0.85}
+                      >
+                        WhatsApp
+                      </Text>
+                      <Text style={[styles.methodSub, { color: textSub, fontSize: isSmallScreen ? 10 : 10.5 }]} numberOfLines={1}>Instant</Text>
+                    </View>
+                    <View style={[styles.radioCircle, isSmallScreen && { width: 14, height: 14 }, { borderColor: otpMethod === 'WHATSAPP' ? '#10B981' : inputBorder }]}>
+                      {otpMethod === 'WHATSAPP' && <View style={[styles.radioDot, isSmallScreen && { width: 7, height: 7, borderRadius: 3.5 }, { backgroundColor: '#10B981' }]} />}
+                    </View>
+                  </TouchableOpacity>
+                </View>
 
                 {/* Terms of Service & Privacy Policy Checkbox */}
                 <TouchableOpacity
@@ -645,6 +709,65 @@ const styles = StyleSheet.create({
     width: 1,
     height: 18,
     marginRight: 4,
+  },
+  methodRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  methodCard: {
+    flex: 1,
+    minHeight: 44,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+  },
+  methodIconBox: {
+    width: 24,
+    height: 24,
+    borderRadius: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  methodTextBox: {
+    flex: 1,
+    marginLeft: 6,
+    marginRight: 4,
+    minWidth: 0,
+    justifyContent: 'center',
+  },
+  methodTitle: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  methodSub: {
+    fontSize: 10,
+    fontWeight: '500',
+    marginTop: 1,
+  },
+  checkCircle: {
+    width: 15,
+    height: 15,
+    borderRadius: 8,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  radioCircle: {
+    width: 15,
+    height: 15,
+    borderRadius: 8,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  radioDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
   },
   termsRow: {
     flexDirection: 'row',

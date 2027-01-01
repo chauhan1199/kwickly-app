@@ -30,6 +30,7 @@
 -keep class com.reactnativecommunity.clipboard.** { *; }
 -keep class com.reactnativecommunity.geolocation.** { *; }
 -keep class com.reactnativecommunity.netinfo.** { *; }
+-keep class io.invertase.firebase.** { *; }
 
 # Network & WebSockets
 -dontwarn okio.**

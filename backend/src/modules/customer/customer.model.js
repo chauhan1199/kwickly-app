@@ -112,6 +112,7 @@ CustomerSchema.index({ role: 1, isOnline: 1, city: 1 });
 
 CustomerSchema.index({ 'services.category': 1, role: 1, isOnline: 1, activeLocation: '2dsphere' });
 CustomerSchema.index({ isDeleted: 1 });
+CustomerSchema.index({ fcmToken: 1 }, { sparse: true });
 CustomerSchema.index({ role: 1, isVerified: 1, isOnline: 1, 'kyc.status': 1, 'wallet.balance': 1, activeLocation: '2dsphere' });
 
 module.exports = mongoose.model('Customer', CustomerSchema);

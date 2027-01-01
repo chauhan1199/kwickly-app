@@ -11,6 +11,8 @@ exports.registerPushToken = catchAsync(async (req, res) => {
         return errorResponse(res, 'fcmToken is required', StatusCodes.BAD_REQUEST);
     }
     const Customer = require('../customer/customer.model');
+    // One phone, one signed-in account: whoever used this phone before must not get pushes here
+    await Customer.updateMany({ fcmToken, _id: { $ne: req.user._id } }, { $unset: { fcmToken: 1 } });
     await Customer.findByIdAndUpdate(req.user._id, { fcmToken });
     return successResponse(res, null, 'Push token registered successfully');
 });

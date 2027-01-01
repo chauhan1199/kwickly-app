@@ -26,7 +26,8 @@ const NotificationSchema = new mongoose.Schema({
                'BROADCAST', 'SYSTEM', 'OTHER', 'JOB_CREATED', 'JOB_UPDATED',
                'JOB_CANCELLED', 'QUOTE_RECEIVED', 'ORDER_PLACED', 'ORDER_UPDATED',
                'ORDER_CANCELLED', 'ORDER_DELIVERED', 'TOPUP', 'RATING_RECEIVED',
-               'EXTEND_SUBSCRIPTION', 'SUBSCRIPTION_EXPIRING', 'SUBSCRIPTION_EXPIRED'],
+               'EXTEND_SUBSCRIPTION', 'SUBSCRIPTION_EXPIRING', 'SUBSCRIPTION_EXPIRED',
+               'NEW_JOB', 'DIRECT_JOB_REQUEST'],
         default: 'OTHER'
     },
     entityType: {

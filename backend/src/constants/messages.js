@@ -3,6 +3,7 @@ module.exports = {
         LOGIN_SUCCESS: 'Login successful',
         LOGIN_FAILED: 'Invalid email or password',
         OTP_SENT: 'Verification code sent successfully',
+        OTP_NOT_SENT: 'We could not send the code right now. Please try again in a minute.',
         OTP_VERIFIED: 'Mobile number verified successfully',
         OTP_INVALID: 'Invalid or expired verification code',
         PASSWORD_SET: 'Password updated successfully',

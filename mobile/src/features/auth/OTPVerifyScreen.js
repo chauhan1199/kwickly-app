@@ -20,6 +20,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
 import {
   MessageSquare,
+  Smartphone,
   ShieldCheck,
   Edit3,
   RefreshCw,
@@ -38,7 +39,8 @@ const PURPLE = '#6C47FF';
 const RESEND_COOLDOWN = 30;
 
 const OTPVerifyScreen = ({ navigation, route }) => {
-  const { phone, role, fullName } = route.params || {};
+  const { phone, role, otpMethod = 'SMS', fullName } = route.params || {};
+  const [currentMethod, setCurrentMethod] = useState(otpMethod);
   const { isDarkMode } = useTheme();
   const insets = useSafeAreaInsets();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
@@ -134,15 +136,18 @@ const OTPVerifyScreen = ({ navigation, route }) => {
     }
   };
 
-  const sendOtp = async () => {
+  const sendOtp = async (method) => {
     if (sending || loading) return;
     setSending(true);
     try {
-      await api.post('/auth/send-otp', { phone, role, method: 'SMS' });
+      const sent = await api.post('/auth/send-otp', { phone, role, method });
+      // The server sends an SMS when WhatsApp cannot deliver, so show what it really used
+      const channel = sent.data?.data?.channel || 'SMS';
+      setCurrentMethod(channel);
       setCountdown(RESEND_COOLDOWN);
       setCode(['', '', '', '']);
       if (inputs.current[0]) inputs.current[0].focus();
-      showAlert('OTP Sent', 'New code sent via SMS', 'success');
+      showAlert('OTP Sent', `New code sent via ${channel === 'WHATSAPP' ? 'WhatsApp' : 'SMS'}`, 'success');
     } catch (error) {
       showAlert('Error', getApiErrorMessage(error, 'Failed to send OTP.'));
     } finally {
@@ -150,7 +155,9 @@ const OTPVerifyScreen = ({ navigation, route }) => {
     }
   };
 
-  const handleResend = () => { if (countdown > 0) return; sendOtp(); };
+  const isWa = currentMethod === 'WHATSAPP';
+  const handleResend = () => { if (countdown > 0) return; sendOtp(currentMethod); };
+  const toggleMethod = () => sendOtp(isWa ? 'SMS' : 'WHATSAPP');
 
   const safeTopPadding = getSafeTopInset(insets, isSmallScreen ? 8 : 14);
   const safeBottomInset = getSafeBottomInset(insets, isSmallScreen ? 4 : 8);
@@ -200,9 +207,9 @@ const OTPVerifyScreen = ({ navigation, route }) => {
               </View>
 
               <View style={[styles.pillBadge, { backgroundColor: ON_PURPLE.pill, borderColor: ON_PURPLE.pillBorder }, isSmallScreen && { paddingVertical: 2, paddingHorizontal: 9, marginBottom: 4 }]}>
-                <MessageSquare size={11} color={ON_PURPLE.text} />
+                {isWa ? <Smartphone size={11} color={ON_PURPLE.text} /> : <MessageSquare size={11} color={ON_PURPLE.text} />}
                 <Text style={[styles.pillText, { fontSize: isSmallScreen ? 10 : 11, color: ON_PURPLE.text }]}>
-                  SMS Verification
+                  {isWa ? 'WhatsApp Verification' : 'SMS Verification'}
                 </Text>
               </View>
 
@@ -324,6 +331,15 @@ const OTPVerifyScreen = ({ navigation, route }) => {
                       <Text style={[styles.resendBtnText, { color: PURPLE, fontSize: isSmallScreen ? 11.5 : 13 }]}> Resend Code</Text>
                     </TouchableOpacity>
                   )}
+
+                  <TouchableOpacity onPress={toggleMethod} style={[styles.switchMethodBtn, isSmallScreen && { paddingVertical: 2 }]} activeOpacity={0.75}>
+                    <Text style={[styles.switchMethodText, { color: textSub, fontSize: isSmallScreen ? 11 : 12.5 }]}>
+                      Didn't receive code?{' '}
+                      <Text style={{ color: PURPLE, fontWeight: '700' }}>
+                        {isWa ? 'Send via SMS' : 'Send via WhatsApp'}
+                      </Text>
+                    </Text>
+                  </TouchableOpacity>
                 </View>
               </View>
             </View>
