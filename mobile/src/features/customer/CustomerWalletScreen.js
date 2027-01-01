@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
-  View, StyleSheet, SafeAreaView, ScrollView,
-  StatusBar, Modal, 
+  View, StyleSheet, ScrollView,
+  StatusBar, 
   TouchableWithoutFeedback, KeyboardAvoidingView, Platform, FlatList, ActivityIndicator, Linking, AppState, PermissionsAndroid
 } from 'react-native';
+import Modal from '../../components/ui/Modal';
 import { Text } from '../../components/ui/Text';
 import { formatDate } from '../../utils/helpers';
 import CountUp from '../../components/ui/CountUp';

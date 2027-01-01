@@ -128,7 +128,6 @@
 "Job Completed Successfully":"काम पूरा हो गया",
 "Delete":"हटाएं",
 "Shop Details":"दुकान की जानकारी",
-"Out for Delivery":"डिलीवरी के लिए निकला",
 "Order Details":"ऑर्डर की जानकारी",
 "No shops found":"कोई दुकान नहीं मिली",
 "Enter amount":"रकम डालें",
@@ -3737,5 +3736,7 @@
 "BROADCASTING":"वर्कर खोज रहे हैं",
 "QUOTES_RECEIVED":"कोटेशन मिले",
 "ALLOCATED":"वर्कर तय हुआ",
-"IN_PROGRESS":"काम चल रहा है"
+"IN_PROGRESS":"काम चल रहा है",
+"Kwickly Technologies Private Limited":"Kwickly टेक्नोलॉजीज़ प्राइवेट लिमिटेड",
+"Out for delivery":"डिलीवरी के लिए निकला"
 }

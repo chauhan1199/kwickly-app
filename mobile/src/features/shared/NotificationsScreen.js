@@ -272,12 +272,12 @@ const cleanNotificationText = (str) => {
         {/* Content */}
         <View style={styles.cardContent}>
           <View style={styles.cardHeader}>
-            <Text style={[styles.cardTitle, !item.read && styles.cardTitleBold]} numberOfLines={1}>
+            <Text style={[styles.cardTitle, !item.read && styles.cardTitleBold]} numberOfLines={2}>
               {item.title}
             </Text>
             <Text style={styles.cardTime}>{relativeTime(item.time)}</Text>
           </View>
-          <Text style={styles.cardBody} numberOfLines={2}>{item.body}</Text>
+          <Text style={styles.cardBody}>{item.body}</Text>
           <View style={styles.cardFooter}>
             <View style={[styles.typePill, { backgroundColor: cfg.bg }]}>
               <Text style={[styles.typePillText, { color: cfg.color }]}>{cfg.label}</Text>

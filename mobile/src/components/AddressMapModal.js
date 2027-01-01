@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   View,
   StyleSheet,
-  Modal,
   ScrollView,
   ActivityIndicator,
   Platform,
@@ -12,6 +11,7 @@ import {
   StatusBar,
   useWindowDimensions
 } from 'react-native';
+import Modal from './ui/Modal';
 import { Text } from './ui/Text';
 import { TouchableOpacity } from './ui/Touchable';
 import { TextInput } from './ui/TextField';

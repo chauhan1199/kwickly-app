@@ -122,12 +122,20 @@ export const createShown = ({ lang, find, native, run, kept, onKeep = () => {} }
     busy = false;
   };
 
+  /** A text from our lists, and what is left in English inside it; else other() */
+  const whole = (text, onLater, state) => {
+    const own = find(squash(text));
+    return own === null
+      ? other(text, onLater, state)
+      : native.times(own).replace(ENDING, '$1').replace(PIECE, (piece) => padded(piece, other(piece, onLater, state, true)));
+  };
+
   /** Text that is not in our lists. `state.later` = the answer can still get better, `state.machine` = translated by the machine */
   const other = (text, onLater, state, isPiece = false) => {
     const core = text.trim();
     // "Hello, {0}!" leaves "Rajesh Kumar!": still a name
     if (isPiece && /[^!]!$/.test(core) && looksName(core.slice(0, -1)) && !SENTENCE.test(core)) return `${other(core.slice(0, -1), onLater, state)}!`;
-    if (core.includes('\n')) return core.split('\n').map((line) => (LETTER.test(line) ? padded(line, other(line, onLater, state)) : line)).join('\n');
+    if (core.includes('\n')) return core.split('\n').map((line) => (LETTER.test(line) ? padded(line, whole(line, onLater, state)) : line)).join('\n');
     if (/[a-z]{2}/.test(core)) state.data = true;
     if (native.isTyped(core)) return native.typed(core);
     const isName = !SENTENCE.test(core.replace(/\d ?[ap]\.?m\b/gi, '')) && (looksName(core) || (core.split(/\s+/).length < 4 && native.known(core)));
@@ -143,6 +151,7 @@ export const createShown = ({ lang, find, native, run, kept, onKeep = () => {} }
         return core;
       }
       if (said === undefined) state.later = true; // tried again another time
+      return core; // readable English, not its sounds in another script
     }
     if (canRun()) {
       native.unknown(core).filter((w) => !words.has(w)).forEach((w) => {
@@ -158,10 +167,7 @@ export const createShown = ({ lang, find, native, run, kept, onKeep = () => {} }
     if (ready) return ready;
     const state = { later: false, machine: false, data: false };
     native.keepCodes(text);
-    const own = find(squash(text));
-    state.text = own === null
-      ? padded(text, other(text, onLater, state))
-      : padded(text, native.times(own).replace(ENDING, '$1').replace(PIECE, (piece) => padded(piece, other(piece, onLater, state, true))));
+    state.text = padded(text, whole(text, onLater, state));
     if (state.text !== text) state.text = native.digits(state.text); // an English sentence that waits stays whole
     if (!state.later) {
       if (cache.size > 5000) cache.clear();

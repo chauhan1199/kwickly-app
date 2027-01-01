@@ -4,7 +4,6 @@ import {
   StyleSheet,
   KeyboardAvoidingView,
   Platform,
-  StatusBar,
   ActivityIndicator,
   Keyboard,
   Dimensions,
@@ -16,11 +15,11 @@ import { Text } from '../../components/ui/Text';
 import { TouchableOpacity } from '../../components/ui/Touchable';
 import { TextInput } from '../../components/ui/TextField';
 import LinearGradient from 'react-native-linear-gradient';
+import { AuthBackdrop, ON_PURPLE } from '../../components/AuthBackdrop';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
 import {
   MessageSquare,
-  Smartphone,
   ShieldCheck,
   Edit3,
   RefreshCw,
@@ -39,8 +38,7 @@ const PURPLE = '#6C47FF';
 const RESEND_COOLDOWN = 30;
 
 const OTPVerifyScreen = ({ navigation, route }) => {
-  const { phone, role, otpMethod = 'SMS', fullName } = route.params || {};
-  const [currentMethod, setCurrentMethod] = useState(otpMethod);
+  const { phone, role, fullName } = route.params || {};
   const { isDarkMode } = useTheme();
   const insets = useSafeAreaInsets();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
@@ -136,15 +134,15 @@ const OTPVerifyScreen = ({ navigation, route }) => {
     }
   };
 
-  const sendOtp = async (method) => {
+  const sendOtp = async () => {
     if (sending || loading) return;
     setSending(true);
     try {
-      await api.post('/auth/send-otp', { phone, role, method });
+      await api.post('/auth/send-otp', { phone, role, method: 'SMS' });
       setCountdown(RESEND_COOLDOWN);
       setCode(['', '', '', '']);
       if (inputs.current[0]) inputs.current[0].focus();
-      showAlert('OTP Sent', `New code sent via ${method === 'WHATSAPP' ? 'WhatsApp' : 'SMS'}`, 'success');
+      showAlert('OTP Sent', 'New code sent via SMS', 'success');
     } catch (error) {
       showAlert('Error', getApiErrorMessage(error, 'Failed to send OTP.'));
     } finally {
@@ -152,12 +150,7 @@ const OTPVerifyScreen = ({ navigation, route }) => {
     }
   };
 
-  const handleResend = () => { if (countdown > 0) return; sendOtp(currentMethod); };
-  const toggleMethod = () => {
-    const next = currentMethod === 'SMS' ? 'WHATSAPP' : 'SMS';
-    setCurrentMethod(next);
-    sendOtp(next);
-  };
+  const handleResend = () => { if (countdown > 0) return; sendOtp(); };
 
   const safeTopPadding = getSafeTopInset(insets, isSmallScreen ? 8 : 14);
   const safeBottomInset = getSafeBottomInset(insets, isSmallScreen ? 4 : 8);
@@ -169,36 +162,12 @@ const OTPVerifyScreen = ({ navigation, route }) => {
   const inputBg = isDarkMode ? '#0B1120' : '#F8FAFC';
   const inputBorder = isDarkMode ? '#1E293B' : '#E2E8F0';
 
-  const isWa = currentMethod === 'WHATSAPP';
   const isComplete = code.every(d => d.length === 1);
   const maskedPhone = phone ? `+91 ${phone.substring(0, 4)}••••${phone.substring(8)}` : '+91 ••••••••••';
 
   return (
     <View style={[styles.root, { backgroundColor: isDarkMode ? '#0B0F19' : '#F8F9FD' }]}>
-      <StatusBar
-        barStyle={isDarkMode ? 'light-content' : 'dark-content'}
-        backgroundColor="transparent"
-        translucent
-      />
-
-      {/* Ambient Gradient Canvas */}
-      <LinearGradient
-        colors={
-          isDarkMode
-            ? ['#0B0F19', '#111827', '#0B0F19']
-            : ['#FFFFFF', '#F6F8FC', '#EEF2FF', '#FFFFFF']
-        }
-        locations={[0, 0.3, 0.7, 1]}
-        style={StyleSheet.absoluteFill}
-      />
-
-      {/* Ambient Glowing Orbs */}
-      <View pointerEvents="none" style={styles.bgOrbTopLeft}>
-        <LinearGradient colors={['#8B5CF6', '#6C47FF']} style={StyleSheet.absoluteFill} />
-      </View>
-      <View pointerEvents="none" style={styles.bgOrbBottomRight}>
-        <LinearGradient colors={['#3B82F6', '#6C47FF']} style={StyleSheet.absoluteFill} />
-      </View>
+      <AuthBackdrop />
 
       <KeyboardAvoidingView
         style={{ flex: 1 }}
@@ -225,30 +194,30 @@ const OTPVerifyScreen = ({ navigation, route }) => {
             <View style={[styles.headerBlock, isSmallScreen && { marginBottom: 4 }, isTallScreen && { marginBottom: 18 }]}>
               <View style={[styles.logoRow, isSmallScreen && { marginBottom: 3 }]}>
                 <KwicklyIcon size={isSmallScreen ? 26 : 38} />
-                <Text style={[styles.wordmark, { fontSize: isSmallScreen ? 19 : 24, color: isDarkMode ? '#FFFFFF' : '#0F172A' }]}>
-                  Kwick<Text style={{ color: '#6C47FF' }}>ly</Text>
+                <Text style={[styles.wordmark, { fontSize: isSmallScreen ? 19 : 24, color: ON_PURPLE.text }]}>
+                  Kwickly
                 </Text>
               </View>
 
-              <View style={[styles.pillBadge, { backgroundColor: isDarkMode ? 'rgba(108, 71, 255, 0.15)' : '#FFFFFF', borderColor: isDarkMode ? 'rgba(108, 71, 255, 0.3)' : '#E2E8F0' }, isSmallScreen && { paddingVertical: 2, paddingHorizontal: 9, marginBottom: 4 }]}>
-                {isWa ? <Smartphone size={11} color="#10B981" /> : <MessageSquare size={11} color="#6C47FF" />}
-                <Text style={[styles.pillText, { fontSize: isSmallScreen ? 10 : 11, color: isWa ? '#10B981' : (isDarkMode ? '#C4B5FD' : '#475569') }]}>
-                  {isWa ? 'WhatsApp Verification' : 'SMS Verification'}
+              <View style={[styles.pillBadge, { backgroundColor: ON_PURPLE.pill, borderColor: ON_PURPLE.pillBorder }, isSmallScreen && { paddingVertical: 2, paddingHorizontal: 9, marginBottom: 4 }]}>
+                <MessageSquare size={11} color={ON_PURPLE.text} />
+                <Text style={[styles.pillText, { fontSize: isSmallScreen ? 10 : 11, color: ON_PURPLE.text }]}>
+                  SMS Verification
                 </Text>
               </View>
 
-              <Text style={[styles.title, { color: textMain, fontSize: isSmallScreen ? 20 : 26 }]}>
-                Verify Your <Text style={{ color: '#6C47FF' }}>Number</Text>
+              <Text style={[styles.title, { color: ON_PURPLE.text, fontSize: isSmallScreen ? 22 : 28 }]}>
+                Verify Your Number
               </Text>
 
               {/* Masked Phone Pill with Edit Button */}
               <TouchableOpacity
                 onPress={() => navigation.goBack()}
-                style={[styles.phonePill, { backgroundColor: isDarkMode ? '#1E2540' : '#F0F2FF', borderColor: isDarkMode ? '#2D3760' : '#E0E4FF' }, isSmallScreen && { paddingVertical: 3, paddingHorizontal: 9, marginTop: 4 }]}
+                style={[styles.phonePill, { backgroundColor: ON_PURPLE.pill, borderColor: ON_PURPLE.pillBorder }, isSmallScreen && { paddingVertical: 3, paddingHorizontal: 9, marginTop: 4 }]}
                 activeOpacity={0.75}
               >
-                <Text style={[styles.phonePillText, { color: PURPLE, fontSize: isSmallScreen ? 11.5 : 13 }]}>{maskedPhone}</Text>
-                <Edit3 size={isSmallScreen ? 11 : 13} color={PURPLE} style={{ marginLeft: 4 }} />
+                <Text style={[styles.phonePillText, { color: ON_PURPLE.text, fontSize: isSmallScreen ? 11.5 : 13 }]}>{maskedPhone}</Text>
+                <Edit3 size={isSmallScreen ? 11 : 13} color={ON_PURPLE.text} style={{ marginLeft: 4 }} />
               </TouchableOpacity>
             </View>
 
@@ -355,15 +324,6 @@ const OTPVerifyScreen = ({ navigation, route }) => {
                       <Text style={[styles.resendBtnText, { color: PURPLE, fontSize: isSmallScreen ? 11.5 : 13 }]}> Resend Code</Text>
                     </TouchableOpacity>
                   )}
-
-                  <TouchableOpacity onPress={toggleMethod} style={[styles.switchMethodBtn, isSmallScreen && { paddingVertical: 2 }]} activeOpacity={0.75}>
-                    <Text style={[styles.switchMethodText, { color: textSub, fontSize: isSmallScreen ? 11 : 12.5 }]}>
-                      Didn't receive code?{' '}
-                      <Text style={{ color: PURPLE, fontWeight: '700' }}>
-                        {isWa ? 'Send via SMS' : 'Send via WhatsApp'}
-                      </Text>
-                    </Text>
-                  </TouchableOpacity>
                 </View>
               </View>
             </View>
@@ -371,15 +331,15 @@ const OTPVerifyScreen = ({ navigation, route }) => {
             {/* Bottom Section - cleanly grouped under card */}
             <View style={[styles.bottomSection, isSmallScreen && { marginTop: 4 }, isTallScreen && { marginTop: 14 }]}>
                 <View style={[styles.trustFooter, isSmallScreen && { marginTop: 2 }]}>
-                  <ShieldCheck size={13} color="#10B981" />
-                  <Text style={[styles.trustText, { color: textSub, fontSize: isSmallScreen ? 10.5 : 11.5 }]}>
+                  <ShieldCheck size={13} color="#6EE7B7" />
+                  <Text style={[styles.trustText, { color: ON_PURPLE.dim, fontSize: isSmallScreen ? 10.5 : 11.5 }]}>
                     Never share this code with anyone
                   </Text>
                 </View>
                 <View style={[styles.supportRow, isSmallScreen && { marginTop: 3, marginBottom: 2 }]}>
-                  <MessageSquare size={12} color={PURPLE} />
-                  <Text style={[styles.supportText, { color: textSub, fontSize: isSmallScreen ? 10.5 : 11.5 }]}>
-                    Need help? <Text style={{ color: PURPLE, fontWeight: '700' }}>support@kwickly.com</Text>
+                  <MessageSquare size={12} color={ON_PURPLE.dim} />
+                  <Text style={[styles.supportText, { color: ON_PURPLE.dim, fontSize: isSmallScreen ? 10.5 : 11.5 }]}>
+                    Need help? <Text style={{ color: ON_PURPLE.text, fontWeight: '700' }}>support@kwickly.com</Text>
                   </Text>
                 </View>
               </View>
@@ -402,26 +362,6 @@ const OTPVerifyScreen = ({ navigation, route }) => {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    overflow: 'hidden',
-  },
-  bgOrbTopLeft: {
-    position: 'absolute',
-    top: -50,
-    left: -50,
-    width: 240,
-    height: 240,
-    borderRadius: 120,
-    opacity: 0.14,
-    overflow: 'hidden',
-  },
-  bgOrbBottomRight: {
-    position: 'absolute',
-    bottom: 80,
-    right: -70,
-    width: 260,
-    height: 260,
-    borderRadius: 130,
-    opacity: 0.12,
     overflow: 'hidden',
   },
   scrollContent: {

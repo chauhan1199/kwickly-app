@@ -13,6 +13,9 @@ const { supportsTransactions } = require('../../helpers/transaction.helper');
 const { haversineDistance, calculateETA } = require('../../helpers/geo.helper');
 const { OTP_MIN, OTP_MAX, FREE_TRIAL_DAYS_DEFAULT } = require('../../constants/business');
 
+// "Electrical service" + " service" would say the word twice
+const serviceWord = (category) => String(category || '').replace(/\s*services?$/i, '');
+
 /**
  * Central helper — checks if a worker's subscription is valid.
  * Used by placeQuote AND acceptQuote to guarantee identical eligibility.
@@ -414,7 +417,7 @@ exports.acceptQuote = catchAsync(async (req, res) => {
     notifyUser({
         userId: job.customerId,
         title: 'Worker Assigned to Your Job',
-        message: `A verified worker has accepted and been assigned to your ${job.category} service. They are heading your way!`,
+        message: `A verified worker has accepted and been assigned to your ${serviceWord(job.category)} service. They are heading your way!`,
         action: 'JOB_UPDATED',
         entityType: 'JOB',
         entityId: updatedJob._id,

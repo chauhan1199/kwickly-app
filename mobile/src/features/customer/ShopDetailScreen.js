@@ -5,9 +5,9 @@ import {
   FlatList, 
   StatusBar,
   Alert,
-  BackHandler,
-  Modal
+  BackHandler
 } from 'react-native';
+import Modal from '../../components/ui/Modal';
 import { Text } from '../../components/ui/Text';
 import { TouchableOpacity } from '../../components/ui/Touchable';
 import { SkeletonScreen } from '../../components/ui/Skeleton';
@@ -287,7 +287,7 @@ const ShopDetailScreen = ({ route, navigation }) => {
         keyExtractor={item => item._id}
         renderItem={renderProduct}
         numColumns={2}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[styles.listContent, totalItems > 0 && styles.listAboveCart]}
         columnWrapperStyle={styles.rowWrapper}
         ListEmptyComponent={
           <Text style={styles.emptyText}>No products found.</Text>
@@ -472,7 +472,10 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   // Grid Styles
   listContent: {
     padding: 12,
-    paddingBottom: 120, // space for cart banner
+    paddingBottom: 24,
+  },
+  listAboveCart: {
+    paddingBottom: 110,
   },
   rowWrapper: {
     justifyContent: 'space-between',

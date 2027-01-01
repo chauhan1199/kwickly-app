@@ -6,12 +6,12 @@ import {
   StatusBar,
   Platform,
   Image,
-  Modal,
   ActivityIndicator,
   RefreshControl,
   KeyboardAvoidingView,
   AppState
 } from 'react-native';
+import Modal from '../../components/ui/Modal';
 import { Text } from '../../components/ui/Text';
 import IsoIcon from '../../components/iso/IsoIcon';
 import { TouchableOpacity } from '../../components/ui/Touchable';

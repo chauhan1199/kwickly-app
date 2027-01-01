@@ -2,7 +2,6 @@ import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { 
   View, 
   StyleSheet, 
-  SafeAreaView, 
   ScrollView, 
   StatusBar, 
   Dimensions, 
@@ -422,7 +421,7 @@ const ShopScreen = ({ navigation }) => {
 
                 {/* Card Footer Bar */}
                 <View style={styles.shopCardFooter}>
-                  <Text style={styles.shopAddressText} numberOfLines={1}>
+                  <Text style={styles.shopAddressText} numberOfLines={2}>
                     {shop.address || 'Verified Merchant'}
                   </Text>
                   <View style={styles.visitStoreBtn}>

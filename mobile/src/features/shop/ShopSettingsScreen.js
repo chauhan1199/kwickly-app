@@ -8,12 +8,12 @@ import {
   Image,
   Alert,
   ActivityIndicator,
-  Modal,
   Platform,
   KeyboardAvoidingView,
   Share,
   StatusBar,
 } from 'react-native';
+import Modal from '../../components/ui/Modal';
 import { Text } from '../../components/ui/Text';
 import { LanguageRow } from '../../components/LanguageSwitch';
 import { Stagger } from '../../components/ui/Reveal';
@@ -27,6 +27,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useNotifications } from '../../context/NotificationContext';
 import { shopService } from '../../services/shopService';
 import { getImageUrl, requestCameraPermission } from '../../utils/helpers';
+import { showStoreStatusError } from '../../utils/storeStatus';
 import LeafletMapPicker from '../../components/LeafletMapPicker';
 import { launchImageLibrary, launchCamera } from 'react-native-image-picker';
 import LinearGradient from 'react-native-linear-gradient';
@@ -299,7 +300,7 @@ const ShopSettingsScreen = ({ navigation }) => {
   const toggleOnline = async (val) => {
     setIsOnline(val);
     try { await shopService.updateMyShop({ isOnline: val }); }
-    catch { setIsOnline(!val); Alert.alert('Error', 'Failed to update visibility'); }
+    catch (e) { setIsOnline(!val); showStoreStatusError(e, navigation); }
   };
 
   const pickLogo = () => {
@@ -635,7 +636,7 @@ const ShopSettingsScreen = ({ navigation }) => {
                 <Text style={s.shopName}>{shop?.name || 'My Shop'}</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 3 }}>
                   <MapPin size={12} color="#EF4444" style={{ marginRight: 4 }} />
-                  <Text style={s.shopSub} numberOfLines={1}>
+                  <Text style={[s.shopSub, { flex: 1 }]} numberOfLines={2}>
                     {shop?.address || 'Address not configured'}
                   </Text>
                 </View>
@@ -646,7 +647,7 @@ const ShopSettingsScreen = ({ navigation }) => {
             <View style={{ height: 1, backgroundColor: isDarkMode ? '#334155' : '#F1F5F9', marginVertical: 14 }} />
 
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <View>
+              <View style={{ flex: 1, marginRight: 10 }}>
                 <Text style={{ fontSize: 14, fontWeight: '800', color: c.text }}>Store Visibility</Text>
                 <Text style={{ fontSize: 12, color: c.textDim }}>Accept live customer orders</Text>
               </View>
@@ -683,7 +684,7 @@ const ShopSettingsScreen = ({ navigation }) => {
                 </View>
                 <View style={{ flex: 1, marginLeft: 14 }}>
                   <Text style={s.menuTitle}>{title}</Text>
-                  <Text style={s.menuSub} numberOfLines={1}>{sub}</Text>
+                  <Text style={s.menuSub} numberOfLines={2}>{sub}</Text>
                 </View>
                 <ChevronRight size={18} color={c.border} />
               </Pressable>
@@ -708,7 +709,7 @@ const ShopSettingsScreen = ({ navigation }) => {
                 </View>
                 <View style={{ flex: 1, marginLeft: 14 }}>
                   <Text style={s.menuTitle}>{title}</Text>
-                  <Text style={s.menuSub} numberOfLines={1}>{sub}</Text>
+                  <Text style={s.menuSub} numberOfLines={2}>{sub}</Text>
                 </View>
                 <ChevronRight size={18} color={c.border} />
               </Pressable>
@@ -785,7 +786,7 @@ const ShopSettingsScreen = ({ navigation }) => {
             </Pressable>
           </View>
 
-          <View style={{ height: 40 }} />
+          <View style={{ height: 8 }} />
           </Stagger>
         </ScrollView>
 

@@ -24,7 +24,7 @@ import { jobService } from '../../services/jobService';
 import { authService } from '../../services/authService';
 import WorkerHeroHeader from '../../components/WorkerHeroHeader';
 import WorkerBalanceCard from '../../components/WorkerBalanceCard';
-import { getImageUrl, formatJobDay } from '../../utils/helpers';
+import { getImageUrl, formatJobDay, slotName } from '../../utils/helpers';
 import { 
   ChevronRight, 
   Settings, 
@@ -294,7 +294,7 @@ const WorkerDashboard = ({ navigation }) => {
               <IsoIcon name="toolbox" size={26} />
             </View>
             <Text style={[styles.statValue, { color: '#6C47FF' }]}>{stats.todayJobs || 0}</Text>
-            <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit>Today</Text>
+            <Text style={styles.statLabel} numberOfLines={2}>Today</Text>
           </View>
           
           {/* Completed */}
@@ -303,7 +303,7 @@ const WorkerDashboard = ({ navigation }) => {
               <IsoIcon name="success" size={26} />
             </View>
             <Text style={[styles.statValue, { color: '#10B981' }]}>{stats.completed || 0}</Text>
-            <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit>Completed</Text>
+            <Text style={styles.statLabel} numberOfLines={2}>Completed</Text>
           </View>
           
           {/* In Progress */}
@@ -312,7 +312,7 @@ const WorkerDashboard = ({ navigation }) => {
               <IsoIcon name="clock" size={26} />
             </View>
             <Text style={[styles.statValue, { color: '#F59E0B' }]}>{stats.inProgress || 0}</Text>
-            <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit>In Progress</Text>
+            <Text style={styles.statLabel} numberOfLines={2}>In Progress</Text>
           </View>
           
           {/* Cancelled */}
@@ -321,7 +321,7 @@ const WorkerDashboard = ({ navigation }) => {
               <IsoIcon name="cancelled" size={26} />
             </View>
             <Text style={[styles.statValue, { color: '#EF4444' }]}>{stats.cancelled || 0}</Text>
-            <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit>Cancelled</Text>
+            <Text style={styles.statLabel} numberOfLines={2}>Cancelled</Text>
           </View>
         </View>
 
@@ -498,7 +498,7 @@ const WorkerDashboard = ({ navigation }) => {
                   <View style={styles.newBadge}>
                     <Text style={styles.newBadgeText}>NEW JOB</Text>
                   </View>
-                  <Text style={styles.jobTimeText}>{formatJobDay(job.preferredDate)} • {job.timeSlot || 'Flexible'}</Text>
+                  <Text style={styles.jobTimeText}>{formatJobDay(job.preferredDate)} • {job.timeSlot ? slotName(job.timeSlot) : 'Flexible'}</Text>
                 </View>
                 
                 <Text style={styles.jobTitle} numberOfLines={1}>{job.category}</Text>
@@ -547,7 +547,7 @@ const WorkerDashboard = ({ navigation }) => {
           </View>
         )}
 
-        <View style={{ height: 100 }} />
+        <View style={{ height: 20 }} />
         </Stagger>
       </ScrollView>
     </View>

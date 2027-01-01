@@ -2,7 +2,6 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { 
   View, 
   StyleSheet, 
-  SafeAreaView, 
   ScrollView, 
   StatusBar,
   ActivityIndicator,
@@ -10,6 +9,7 @@ import {
   Linking,
   Platform
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '../../components/ui/Text';
 import { formatMinutes } from '../../utils/helpers';
 import IsoIcon from '../../components/iso/IsoIcon';
@@ -19,6 +19,7 @@ import MapWebView from '../../components/map/MapWebView';
 import { buildTrackingMapHtml } from '../../components/map/mapHtml';
 import Button from '../../components/ui/Button';
 import { useTheme } from '../../context/ThemeContext';
+import { getSafeTopInset } from '../../utils/safeInsets';
 import { useAuth } from '../../context/AuthContext';
 import useSocket from '../../hooks/useSocket';
 import { jobService } from '../../services/jobService';
@@ -26,6 +27,7 @@ import { distanceKm, estimateEtaMinutes, formatDistance, getRealRating } from '.
 
 const LiveTrackingScreen = ({ route, navigation }) => {
   const { theme, isDarkMode } = useTheme();
+  const insets = useSafeAreaInsets();
   const { user } = useAuth();
 
   const { worker: routeWorker, job: initialJob, jobId } = route.params || {};
@@ -196,25 +198,25 @@ const LiveTrackingScreen = ({ route, navigation }) => {
   // Checked after all hooks so the hook order never changes between renders
   if (!w || (!w.name && !w._id && !job?.workerId)) {
     return (
-      <SafeAreaView style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
+      <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
         <Text style={{ color: theme.colors.textDim }}>Waiting for worker assignment...</Text>
         <Button title="Go Back" onPress={() => navigation.goBack()} style={{ marginTop: 20 }} />
-      </SafeAreaView>
+      </View>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
       <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} backgroundColor={theme.colors.background} />
       
       {/* App Bar */}
-      <View style={styles.appBar}>
+      <View style={[styles.appBar, { paddingTop: getSafeTopInset(insets, 10) }]}>
         <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Go back">
           <ChevronLeft size={22} color={theme.colors.text} />
         </TouchableOpacity>
         <View style={{ flex: 1, marginLeft: 12 }}>
           <Text style={styles.appBarTitle} numberOfLines={1}>{appBarTitle}</Text>
-          <Text style={styles.appBarSub} numberOfLines={1}>{appBarSub}</Text>
+          <Text style={styles.appBarSub} numberOfLines={2}>{appBarSub}</Text>
         </View>
         <TouchableOpacity style={styles.bellBtn} onPress={fetchJobStatus} accessibilityRole="button" accessibilityLabel="Refresh">
           <RefreshCw size={18} color={theme.colors.primary} />
@@ -403,9 +405,9 @@ const LiveTrackingScreen = ({ route, navigation }) => {
           />
         )}
 
-        <View style={{ height: 40 }} />
+        <View style={{ height: 8 }} />
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 };
 
@@ -422,7 +424,6 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 14,
-    paddingTop: Platform.OS === 'android' ? Math.max((StatusBar.currentHeight || 0) + 14, 46) : 14,
     paddingBottom: 14,
     width: '100%',
     maxWidth: 720,
@@ -645,7 +646,6 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     borderRadius: 16,
     alignItems: 'center',
     marginTop: 10,
-    marginBottom: 20,
   },
   simulateBtnText: {
     color: '#FFFFFF',

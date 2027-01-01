@@ -310,10 +310,8 @@ const ShopOrdersScreen = ({ navigation }) => {
                       <View style={styles.orderIconWrap}>
                         <ShoppingBag size={17} color="#6C47FF" />
                       </View>
-                      <View>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                          <Text style={styles.orderId} numberOfLines={1}>{order.id}</Text>
-                        </View>
+                      <View style={{ flexShrink: 1 }}>
+                        <Text style={styles.orderId} numberOfLines={3}>{order.id}</Text>
                         <Text style={styles.orderTime}>{order.time}</Text>
                       </View>
                     </View>
@@ -334,7 +332,7 @@ const ShopOrdersScreen = ({ navigation }) => {
                       <Text style={styles.itemCountText}>· {countOf(order.itemsCount, 'item')}</Text>
                     </View>
                     {order.itemsSummary ? (
-                      <Text style={styles.itemsSummary} numberOfLines={1}>
+                      <Text style={styles.itemsSummary} numberOfLines={2}>
                         {order.itemsSummary}
                       </Text>
                     ) : null}
@@ -615,6 +613,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
   },
   orderIdGroup: {
     flexDirection: 'row',

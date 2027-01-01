@@ -16,6 +16,9 @@ const mongoose = require('mongoose');
 const { supportsTransactions } = require('../../helpers/transaction.helper');
 const crypto = require('crypto');
 
+// "Electrical service" + " service" would say the word twice
+const serviceWord = (category) => String(category || '').replace(/\s*services?$/i, '');
+
 // Each OTP proves the *other* party was present: the customer reads out the arrival
 // OTP to the worker, and the worker reads out the completion OTP to the customer.
 // So a worker must never receive the arrival OTP, nor a customer the completion OTP.
@@ -509,7 +512,7 @@ exports.arriveJob = catchAsync(async (req, res) => {
     notifyUser({
         userId: job.customerId,
         title: '🚗 Worker On The Way',
-        message: `Your worker is heading to your location for the ${job.category} service. Track them in real-time.`,
+        message: `Your worker is heading to your location for the ${serviceWord(job.category)} service. Track them in real-time.`,
         action: 'JOB_UPDATED',
         entityType: 'JOB',
         entityId: job._id,
@@ -582,7 +585,7 @@ exports.startJob = catchAsync(async (req, res) => {
     notifyUser({
         userId: job.customerId,
         title: 'Work Started',
-        message: `The assigned worker has arrived and started your ${job.category} service.`,
+        message: `The assigned worker has arrived and started your ${serviceWord(job.category)} service.`,
         action: 'JOB_UPDATED',
         entityType: 'JOB',
         entityId: job._id,
@@ -621,7 +624,7 @@ exports.completeJob = catchAsync(async (req, res) => {
     notifyUser({
         userId: job.customerId,
         title: 'Job Completed',
-        message: `Your ${job.category} service is complete! Please review the work and proceed with payment.`,
+        message: `Your ${serviceWord(job.category)} service is complete! Please review the work and proceed with payment.`,
         action: 'JOB_UPDATED',
         entityType: 'JOB',
         entityId: job._id,

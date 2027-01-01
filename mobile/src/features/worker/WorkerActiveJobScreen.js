@@ -660,7 +660,7 @@ const WorkerActiveJobScreen = ({ route, navigation }) => {
         </TouchableOpacity>
 
         {/* Bottom padding to completely avoid tab bar / On Duty button */}
-        <View style={{ height: 130 }} />
+        <View style={{ height: 24 }} />
       </ScrollView>
       </KeyboardAvoidingView>
     </View>

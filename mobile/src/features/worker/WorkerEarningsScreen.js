@@ -5,9 +5,7 @@ import {
   ScrollView, 
   View, 
   StyleSheet, 
-  SafeAreaView, 
   StatusBar,
-  Modal,
   TouchableWithoutFeedback,
   Alert,
   KeyboardAvoidingView,
@@ -18,6 +16,7 @@ import {
   Linking,
   AppState
 } from 'react-native';
+import Modal from '../../components/ui/Modal';
 import { Text } from '../../components/ui/Text';
 import CountUp from '../../components/ui/CountUp';
 import { Stagger } from '../../components/ui/Reveal';
@@ -496,7 +495,7 @@ const WorkerEarningsScreen = ({ navigation }) => {
   const todayDayIdx = (new Date().getDay() + 6) % 7; // 0 = Mon, 6 = Sun
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#6C47FF" />
       
       {/* Earnings Header */}
@@ -626,7 +625,7 @@ const WorkerEarningsScreen = ({ navigation }) => {
           </View>
 
           {/* Bar Chart Columns */}
-          <View style={styles.chartBarsRow}>
+          <View style={[styles.chartBarsRow, !weeklyEarnings && styles.chartEmptyRow]}>
             {daysOfWeek.map((dayName, idx) => {
               const dayData = chartData.find(d => d.label === dayName) || { value: 0 };
               const maxVal = Math.max(...chartData.map(d => d.value || 0), 500);
@@ -635,7 +634,7 @@ const WorkerEarningsScreen = ({ navigation }) => {
 
               return (
                 <View key={idx} style={styles.chartColumn}>
-                  <View style={styles.barTrack}>
+                  <View style={[styles.barTrack, !weeklyEarnings && styles.chartEmptyBar]}>
                     <View 
                       style={[
                         styles.barFill, 
@@ -695,7 +694,7 @@ const WorkerEarningsScreen = ({ navigation }) => {
                     )}
                   </View>
                   <View style={styles.txInfo}>
-                    <Text style={styles.txTitle} numberOfLines={1}>{t.title}</Text>
+                    <Text style={styles.txTitle} numberOfLines={3}>{t.title}</Text>
                     <Text style={styles.txTime}>{t.time}</Text>
                   </View>
                 </View>
@@ -723,7 +722,7 @@ const WorkerEarningsScreen = ({ navigation }) => {
           )}
         </View>
 
-        <View style={{ height: 100 }} />
+        <View style={{ height: 20 }} />
         </Stagger>
       </ScrollView>
 
@@ -1192,7 +1191,7 @@ const WorkerEarningsScreen = ({ navigation }) => {
           onSubmitManualUtr={handleManualUtrSubmission}
         />
       )}
-    </SafeAreaView>
+    </View>
   );
 };
 
@@ -1448,6 +1447,12 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     paddingBottom: 8,
     borderBottomWidth: 1,
     borderBottomColor: isDarkMode ? '#334155' : '#F1F5F9',
+  },
+  chartEmptyRow: {
+    height: 52,
+  },
+  chartEmptyBar: {
+    height: 22,
   },
   chartColumn: {
     flex: 1,

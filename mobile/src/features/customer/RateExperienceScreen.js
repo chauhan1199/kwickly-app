@@ -70,7 +70,7 @@ const RateExperienceScreen = ({ route, navigation }) => {
     }
   };
 
-  const styles = createStyles(theme, isDarkMode, safeTop, insets.bottom);
+  const styles = createStyles(theme, isDarkMode, safeTop);
 
   return (
     <View style={styles.container}>
@@ -93,7 +93,7 @@ const RateExperienceScreen = ({ route, navigation }) => {
             <Text initial style={styles.avatarText}>{w.name || 'W'}</Text>
           </View>
 
-          <Text style={styles.workerName} numberOfLines={1}>{w.name || 'Worker'}</Text>
+          <Text style={styles.workerName} numberOfLines={2}>{w.name || 'Worker'}</Text>
           {w.cat ? <Text style={styles.workerSub} numberOfLines={2}>{w.cat}</Text> : null}
           <Text style={styles.successText}>Job Completed Successfully</Text>
 
@@ -144,7 +144,7 @@ const RateExperienceScreen = ({ route, navigation }) => {
   );
 };
 
-const createStyles = (theme, isDarkMode, safeTop, safeBottom) => StyleSheet.create({
+const createStyles = (theme, isDarkMode, safeTop) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: theme.colors.background,
@@ -192,7 +192,7 @@ const createStyles = (theme, isDarkMode, safeTop, safeBottom) => StyleSheet.crea
   content: {
     paddingHorizontal: 20,
     paddingTop: 16,
-    paddingBottom: safeBottom + 110, // clear the bottom tab bar
+    paddingBottom: 28,
     alignItems: 'center',
   },
   ratingLabel: {

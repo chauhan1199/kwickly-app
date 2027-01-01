@@ -97,7 +97,9 @@ exports.createOrder = catchAsync(async (req, res) => {
     const payeeName = (adminWallet?.bankDetails?.accountHolder || appSettings?.wallet?.accountHolder || process.env.PLATFORM_PAYEE_NAME || 'Kwickly PVT LTD').trim();
 
     if (!platformVpa) {
-        return errorResponse(res, 'Admin UPI ID is not configured. Please set your UPI ID in Admin Panel -> Admin Wallet -> Edit Bank Details.', StatusCodes.BAD_REQUEST);
+        // Customers, workers and shops see this text; how to fix it is for the log
+        logger.warn('[Payment] Admin UPI ID is not configured: set it in Admin Panel -> Admin Wallet -> Edit Bank Details');
+        return errorResponse(res, 'UPI payment is not available right now. Please try again later.', StatusCodes.BAD_REQUEST);
     }
 
     const validOrderId = (orderId && mongoose.isValidObjectId(orderId)) ? orderId : undefined;

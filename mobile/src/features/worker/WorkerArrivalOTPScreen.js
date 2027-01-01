@@ -60,6 +60,8 @@ const WorkerArrivalOTPScreen = ({ route, navigation }) => {
         navigation.replace('WorkerActiveJob', { jobId, job: res.data.data });
       }
     } catch (e) {
+      // Wrong code: empty the boxes, a full box takes no new digit
+      if (/otp/i.test(e.response?.data?.message || '')) setOtp(['', '', '', '']);
       alert(e.response?.data?.message || e.message || 'Invalid OTP. Please try again.');
     } finally {
       setLoading(false);

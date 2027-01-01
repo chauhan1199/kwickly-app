@@ -19,6 +19,7 @@ import { useFocusEffect } from '@react-navigation/native';
 
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
+import { useNotifications } from '../../context/NotificationContext';
 import { jobService } from '../../services/jobService';
 import { shopService } from '../../services/shopService';
 
@@ -32,7 +33,7 @@ import { ChevronRight, Star, Zap, MapPin, Bell, Package, Store, Clock, RotateCcw
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SearchBar } from '../../components/ui/SearchBar';
 import GlassCard from '../../components/ui/GlassCard';
-import { getImageUrl, formatStatus } from '../../utils/helpers';
+import { getImageUrl, formatStatus, slotName } from '../../utils/helpers';
 import { activeJobPillLabel } from '../../utils/jobStatus';
 
 // ── Purple accent ──
@@ -59,11 +60,12 @@ const DEFAULT_COORDS = [72.574115, 23.1222453];
 const HomeScreen = ({ navigation }) => {
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
-  // Card width follows the live window width: 3 per row on phones, 4-5 on >=600dp
-  const cardCols = windowWidth >= 840 ? 5 : windowWidth >= 600 ? 4 : 3;
+  // Card width follows the live window width: 2.6 in sight on phones (the cut one shows there is more), 4-5 on >=600dp
+  const cardCols = windowWidth >= 840 ? 5 : windowWidth >= 600 ? 4 : 2.6;
   const cardW = Math.floor((Math.min(windowWidth, 800) - 32 - (cardCols - 1) * 12) / cardCols);
   const { theme, isDarkMode } = useTheme();
   const { userToken, user } = useAuth();
+  const { liveTick } = useNotifications();
   const [refreshing, setRefreshing] = useState(false);
   // True from mount until the first data fetch settles, so the screen never
   // renders an empty-content state while its data is still loading.
@@ -264,7 +266,7 @@ const HomeScreen = ({ navigation }) => {
           worker: j.workerId?.name || null,
           status: j.status,
           fromPrice: j.payment?.amount || j.budget || null,
-          preferredDate: j.preferredDate ? new Date(j.preferredDate).toLocaleDateString('en-IN') : null,
+          preferredDate: j.preferredDate ? new Date(j.preferredDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : null,
           timeSlot: j.timeSlot || 'urgent',
           progress:
             j.status === 'BROADCASTING' ? 20 :
@@ -301,7 +303,7 @@ const HomeScreen = ({ navigation }) => {
   useFocusEffect(
     useCallback(() => {
       fetchData(false);
-    }, [fetchData])
+    }, [fetchData, liveTick]) // eslint-disable-line react-hooks/exhaustive-deps -- liveTick: a quote or status just came in
   );
 
   useEffect(() => {
@@ -517,7 +519,7 @@ const HomeScreen = ({ navigation }) => {
                           )}
                         </View>
                         <View style={{ flex: 1, paddingRight: 8 }}>
-                          <Text style={[styles.shopSearchName, { color: theme.colors.text }]} numberOfLines={1}>{shop.name}</Text>
+                          <Text style={[styles.shopSearchName, { color: theme.colors.text }]} numberOfLines={2}>{shop.name}</Text>
                           <Text style={styles.shopSearchCategory} numberOfLines={1}>{shop.category}</Text>
                           <View style={styles.statsRow}>
                             <View style={styles.ratingBadge}>
@@ -635,7 +637,7 @@ const HomeScreen = ({ navigation }) => {
                           <IsoIcon name="parcel" size={34} />
                         </View>
                         <View style={{ flex: 1, marginLeft: 12 }}>
-                          <Text style={[styles.jobTitle, { color: theme.colors.text }]} numberOfLines={1}>Order from {order.shopId?.name || 'Shop'}</Text>
+                          <Text style={[styles.jobTitle, { color: theme.colors.text }]} numberOfLines={2}>Order from {order.shopId?.name || 'Shop'}</Text>
                           <Text style={styles.jobSub}>Status: {formatStatus(order.status)} • Total: ₹{Number(order.total ?? order.payment?.amount ?? order.totalAmount ?? 0).toFixed(2)}</Text>
                         </View>
                         <View style={[styles.statusPill, { backgroundColor: PURPLE + '18' }]}>
@@ -735,8 +737,8 @@ const HomeScreen = ({ navigation }) => {
                       )}
                     </View>
                     <View style={styles.serviceCardFooter}>
-                      <Text style={[styles.serviceCardName, { color: theme.colors.text }]} numberOfLines={1}>{shop.name}</Text>
-                      <Text style={{ fontSize: 11, color: PURPLE, fontWeight: '700', marginBottom: 4 }} numberOfLines={1}>{shop.category}</Text>
+                      <Text style={[styles.serviceCardName, { color: theme.colors.text }]} numberOfLines={2}>{shop.name}</Text>
+                      <Text style={{ fontSize: 11, color: PURPLE, fontWeight: '700', marginBottom: 4 }} numberOfLines={2}>{shop.category}</Text>
                       <View style={styles.serviceCardRatingRow}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
                           {shop.rating ? <Star size={11} color="#F5A623" fill="#F5A623" /> : null}
@@ -844,7 +846,7 @@ const ActiveJobCard = ({ job, navigation, theme, categories = [] }) => {
         </View>
         <View style={{ flex: 1, marginLeft: 12 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Text style={[styles.jobTitle, { color: theme.colors.text, flex: 1 }]} numberOfLines={1}>
+            <Text style={[styles.jobTitle, { color: theme.colors.text, flex: 1, marginRight: 8 }]} numberOfLines={3}>
               {job.title}
             </Text>
             <View style={[styles.statusPill, { backgroundColor: accentColor + '18' }]}>
@@ -854,7 +856,7 @@ const ActiveJobCard = ({ job, navigation, theme, categories = [] }) => {
             </View>
           </View>
           
-          <Text style={styles.jobSub} numberOfLines={1}>
+          <Text style={styles.jobSub} numberOfLines={2}>
             {job.status === 'BROADCASTING' ? 'Searching for nearby workers...' :
              job.hasQuotes ? 'Quotes received — tap to accept!' :
              job.isIP ? `Worker: ${job.worker || 'On the way'}` :
@@ -875,7 +877,7 @@ const ActiveJobCard = ({ job, navigation, theme, categories = [] }) => {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Clock size={12} color={theme.colors.textDim} />
           <Text style={[styles.workerName, { color: theme.colors.textDim, fontSize: 12 }]}>
-            {job.preferredDate ? `${job.preferredDate} • ${job.timeSlot}` : job.timeSlot === 'urgent' ? 'Immediate / Urgent' : job.timeSlot}
+            {job.preferredDate ? `${job.preferredDate} • ${slotName(job.timeSlot)}` : slotName(job.timeSlot)}
           </Text>
         </View>
 
@@ -1212,8 +1214,7 @@ const styles = StyleSheet.create({
   // ── Service Cards ──
   serviceSlider: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    paddingBottom: 24,
+    paddingBottom: 8,
   },
   serviceCard: {
     marginBottom: 12,
@@ -1246,7 +1247,8 @@ const styles = StyleSheet.create({
   serviceCardFooter: {
     padding: 10,
     paddingBottom: 12,
-    height: 72,
+    minHeight: 72,
+    flexGrow: 1,
     justifyContent: 'space-between',
   },
   serviceCardName: {
@@ -1254,13 +1256,13 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#1a1a2e',
     lineHeight: 17,
-    height: 34,
+    minHeight: 34,
     marginBottom: 4,
   },
   serviceCardRatingRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 16,
+    minHeight: 16,
   },
   serviceCardRating: {
     fontSize: 11,

@@ -205,7 +205,7 @@ export default function CreateShopScreen({ navigation }) {
               {saving ? <ActivityIndicator color="#FFFFFF" /> : <Text style={s.primaryBtnText}>Create Shop</Text>}
             </TouchableOpacity>
 
-            <View style={{ height: 40 }} />
+            <View style={{ height: 8 }} />
           </ScrollView>
         </KeyboardAvoidingView>
 

@@ -104,7 +104,8 @@ const styles = StyleSheet.create({
   serviceCardFooter: {
     padding: 10,
     paddingBottom: 12,
-    height: 72,
+    minHeight: 72,
+    flexGrow: 1,
     justifyContent: 'space-between',
   },
   serviceCardName: {
@@ -112,13 +113,13 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#1a1a2e',
     lineHeight: 17,
-    height: 34,
+    minHeight: 34,
     marginBottom: 4,
   },
   serviceCardRatingRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 16,
+    minHeight: 16,
   },
   serviceCardRating: {
     fontSize: 11,

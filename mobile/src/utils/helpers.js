@@ -76,5 +76,10 @@ export const formatMinutes = (minutes) => {
   return `${Math.floor(total / 60)} hr${rest ? ` ${rest} min` : ''}`;
 };
 
+const SLOT_NAMES = { urgent: 'Urgent / ASAP', morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening' };
+
+// A booking keeps 'morning' or 'urgent': this is how people read it
+export const slotName = (slot) => SLOT_NAMES[String(slot || 'urgent').toLowerCase()] || slot;
+
 // countOf(1, 'item') -> '1 item', countOf(2, 'item') -> '2 items'
 export const countOf = (n, word, words = `${word}s`) => `${n} ${Number(n) === 1 ? word : words}`;

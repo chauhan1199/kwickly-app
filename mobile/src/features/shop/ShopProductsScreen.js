@@ -4,7 +4,7 @@ import {
   StyleSheet, 
   ScrollView, 
   StatusBar, 
-  Modal, 
+  
   Alert, 
   Image, 
   ActivityIndicator,
@@ -12,6 +12,7 @@ import {
   RefreshControl,
   KeyboardAvoidingView
 } from 'react-native';
+import Modal from '../../components/ui/Modal';
 import { Text } from '../../components/ui/Text';
 import IsoScene from '../../components/iso/IsoScene';
 import { TouchableOpacity } from '../../components/ui/Touchable';
@@ -520,7 +521,6 @@ const ShopProductsScreen = ({ navigation }) => {
             </View>
           )}
 
-          <View style={{ height: 40 }} />
         </ScrollView>
 
         {/* Add/Edit Product Modal */}

@@ -6,7 +6,7 @@ import { translatorHost } from '../i18n/translator';
 
 const TRANSLATOR_PATH = '/translator/';
 const PAGE = `${SERVER_BASE_URL}${TRANSLATOR_PATH}app.html`;
-const IDLE_MS = 60000; // gives the memory back when there was nothing to translate for a minute
+const IDLE_MS = 3000; // gives the memory back as soon as there is nothing left to translate
 const GIVE_UP_MS = 240000; // the first download on a slow connection takes a while
 
 const close = () => translatorHost.close('stopped');
@@ -22,7 +22,7 @@ const TranslatorHost = () => {
     last.current = Date.now();
     const timer = setInterval(() => {
       if (Date.now() - last.current > (translatorHost.isBusy() ? GIVE_UP_MS : IDLE_MS)) close();
-    }, 10000);
+    }, 1000);
     return () => clearInterval(timer);
   }, [open]);
 
@@ -40,8 +40,8 @@ const TranslatorHost = () => {
         }}
         onError={close}
         onHttpError={close}
-        onRenderProcessGone={close}
-        onContentProcessDidTerminate={close}
+        onRenderProcessGone={translatorHost.crashed}
+        onContentProcessDidTerminate={translatorHost.crashed}
         javaScriptEnabled
         domStorageEnabled
         cacheEnabled

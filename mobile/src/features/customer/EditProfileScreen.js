@@ -292,7 +292,6 @@ const EditProfileScreen = ({ navigation }) => {
             </LinearGradient>
           </TouchableOpacity>
 
-          <View style={{ height: 60 }} />
         </ScrollView>
       </KeyboardAvoidingView>
     </View>
@@ -358,7 +357,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 16,
     paddingTop: 20,
-    paddingBottom: 40,
+    paddingBottom: 28,
     width: '100%',
     maxWidth: 540,
     alignSelf: 'center',

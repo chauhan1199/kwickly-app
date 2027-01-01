@@ -2,13 +2,13 @@ import React from 'react';
 import {
   View,
   StyleSheet,
-  Modal,
   Dimensions,
   TouchableWithoutFeedback,
   ScrollView,
 } from 'react-native';
 import { Text } from './Text';
 import IsoIcon from '../iso/IsoIcon';
+import Popup from './Popup';
 import { TouchableOpacity } from './Touchable';
 import { useTheme } from '../../context/ThemeContext';
 import LinearGradient from 'react-native-linear-gradient';
@@ -229,15 +229,14 @@ const CustomAlert = ({
   };
 
   const isTwoButtons = activeButtons.length === 2;
+  // Cancel always sits on the left, so that the other button gets the colour
+  if (isTwoButtons && activeButtons[1].style === 'cancel' && activeButtons[0].style !== 'cancel') {
+    activeButtons = [activeButtons[1], activeButtons[0]];
+  }
   const isMultiButtons = activeButtons.length > 2;
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={closeAlert}
-    >
+    <Popup onRequestClose={closeAlert}>
       <TouchableWithoutFeedback onPress={handleBackdropPress}>
         <View style={styles.overlay}>
           <TouchableWithoutFeedback>
@@ -434,7 +433,7 @@ const CustomAlert = ({
           </TouchableWithoutFeedback>
         </View>
       </TouchableWithoutFeedback>
-    </Modal>
+    </Popup>
   );
 };
 

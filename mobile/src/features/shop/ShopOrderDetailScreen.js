@@ -2,9 +2,9 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { formatStatus } from '../../utils/helpers';
 import {
   View, StyleSheet, ScrollView,
-  StatusBar, ActivityIndicator, Alert, Modal,
-  KeyboardAvoidingView, Platform, Image
+  StatusBar, ActivityIndicator, Alert,   KeyboardAvoidingView, Platform, Image
 } from 'react-native';
+import Modal from '../../components/ui/Modal';
 import { Text } from '../../components/ui/Text';
 import IsoScene from '../../components/iso/IsoScene';
 import { TouchableOpacity } from '../../components/ui/Touchable';
@@ -136,7 +136,7 @@ const ShopOrderDetailScreen = ({ route, navigation }) => {
         {
           text: 'Yes, Cancel Order',
           style: 'destructive',
-          onPress: () => updateStatus('CANCELLED', null, 'Cancelled by shop')
+          onPress: () => updateStatus('CANCELLED', undefined, 'Cancelled by shop')
         }
       ]
     );
@@ -195,7 +195,7 @@ const ShopOrderDetailScreen = ({ route, navigation }) => {
       return;
     }
 
-    Alert.alert(action.label, `Mark order as "${action.status}"?`, [
+    Alert.alert(action.label, `Mark order as "${formatStatus(action.status)}"?`, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Confirm', onPress: () => updateStatus(action.status) }
     ]);
@@ -268,7 +268,7 @@ const ShopOrderDetailScreen = ({ route, navigation }) => {
               <ChevronLeft size={20} color="#FFFFFF" />
             </TouchableOpacity>
             <View style={{ flex: 1, marginLeft: 10 }}>
-              <Text style={styles.appBarTitle} numberOfLines={1}>
+              <Text style={styles.appBarTitle} numberOfLines={2}>
                 {`Order ${order.orderNumber || '#' + order._id?.slice(-6)}`}
               </Text>
               <Text style={styles.appBarSubtitle}>Order Details & Processing</Text>
@@ -396,7 +396,7 @@ const ShopOrderDetailScreen = ({ route, navigation }) => {
           <Text style={styles.cardTitle}>Items ({order.items?.length || 0})</Text>
           {order.items?.map((item, idx) => (
             <View key={idx} style={styles.itemRow}>
-              <Text style={styles.itemName} numberOfLines={1}>{item.name}</Text>
+              <Text style={styles.itemName} numberOfLines={2}>{item.name}</Text>
               <Text style={styles.itemQty}>×{item.qty}</Text>
               <Text style={styles.itemPrice}>₹{item.price * item.qty}</Text>
             </View>
@@ -463,12 +463,12 @@ const ShopOrderDetailScreen = ({ route, navigation }) => {
           </View>
         )}
 
-        <View style={{ height: 100 }} />
+        <View style={{ height: nextAction && order.status !== 'CANCELLED' ? 84 : 8 }} />
       </ScrollView>
 
       {/* Action Button */}
       {nextAction && order.status !== 'CANCELLED' && (
-        <View style={[styles.actionBar, { paddingBottom: Math.max(insets.bottom, 12) + 12 }]}>
+        <View style={styles.actionBar}>
           {nextAction.allowCancel && (
             <TouchableOpacity
               style={[styles.cancelOrderBtn, updating && { opacity: 0.6 }]}
@@ -785,7 +785,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   historyContent:{ flex: 1 },
   historyStatus:{ fontSize: 13, fontWeight: '700', color: theme.colors.text },
   historyTime:  { fontSize: 11, color: theme.colors.textDim, marginTop: 2 },
-  actionBar:    { position: 'absolute', bottom: 0, left: 0, right: 0, padding: 16, paddingBottom: 24, backgroundColor: theme.colors.surface, borderTopWidth: 1, borderTopColor: theme.colors.border, flexDirection: 'row', gap: 12 },
+  actionBar:    { position: 'absolute', bottom: 0, left: 0, right: 0, padding: 14, backgroundColor: theme.colors.surface, borderTopWidth: 1, borderTopColor: theme.colors.border, flexDirection: 'row', gap: 12 },
   cancelOrderBtn:{ flex: 1, paddingVertical: 16, borderRadius: 16, borderWidth: 1, borderColor: '#ef4444', alignItems: 'center', justifyContent: 'center', backgroundColor: '#ef4444' + '10' },
   cancelOrderBtnText:{ fontSize: 14, fontWeight: '700', color: '#ef4444' },
   actionBtn:    { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingVertical: 16, borderRadius: 16 },

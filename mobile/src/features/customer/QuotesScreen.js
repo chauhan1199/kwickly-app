@@ -235,7 +235,7 @@ const QuotesScreen = ({ navigation }) => {
             );
           })}
 
-          <View style={{ height: 50 }} />
+          <View style={{ height: 8 }} />
         </ScrollView>
       )}
     </SafeAreaView>

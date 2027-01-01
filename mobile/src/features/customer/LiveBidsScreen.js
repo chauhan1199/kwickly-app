@@ -9,11 +9,11 @@ import {
   Easing, 
   Alert, 
   Platform,
-  Image,
-  Modal
+  Image
 } from 'react-native';
+import Modal from '../../components/ui/Modal';
 import { Text } from '../../components/ui/Text';
-import { formatMinutes } from '../../utils/helpers';
+import { formatMinutes, slotName } from '../../utils/helpers';
 import IsoIcon from '../../components/iso/IsoIcon';
 import { TouchableOpacity } from '../../components/ui/Touchable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -301,7 +301,7 @@ const LiveBidsScreen = ({ route, navigation }) => {
   const displayCategory = jobData?.category || (typeof routeParams.category === 'object' ? routeParams.category?.name : routeParams.category) || 'Service';
   const displaySubcategory = jobData?.subcategory || routeParams.subcategory || 'General';
   const displayBudget = (jobData?.budget || routeParams.budget) ? `Budget ₹${jobData?.budget || routeParams.budget}` : 'Open to Bids';
-  const displayTimeSlot = jobData?.timeSlot || routeParams.timeSlot || 'ASAP';
+  const displayTimeSlot = slotName(jobData?.timeSlot || routeParams.timeSlot);
   const displayAddress = jobData?.addressDetails?.fullAddress || jobData?.addressDetails?.address || (typeof jobData?.addressDetails === 'string' ? jobData.addressDetails : '') || routeParams.address || 'Address not provided';
   const displayDate = jobData?.preferredDate ? new Date(jobData.preferredDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : null;
   const displayDescription = jobData?.description || routeParams.description || '';
@@ -544,7 +544,7 @@ const LiveBidsScreen = ({ route, navigation }) => {
           </View>
         </Modal>
 
-        <View style={{ height: 40 }} />
+        <View style={{ height: 20 }} />
       </ScrollView>
     </View>
   );
@@ -604,7 +604,7 @@ const createStyles = (theme, isDarkMode, insets) => StyleSheet.create({
   },
   content: {
     paddingHorizontal: 14,
-    paddingBottom: 110,
+    paddingBottom: 8,
     width: '100%',
     maxWidth: 720,
     alignSelf: 'center',

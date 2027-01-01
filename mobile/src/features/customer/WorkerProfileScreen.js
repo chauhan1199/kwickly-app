@@ -2,13 +2,13 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { 
   View, 
   StyleSheet, 
-  SafeAreaView, 
   ScrollView, 
   StatusBar,
   Image,
   Platform,
   Dimensions
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '../../components/ui/Text';
 import IsoIcon from '../../components/iso/IsoIcon';
 import { TouchableOpacity } from '../../components/ui/Touchable';
@@ -26,6 +26,7 @@ import {
   ChevronLeft
 } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
+import { getSafeTopInset } from '../../utils/safeInsets';
 import { customerService } from '../../services/customerService';
 import { jobService } from '../../services/jobService';
 import { getCategoryIcon, getCategoryLocalImage } from '../../utils/categoryTheme';
@@ -36,6 +37,7 @@ import { TypedText } from '../../components/ui/TypedText';
 
 const WorkerProfileScreen = ({ route, navigation }) => {
   const { theme, isDarkMode } = useTheme();
+  const insets = useSafeAreaInsets();
   const { worker } = route.params || {};
 
   const [workerData, setWorkerData] = useState(worker || {});
@@ -176,7 +178,7 @@ const WorkerProfileScreen = ({ route, navigation }) => {
         colors={['#6C47FF', '#8B6FFF']}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
-        style={styles.hero}
+        style={[styles.hero, { paddingTop: getSafeTopInset(insets, 8) }]}
       >
         <View style={styles.heroDecor1} />
         <View style={styles.heroDecor2} />
@@ -197,7 +199,7 @@ const WorkerProfileScreen = ({ route, navigation }) => {
         <View style={styles.heroContentRow}>
           <View style={styles.heroTextCol}>
             <View style={styles.nameRow}>
-              <Text style={styles.heroTitle} numberOfLines={1}>{w.name || 'Professional'}</Text>
+              <Text style={styles.heroTitle} numberOfLines={3}>{w.name || 'Professional'}</Text>
               {(w.verified !== false) && (
                 <View style={styles.verifiedBadge}>
                   <ShieldCheck size={11} color="#ffffff" style={{ marginRight: 3 }} />
@@ -531,7 +533,7 @@ const WorkerProfileScreen = ({ route, navigation }) => {
           )}
         </View>
 
-        <View style={{ height: 120 }} />
+        <View style={{ height: 80 }} />
       </ScrollView>
 
       {/* Floating Bottom Booking Action Bar */}
@@ -594,7 +596,6 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     backgroundColor: theme.colors.background,
   },
   hero: {
-    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 24) + 8 : 32,
     paddingBottom: 20,
     paddingHorizontal: 16,
     borderBottomLeftRadius: 28,
@@ -1100,7 +1101,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 14,
     paddingTop: 10,
-    paddingBottom: Platform.OS === 'ios' ? 24 : 10,
+    paddingBottom: 10,
     borderTopWidth: 1,
     borderTopColor: theme.colors.border,
     elevation: 10,

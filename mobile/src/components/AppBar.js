@@ -100,7 +100,7 @@ const AppBar = ({
         ) : null}
 
         <View style={styles.brandBlock}>
-          <Text style={[styles.brandName, { color: textColor }]} numberOfLines={1}>
+          <Text style={[styles.brandName, { color: textColor }]} numberOfLines={2}>
             {title || (
               <Text>
                 Kwick<Text style={{ color: '#6C47FF' }}>ly</Text>

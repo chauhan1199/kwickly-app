@@ -4,7 +4,6 @@ import {
   View, 
   StyleSheet, 
   StatusBar,
-  Modal,
   ActivityIndicator,
   Alert,
   Image,
@@ -12,6 +11,7 @@ import {
   Dimensions,
   KeyboardAvoidingView
 } from 'react-native';
+import Modal from '../../components/ui/Modal';
 import { Text } from '../../components/ui/Text';
 import { matchesSearch } from '../../i18n';
 import IsoIcon from '../../components/iso/IsoIcon';
@@ -457,7 +457,7 @@ const WorkerManageServicesScreen = ({ navigation }) => {
 
                   {/* Category Info */}
                   <View style={styles.catInfoBox}>
-                    <Text style={styles.catTitle} numberOfLines={1}>{catTitle}</Text>
+                    <Text style={styles.catTitle} numberOfLines={2}>{catTitle}</Text>
                     
                     <View style={styles.statusPillRow}>
                       <View style={[styles.statusDot, { backgroundColor: cat.isActive ? '#10B981' : '#EF4444' }]} />
@@ -535,7 +535,7 @@ const WorkerManageServicesScreen = ({ navigation }) => {
           </TouchableOpacity>
         </View>
 
-        <View style={{ height: 100 }} />
+        <View style={{ height: 20 }} />
       </ScrollView>
 
       {/* ═══════════════════════════════════════

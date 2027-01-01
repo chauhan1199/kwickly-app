@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createTranslator } from './engine';
 import { createNative } from './native';
 import { createShown } from './shown';
-import { runTranslator } from './translator';
+import { runTranslator, translatorHost } from './translator';
 
 export const LANGUAGES = [
   { id: 'en', name: 'English', short: 'EN' },
@@ -42,6 +42,7 @@ const apply = async (lang) => {
     });
   }
   shown?.stop();
+  translatorHost.close(); // the old language's translator: only one may be in memory
   shown = next;
   native = letters;
   active = lang;

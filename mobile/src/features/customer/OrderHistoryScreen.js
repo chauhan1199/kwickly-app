@@ -87,7 +87,7 @@ const OrderHistoryScreen = ({ navigation }) => {
         </View>
 
         <View style={styles.shopRow}>
-          <Text style={styles.shopName} numberOfLines={1} ellipsizeMode="tail">
+          <Text style={styles.shopName} numberOfLines={2} ellipsizeMode="tail">
             {item.shopId?.name || 'Shop'}
           </Text>
           <Text style={styles.orderTotal}>₹{item.total}</Text>
@@ -95,7 +95,7 @@ const OrderHistoryScreen = ({ navigation }) => {
 
         <View style={styles.itemsPreview}>
           {item.items?.slice(0, 3).map((itm, idx) => (
-            <Text key={idx} style={styles.itemPreview} numberOfLines={1}>
+            <Text key={idx} style={styles.itemPreview} numberOfLines={2}>
               {itm.name} × {itm.qty}
             </Text>
           ))}

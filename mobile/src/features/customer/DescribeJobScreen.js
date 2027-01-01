@@ -2,10 +2,8 @@ import React, { useState, useCallback } from 'react';
 import {
   View,
   StyleSheet,
-  SafeAreaView,
   ScrollView,
   StatusBar,
-  Modal,
   ActivityIndicator,
   Image,
   Alert,
@@ -14,6 +12,8 @@ import {
   DeviceEventEmitter,
   KeyboardAvoidingView,
 } from 'react-native';
+import Modal, { sheetClosed } from '../../components/ui/Modal';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '../../components/ui/Text';
 import IsoIcon from '../../components/iso/IsoIcon';
 import { TouchableOpacity } from '../../components/ui/Touchable';
@@ -21,6 +21,7 @@ import { TextInput } from '../../components/ui/TextField';
 import { useFocusEffect } from '@react-navigation/native';
 import { launchImageLibrary, launchCamera } from 'react-native-image-picker';
 import { useTheme } from '../../context/ThemeContext';
+import { getSafeTopInset } from '../../utils/safeInsets';
 import LinearGradient from 'react-native-linear-gradient';
 import { useAuth } from '../../context/AuthContext';
 import { jobService } from '../../services/jobService';
@@ -52,6 +53,9 @@ const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const MAX_MEDIA     = 5;
 // Allowed MIME type prefixes
 const ALLOWED_TYPES = ['image/', 'video/'];
+
+// "B-204, Sector 62" already names its area: do not write it twice
+const areaOnce = ({ street, area }) => (area && String(street || '').includes(area) ? '' : area);
 
 // ── Validation helpers ──────────────────────────────────────────────────────
 const validateAsset = (asset) => {
@@ -89,6 +93,7 @@ const locationFromAddress = (addr) => {
 
 const DescribeJobScreen = ({ route, navigation }) => {
   const { theme, isDarkMode } = useTheme();
+  const insets = useSafeAreaInsets();
 
   const {
     category    = { name: 'Service' },
@@ -124,7 +129,7 @@ const DescribeJobScreen = ({ route, navigation }) => {
     if (!hasInitializedAddressRef.current && user?.addresses?.length > 0) {
       hasInitializedAddressRef.current = true;
       const primary = user.addresses.find(a => a.isPrimary) || user.addresses[0];
-      const fullAddr = [primary.street, primary.area, `${primary.city || ''} ${primary.pincode || ''}`]
+      const fullAddr = [primary.street, areaOnce(primary), `${primary.city || ''} ${primary.pincode || ''}`]
         .filter(Boolean)
         .join(', ')
         .trim();
@@ -138,7 +143,7 @@ const DescribeJobScreen = ({ route, navigation }) => {
   React.useEffect(() => {
     const sub = DeviceEventEmitter.addListener('ADDRESS_SELECTED', (sel) => {
       if (sel) {
-        const fullAddr = [sel.street, sel.area, `${sel.city || ''} ${sel.pincode || ''}`]
+        const fullAddr = [sel.street, areaOnce(sel), `${sel.city || ''} ${sel.pincode || ''}`]
           .filter(Boolean)
           .join(', ')
           .trim();
@@ -156,7 +161,7 @@ const DescribeJobScreen = ({ route, navigation }) => {
     useCallback(() => {
       const sel = route.params?.selectedAddress;
       if (sel) {
-        const fullAddr = [sel.street, sel.area, `${sel.city || ''} ${sel.pincode || ''}`]
+        const fullAddr = [sel.street, areaOnce(sel), `${sel.city || ''} ${sel.pincode || ''}`]
           .filter(Boolean)
           .join(', ')
           .trim();
@@ -176,7 +181,7 @@ const DescribeJobScreen = ({ route, navigation }) => {
     if (!user?.addresses?.length) { setLocation(null); return; }
     const matched = user.addresses.find(a => (a.label || '').toLowerCase() === type.toLowerCase());
     if (matched) {
-      const fullAddr = [matched.street, matched.area, `${matched.city || ''} ${matched.pincode || ''}`]
+      const fullAddr = [matched.street, areaOnce(matched), `${matched.city || ''} ${matched.pincode || ''}`]
         .filter(Boolean)
         .join(', ')
         .trim();
@@ -282,6 +287,7 @@ const DescribeJobScreen = ({ route, navigation }) => {
     const hasCamPerm = await requestCameraPermission();
     if (!hasCamPerm) return;
 
+    await sheetClosed();
     try {
       const result = await launchCamera({
         mediaType,
@@ -331,6 +337,7 @@ const DescribeJobScreen = ({ route, navigation }) => {
     const hasStorePerm = await requestStoragePermission(needVideo);
     if (!hasStorePerm) return;
 
+    await sheetClosed();
     try {
       const result = await launchImageLibrary({
         mediaType,
@@ -386,7 +393,7 @@ const DescribeJobScreen = ({ route, navigation }) => {
     navigation.navigate('SavedAddresses', {
       fromBooking: true,
       onSelectAddress: (selectedAddr) => {
-        const fullAddr = [selectedAddr.street, selectedAddr.area, `${selectedAddr.city || ''} ${selectedAddr.pincode || ''}`]
+        const fullAddr = [selectedAddr.street, areaOnce(selectedAddr), `${selectedAddr.city || ''} ${selectedAddr.pincode || ''}`]
           .filter(Boolean)
           .join(', ')
           .trim();
@@ -564,16 +571,16 @@ const DescribeJobScreen = ({ route, navigation }) => {
         colors={[PURPLE, '#8B6FFF']}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
-        style={styles.header}
+        style={[styles.header, { paddingTop: getSafeTopInset(insets, 10) }]}
       >
-        <SafeAreaView style={styles.safeHeaderRow}>
+        <View style={styles.safeHeaderRow}>
           <TouchableOpacity style={styles.headerBack} onPress={() => navigation.goBack()} activeOpacity={0.8}>
             <ChevronLeft size={22} color="#fff" />
           </TouchableOpacity>
 
           <View style={{ flex: 1, marginLeft: 8 }}>
             <Text style={styles.headerTitle} numberOfLines={1}>Describe your job</Text>
-            <Text style={styles.headerSub} numberOfLines={1}>{category.name} · {subcategory}</Text>
+            <Text style={styles.headerSub} numberOfLines={2}>{category.name} · {subcategory}</Text>
           </View>
 
           <TouchableOpacity
@@ -584,7 +591,7 @@ const DescribeJobScreen = ({ route, navigation }) => {
             <Bell size={20} color="#fff" />
             <View style={styles.badge} />
           </TouchableOpacity>
-        </SafeAreaView>
+        </View>
       </LinearGradient>
 
       <KeyboardAvoidingView
@@ -594,7 +601,7 @@ const DescribeJobScreen = ({ route, navigation }) => {
       >
         <ScrollView
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={[styles.content, { paddingBottom: 95 }]}
+          contentContainerStyle={[styles.content, { paddingBottom: 12 }]}
           keyboardShouldPersistTaps="handled"
         >
 
@@ -613,14 +620,14 @@ const DescribeJobScreen = ({ route, navigation }) => {
               )}
               <View style={styles.preferredWorkerInfo}>
                 <View style={styles.preferredWorkerNameRow}>
-                  <Text style={styles.preferredWorkerName} numberOfLines={1}>{selectedWorker.name}</Text>
+                  <Text style={styles.preferredWorkerName} numberOfLines={2}>{selectedWorker.name}</Text>
                   {selectedWorker.verified && (
                     <View style={styles.preferredWorkerKyc}>
                       <Text style={styles.preferredWorkerKycText}>KYC ✓</Text>
                     </View>
                   )}
                 </View>
-                <Text style={styles.preferredWorkerSub} numberOfLines={1}>
+                <Text style={styles.preferredWorkerSub} numberOfLines={2}>
                   Direct Request · {category?.name || category} ({subcategory})
                 </Text>
               </View>
@@ -844,7 +851,7 @@ const DescribeJobScreen = ({ route, navigation }) => {
             value={budget}
             onChangeText={setBudget}
             keyboardType="numeric"
-            placeholder="e.g. 500 (or leave empty for open bids)"
+            placeholder="e.g. 500"
           />
         </View>
         <Text style={styles.budgetHint}>
@@ -1061,7 +1068,6 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   /* Header */
   header: {
     paddingHorizontal: 14,
-    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 36) + 12 : 14,
     paddingBottom: 16,
     borderBottomLeftRadius: 20,
     borderBottomRightRadius: 20,
@@ -1311,7 +1317,8 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     color: theme.colors.text,
     fontSize: 15,
     marginBottom: 6,
-    minHeight: 48,
+    minHeight: 68,
+    textAlignVertical: 'top',
   },
   noAddressBanner: {
     flexDirection: 'row',
@@ -1644,6 +1651,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     fontSize: 11,
     color: theme.colors.textDim,
     marginTop: 5,
+    marginBottom: 16,
     lineHeight: 15,
   },
 

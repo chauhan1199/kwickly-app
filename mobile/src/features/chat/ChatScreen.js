@@ -9,11 +9,11 @@ import {
   ActivityIndicator,
   Image,
   Alert,
-  Modal,
   Pressable,
   Keyboard,
   Dimensions
 } from 'react-native';
+import Modal from '../../components/ui/Modal';
 import { Text } from '../../components/ui/Text';
 import { TouchableOpacity } from '../../components/ui/Touchable';
 import { TextInput } from '../../components/ui/TextField';

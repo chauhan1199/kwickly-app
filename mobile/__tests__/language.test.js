@@ -135,12 +135,12 @@ describe('names, addresses and typed text', () => {
     t.text('I will pay 500 rupees');
     t.text('Please check order ORD-2026-1001');
     await settle();
-    expect(t.text('I will pay 500 rupees')).toContain('५००');
+    expect(t.text('I will pay 500 rupees')).toBe('I will pay 500 rupees');
     expect(t.text('Please check order ORD-2026-1001')).toContain('ORD-2026-1001');
     expect(t.byMachine('I will pay 500 rupees')).toBe(false);
   });
 
-  test('without a working translator the words are spelled, and nothing breaks', async () => {
+  test('without a working translator a typed sentence stays readable English, and nothing breaks', async () => {
     const run = jest.fn(async () => { throw new Error('offline'); });
     const t = build('gu', run);
     const redraw = () => t.text('Please come to the market', redraw);
@@ -148,8 +148,15 @@ describe('names, addresses and typed text', () => {
     await settle();
     await settle();
     expect(run).toHaveBeenCalledTimes(2);
-    expect(t.text('Please come to the market')).toMatch(/માર્કેટ/);
+    expect(t.text('Please come to the market')).toBe('Please come to the market');
   });
+});
+
+test('the terms, line by line, come from our own list', () => {
+  const t = createShown({ lang: 'gu', find: createTranslator('gu', gu), native: createNative(names, 'gu'), run: null });
+  const out = t.text('25 notes\n1. INFORMATION WE COLLECT\n• To improve application performance, usability, and customer support.').split('\n');
+  expect(out[1]).toMatch(/અમે કઈ માહિતી લઈએ છીએ/);
+  expect(out[2]).toMatch(/ઝડપ/);
 });
 
 describe('receipt in the chosen language', () => {

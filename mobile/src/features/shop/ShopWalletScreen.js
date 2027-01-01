@@ -4,7 +4,7 @@ import {
   View, 
   StyleSheet, 
   StatusBar, 
-  Modal, 
+  
   Alert, 
   KeyboardAvoidingView, 
   Platform,
@@ -13,6 +13,7 @@ import {
   AppState,
   RefreshControl
 } from 'react-native';
+import Modal from '../../components/ui/Modal';
 import { Text } from '../../components/ui/Text';
 import CountUp from '../../components/ui/CountUp';
 import { Stagger } from '../../components/ui/Reveal';
@@ -65,6 +66,7 @@ import {
 } from '../../utils/receiptGenerator';
 import { shopService } from '../../services/shopService';
 import { utrValidationError, isValidUtr } from '../../utils/upiValidation';
+import { planText } from '../../utils/storeStatus';
 import { walletService } from '../../services/walletService';
 import LinearGradient from 'react-native-linear-gradient';
 import UpiPaymentWaitingModal from '../../components/UpiPaymentWaitingModal';
@@ -101,6 +103,7 @@ const ShopWalletScreen = ({ navigation }) => {
   const [upiPaymentModalVisible, setUpiPaymentModalVisible] = useState(false);
   const [transactionModalVisible, setTransactionModalVisible] = useState(false);
   const [subscriptionModalVisible, setSubscriptionModalVisible] = useState(false);
+  const [shopPlan, setShopPlan] = useState(null);
   const [addAccountModalVisible, setAddAccountModalVisible] = useState(false);
 
   // UPI App Selection state
@@ -164,6 +167,8 @@ const ShopWalletScreen = ({ navigation }) => {
       if (upiRes?.data?.status === 'success' && upiRes.data.data?.upiId) {
         setAdminUpiConfig(upiRes.data.data);
       }
+
+      if (shopRes?.data?.data) setShopPlan(shopRes.data.data.subscription || {});
 
       if (settingsRes?.data?.status === 'success') {
         const cleanShopPlanName = (title, days) => {
@@ -783,13 +788,13 @@ const ShopWalletScreen = ({ navigation }) => {
           onPress={() => setSubscriptionModalVisible(true)}
           activeOpacity={0.85}
         >
-          <View style={styles.subBannerLeft}>
+          <View style={[styles.subBannerLeft, { flexShrink: 1 }]}>
             <View style={styles.subIconBox}>
               <Sparkles size={20} color="#F59E0B" />
             </View>
-            <View>
+            <View style={{ flexShrink: 1 }}>
               <Text style={styles.subBannerTitle}>Shop Subscription</Text>
-              <Text style={styles.subBannerSub}>Free trial active · Tap to manage plans</Text>
+              <Text style={styles.subBannerSub}>{planText(shopPlan)}</Text>
             </View>
           </View>
           <ChevronRight size={20} color={theme.colors.textDim} />
@@ -866,7 +871,7 @@ const ShopWalletScreen = ({ navigation }) => {
                 {t.type === 'credit' ? <ArrowDown size={18} color="#10B981" /> : <ArrowUp size={18} color="#EF4444" />}
               </View>
               <View style={styles.txInfo}>
-                <Text style={styles.txTitle} numberOfLines={1}>{t.title}</Text>
+                <Text style={styles.txTitle} numberOfLines={3}>{t.title}</Text>
                 <Text style={styles.txTime}>{t.time}</Text>
               </View>
               <View style={{ alignItems: 'flex-end' }}>
@@ -1936,7 +1941,6 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     fontWeight: '900',
     color: theme.colors.text,
     minWidth: 100,
-    textAlign: 'center',
   },
   presetChipsRow: {
     flexDirection: 'row',

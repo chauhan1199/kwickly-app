@@ -2,7 +2,6 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { 
   View, 
   StyleSheet, 
-  SafeAreaView, 
   FlatList, 
   StatusBar,
 } from 'react-native';
@@ -88,7 +87,7 @@ const CustomerShopOrdersScreen = ({ navigation }) => {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
       {/* Unified App Bar inside a purple gradient */}
       <LinearGradient
         colors={['#6C47FF', '#8B6FFF']}
@@ -138,7 +137,7 @@ const CustomerShopOrdersScreen = ({ navigation }) => {
           showsVerticalScrollIndicator={false}
         />
       )}
-    </SafeAreaView>
+    </View>
   );
 };
 

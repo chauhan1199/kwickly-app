@@ -3,7 +3,6 @@ import { formatStatus, formatMinutes } from '../../utils/helpers';
 import { 
   View, 
   StyleSheet, 
-  SafeAreaView, 
   ScrollView, 
   StatusBar, 
   ActivityIndicator, 
@@ -137,7 +136,7 @@ const ShopOrderDetailsScreen = ({ route, navigation }) => {
 
   if (!loading && !order) {
     return (
-      <SafeAreaView style={[styles.container, { justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
+      <View style={[styles.container, { justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
         <Text style={{ fontSize: 17, fontWeight: '800', color: theme.colors.text }}>Could not load this order</Text>
         <Text style={{ fontSize: 13, color: theme.colors.textDim, textAlign: 'center', marginTop: 6 }}>Check your internet connection and try again.</Text>
         <TouchableOpacity onPress={() => fetchOrder(true)} style={{ marginTop: 18, backgroundColor: theme.colors.primary, paddingHorizontal: 26, paddingVertical: 12, borderRadius: 12 }}>
@@ -146,15 +145,15 @@ const ShopOrderDetailsScreen = ({ route, navigation }) => {
         <TouchableOpacity onPress={() => navigation.goBack()} style={{ marginTop: 14, padding: 6 }}>
           <Text style={{ color: theme.colors.primary, fontWeight: '700' }}>Go back</Text>
         </TouchableOpacity>
-      </SafeAreaView>
+      </View>
     );
   }
 
   if (loading || !order) {
     return (
-      <SafeAreaView style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
+      <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
         <ActivityIndicator size="large" color={theme.colors.primary} />
-      </SafeAreaView>
+      </View>
     );
   }
 
@@ -235,7 +234,7 @@ const ShopOrderDetailsScreen = ({ route, navigation }) => {
   });
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#6C47FF" />
       
       {/* App Bar - Themed */}
@@ -440,7 +439,7 @@ const ShopOrderDetailsScreen = ({ route, navigation }) => {
                 <View style={styles.qtyBox}>
                   <Text style={styles.qtyText}>{item.qty}x</Text>
                 </View>
-                <Text style={styles.itemName} numberOfLines={1}>{item.name}</Text>
+                <Text style={styles.itemName} numberOfLines={2}>{item.name}</Text>
                 <Text style={styles.itemPrice}>₹{item.price * item.qty}</Text>
               </View>
             ))}
@@ -558,7 +557,7 @@ const ShopOrderDetailsScreen = ({ route, navigation }) => {
 
         <View style={{ height: 40 }} />
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 };
 

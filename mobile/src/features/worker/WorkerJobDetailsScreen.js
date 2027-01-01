@@ -3,15 +3,14 @@ import {
   ScrollView, 
   View, 
   StyleSheet, 
-  SafeAreaView, 
   StatusBar,
   Alert,
   Image,
-  Modal,
   Platform
 } from 'react-native';
+import Modal from '../../components/ui/Modal';
 import { Text } from '../../components/ui/Text';
-import { formatMinutes } from '../../utils/helpers';
+import { formatMinutes, slotName } from '../../utils/helpers';
 import { TouchableOpacity } from '../../components/ui/Touchable';
 import { TextInput } from '../../components/ui/TextField';
 import MapWebView from '../../components/map/MapWebView';
@@ -142,7 +141,7 @@ const WorkerJobDetailsScreen = ({ route, navigation }) => {
             wLat = newLat;
             wLng = newLng;
             workerMarker.setLatLng([wLat, wLng]);
-            workerMarker.setPopupContent("<b>Your Location</b> (Drag to adjust)");
+            workerMarker.setPopupContent(${toJs(`<b>${tr('Your Location (Drag to adjust)')}</b>`)});
             routeLine.setLatLngs([[wLat, wLng], [lat, lng]]);
             map.fitBounds(L.latLngBounds([[lat, lng], [wLat, wLng]]), { padding: [40, 40], maxZoom: 16 });
             window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'location_update', lat: wLat, lng: wLng }));
@@ -208,7 +207,7 @@ const WorkerJobDetailsScreen = ({ route, navigation }) => {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
       <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} backgroundColor={theme.colors.background} />
       
       <AppBar
@@ -241,7 +240,7 @@ const WorkerJobDetailsScreen = ({ route, navigation }) => {
           </View>
           <View style={styles.schedulePill}>
             <Clock size={14} color="#6C47FF" style={{ marginRight: 6 }} />
-            <Text style={styles.schedulePillText}>{job?.timeSlot || 'Urgent / ASAP'}</Text>
+            <Text style={styles.schedulePillText}>{slotName(job?.timeSlot)}</Text>
           </View>
           <View style={[styles.schedulePill, { backgroundColor: 'rgba(16, 185, 129, 0.12)' }]}>
             <Receipt size={14} color="#10B981" style={{ marginRight: 6 }} />
@@ -366,7 +365,7 @@ const WorkerJobDetailsScreen = ({ route, navigation }) => {
           </TouchableOpacity>
         </View>
 
-        <View style={{ height: 60 }} />
+        <View style={{ height: 8 }} />
       </ScrollView>
 
       {/* Photo Preview Modal */}
@@ -380,7 +379,7 @@ const WorkerJobDetailsScreen = ({ route, navigation }) => {
           )}
         </View>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 };
 

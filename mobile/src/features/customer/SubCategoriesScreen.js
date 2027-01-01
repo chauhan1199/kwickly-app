@@ -5,13 +5,13 @@ import {
   ScrollView,
   Dimensions,
   Image,
-  Modal,
   Alert,
   ActivityIndicator,
   RefreshControl,
   DeviceEventEmitter,
   KeyboardAvoidingView,
 } from 'react-native';
+import Modal from '../../components/ui/Modal';
 import { Text } from '../../components/ui/Text';
 import { matchesSearch } from '../../i18n';
 import { TouchableOpacity } from '../../components/ui/Touchable';

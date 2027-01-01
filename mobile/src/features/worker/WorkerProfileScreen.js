@@ -3,9 +3,8 @@ import {
   ScrollView, 
   View, 
   StyleSheet, 
-  SafeAreaView, 
   StatusBar, 
-  Modal, 
+  
   Alert, 
   ActivityIndicator, 
   Image, 
@@ -14,6 +13,7 @@ import {
   Dimensions,
   KeyboardAvoidingView
 } from 'react-native';
+import Modal from '../../components/ui/Modal';
 import { Text } from '../../components/ui/Text';
 import { LanguageRow } from '../../components/LanguageSwitch';
 import { Stagger } from '../../components/ui/Reveal';
@@ -73,6 +73,7 @@ const WorkerProfileScreen = ({ navigation }) => {
   const styles = createStyles(theme, isDarkMode);
 
   const [profile, setProfile] = useState(null);
+  const [headerGone, setHeaderGone] = useState(false); // the header scrolls away: keep the clock readable
 
   const primaryAddress = user?.addresses?.find(a => a.isPrimary) || user?.addresses?.[0];
   const displayLocation = primaryAddress 
@@ -620,9 +621,14 @@ const WorkerProfileScreen = ({ navigation }) => {
   const hasBank = !!profile?.wallet?.bankDetails?.accountNumber || !!profile?.wallet?.upiId;
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#6C47FF" />
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 16 }}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: 16 }}
+        scrollEventThrottle={32}
+        onScroll={(e) => setHeaderGone(e.nativeEvent.contentOffset.y > 90)}
+      >
         <Stagger>
         
         {/* Top Gradient Profile Header */}
@@ -682,7 +688,7 @@ const WorkerProfileScreen = ({ navigation }) => {
                 onPress={() => setActiveModal('editProfile')}
                 activeOpacity={0.85}
               >
-                <Text style={[styles.profileNameNew, { flexShrink: 1 }]} numberOfLines={1}>{displayName}</Text>
+                <Text style={[styles.profileNameNew, { flexShrink: 1 }]} numberOfLines={2}>{displayName}</Text>
                 <View style={styles.editPencilBadge}>
                   <Edit2 size={10} color="#FFFFFF" />
                 </View>
@@ -871,6 +877,7 @@ const WorkerProfileScreen = ({ navigation }) => {
         </View>
         </Stagger>
       </ScrollView>
+      {headerGone && <View style={[styles.statusStrip, { height: safeTop }]} />}
 
       {/* ═══════════════════════════════════════════
           MODAL 0: EDIT PERSONAL PROFILE (NAME, EMAIL, CITY)
@@ -1514,7 +1521,7 @@ const WorkerProfileScreen = ({ navigation }) => {
       ═══════════════════════════════════════════ */}
       <Modal visible={!!previewImageModal} transparent animationType="fade" onRequestClose={() => setPreviewImageModal(null)}>
         <View style={styles.imageViewerOverlay}>
-          <SafeAreaView style={{ flex: 1 }}>
+          <View style={{ flex: 1, paddingTop: insets.top, paddingBottom: insets.bottom }}>
             <View style={styles.imageViewerHeader}>
               <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 16 }}>Document Preview</Text>
               <TouchableOpacity onPress={() => setPreviewImageModal(null)} style={styles.imageViewerClose}>
@@ -1530,11 +1537,11 @@ const WorkerProfileScreen = ({ navigation }) => {
                 />
               )}
             </View>
-          </SafeAreaView>
+          </View>
         </View>
       </Modal>
 
-    </SafeAreaView>
+    </View>
   );
 };
 
@@ -2297,6 +2304,13 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   imageViewerOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.95)',
+  },
+  statusStrip: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: '#5830E0',
   },
   imageViewerHeader: {
     flexDirection: 'row',

@@ -78,6 +78,7 @@ max-length-factor: 2.0
 function model(base, lang) {
   if (!models.has(lang)) {
     models.set(lang, Promise.all(['model', 'lex', 'vocab'].map((x) => unpack(`${base}${lang}-${x}.bin`))).then(([m, l, v]) => {
+      self.postMessage({ starting: true }); // the files are here, now it takes the memory
       const vocabs = new Module.AlignedMemoryList();
       vocabs.push_back(memory(v, 64));
       return new Module.TranslationModel(CONFIG, memory(m, 256), memory(l, 64), vocabs, null);

@@ -6,14 +6,15 @@ import {
   Platform,
   StatusBar,
   ScrollView,
-  Modal,
   ActivityIndicator,
   Keyboard
 } from 'react-native';
+import Modal from '../../components/ui/Modal';
 import { Text } from '../../components/ui/Text';
 import { TouchableOpacity } from '../../components/ui/Touchable';
 import { TextInput } from '../../components/ui/TextField';
 import LinearGradient from 'react-native-linear-gradient';
+import { AuthBackdrop, ON_PURPLE } from '../../components/AuthBackdrop';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import CustomAlert from '../../components/ui/CustomAlert';
 import { useTheme } from '../../context/ThemeContext';
@@ -129,12 +130,8 @@ const ForgotPasswordScreen = ({ navigation, route }) => {
   const styles = createStyles(theme, isDarkMode, headerTopPad, dynamicBottomPad);
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      <StatusBar
-        barStyle={isDarkMode ? 'light-content' : 'dark-content'}
-        backgroundColor={theme.colors.background}
-        translucent={false}
-      />
+    <View style={styles.container}>
+      <AuthBackdrop />
       
       <View style={styles.header}>
         <View style={styles.headerTop}>
@@ -143,7 +140,7 @@ const ForgotPasswordScreen = ({ navigation, route }) => {
             style={styles.backBtn} 
             activeOpacity={0.7}
           >
-            <ChevronLeft size={22} color={theme.colors.text} />
+            <ChevronLeft size={22} color={ON_PURPLE.text} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Reset MPIN</Text>
           <View style={styles.headerRight}>
@@ -362,8 +359,6 @@ const createStyles = (theme, isDarkMode, headerTopPad, bottomPad = 32) => StyleS
     paddingHorizontal: 16,
     paddingTop: headerTopPad,
     paddingBottom: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: isDarkMode ? '#1E293B' : '#EDF2F7',
   },
   headerTop: {
     flexDirection: 'row',
@@ -375,34 +370,31 @@ const createStyles = (theme, isDarkMode, headerTopPad, bottomPad = 32) => StyleS
     width: 36,
     height: 36,
     borderRadius: 11,
-    backgroundColor: isDarkMode ? '#131B2E' : '#F1F4F9',
-    borderWidth: 1,
-    borderColor: isDarkMode ? '#1E293B' : '#E2E8F0',
+    backgroundColor: ON_PURPLE.pill,
     justifyContent: 'center',
     alignItems: 'center',
   },
   headerTitle: {
     fontSize: 17,
     fontWeight: '800',
-    color: theme.colors.text,
+    color: ON_PURPLE.text,
   },
   headerRight: {
     width: 40,
     height: 40,
-    borderRadius: 12,
-    backgroundColor: '#0F172A',
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#1E293B',
   },
   scrollContent: {
     flexGrow: 1,
     paddingBottom: bottomPad,
   },
   body: {
+    margin: 16,
     padding: 20,
-    width: '100%',
+    borderRadius: 22,
+    backgroundColor: isDarkMode ? '#131B2E' : '#FFFFFF',
+    maxWidth: 480,
   },
   titleContainer: {
     marginBottom: 24,

@@ -128,7 +128,6 @@
 "Job Completed Successfully":"કામ પૂરું થઈ ગયું",
 "Delete":"કાઢી નાખો",
 "Shop Details":"દુકાનની વિગત",
-"Out for Delivery":"ડિલિવરી માટે નીકળ્યો",
 "Order Details":"ઑર્ડરની વિગત",
 "No shops found":"કોઈ દુકાન મળી નહીં",
 "Enter amount":"રકમ નાખો",
@@ -3737,5 +3736,7 @@
 "BROADCASTING":"વર્કર શોધી રહ્યા છીએ",
 "QUOTES_RECEIVED":"ક્વોટેશન મળ્યાં",
 "ALLOCATED":"વર્કર નક્કી થયો",
-"IN_PROGRESS":"કામ ચાલુ છે"
+"IN_PROGRESS":"કામ ચાલુ છે",
+"Kwickly Technologies Private Limited":"Kwickly ટેકનોલોજીઝ પ્રાઇવેટ લિમિટેડ",
+"Out for delivery":"ડિલિવરી માટે નીકળ્યો"
 }

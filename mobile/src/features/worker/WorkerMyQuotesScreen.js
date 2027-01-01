@@ -141,12 +141,12 @@ const WorkerMyQuotesScreen = ({ navigation }) => {
           <View style={styles.quoteLeft}>
             <View style={styles.categoryBadge}>
               <Briefcase size={13} color="#6C47FF" style={{ marginRight: 4 }} />
-              <Text style={styles.categoryText} numberOfLines={1}>{item.jobId?.category || 'Service'}</Text>
+              <Text style={styles.categoryText} numberOfLines={2}>{item.jobId?.category || 'Service'}</Text>
             </View>
             <Text style={styles.customerName}>{item.jobId?.customerId?.name || 'Customer'}</Text>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <MapPin size={12} color={isDarkMode ? '#94A3B8' : '#64748B'} style={{ marginRight: 4 }} />
-              <Text style={styles.addressText} numberOfLines={1}>
+              <Text style={styles.addressText} numberOfLines={3}>
                 {getAddressText()}
               </Text>
             </View>
@@ -210,25 +210,25 @@ const WorkerMyQuotesScreen = ({ navigation }) => {
                 {/* Total */}
                 <View style={[styles.statBox, { borderColor: isDarkMode ? '#334155' : '#EEF2F6' }]}>
                   <Text style={[styles.statNum, { color: '#6C47FF' }]}>{stats.total}</Text>
-                  <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit>Total</Text>
+                  <Text style={styles.statLabel} numberOfLines={2}>Total</Text>
                 </View>
 
                 {/* Pending */}
                 <View style={[styles.statBox, { borderColor: isDarkMode ? '#334155' : '#EEF2F6' }]}>
                   <Text style={[styles.statNum, { color: '#F59E0B' }]}>{stats.pending}</Text>
-                  <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit>Pending</Text>
+                  <Text style={styles.statLabel} numberOfLines={2}>Pending</Text>
                 </View>
 
                 {/* Accepted */}
                 <View style={[styles.statBox, { borderColor: isDarkMode ? '#334155' : '#EEF2F6' }]}>
                   <Text style={[styles.statNum, { color: '#10B981' }]}>{stats.accepted}</Text>
-                  <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit>Accepted</Text>
+                  <Text style={styles.statLabel} numberOfLines={2}>Accepted</Text>
                 </View>
 
                 {/* Rejected */}
                 <View style={[styles.statBox, { borderColor: isDarkMode ? '#334155' : '#EEF2F6' }]}>
                   <Text style={[styles.statNum, { color: '#EF4444' }]}>{stats.rejected}</Text>
-                  <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit>Rejected</Text>
+                  <Text style={styles.statLabel} numberOfLines={2}>Rejected</Text>
                 </View>
               </View>
 

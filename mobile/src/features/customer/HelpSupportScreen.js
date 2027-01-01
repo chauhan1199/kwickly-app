@@ -173,7 +173,7 @@ const HelpSupportScreen = ({ navigation }) => {
         </TouchableOpacity>
 
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, gap: 8 }}>
-          <Text style={[styles.sectionTitle, { flex: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+          <Text style={[styles.sectionTitle, { flex: 1 }]} numberOfLines={2}>
             Frequently Asked Questions
           </Text>
           <View style={{ backgroundColor: theme.colors.primary + '18', paddingHorizontal: 9, paddingVertical: 4, borderRadius: 12, flexShrink: 0 }}>

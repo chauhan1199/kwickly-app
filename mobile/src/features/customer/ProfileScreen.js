@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { 
+  Alert, 
   View, 
   StyleSheet, 
-  SafeAreaView, 
   ScrollView, 
   StatusBar,
   Image,
@@ -40,6 +40,12 @@ const ProfileScreen = ({ navigation }) => {
       .catch(() => {});
     return () => { active = false; };
   }, []);
+
+  // Asked first, as in the worker and shop profile
+  const confirmSignOut = () => Alert.alert('Log Out', 'Are you sure you want to log out?', [
+    { text: 'Cancel', style: 'cancel' },
+    { text: 'Log Out', style: 'destructive', onPress: signOut },
+  ]);
 
   const memberYears = user?.createdAt ? Math.floor((Date.now() - new Date(user.createdAt).getTime()) / (365 * 24 * 60 * 60 * 1000)) : 0;
   let pmCount = 0;
@@ -207,7 +213,7 @@ const ProfileScreen = ({ navigation }) => {
           ))}
         </View>
         
-        <TouchableOpacity style={[styles.menuContainer, { marginTop: -8 }]} onPress={signOut}>
+        <TouchableOpacity style={[styles.menuContainer, { marginTop: -8 }]} onPress={confirmSignOut}>
           <View style={styles.menuItem}>
             <View style={styles.menuRow}>
               <View style={[styles.menuIconBox, { backgroundColor: '#ef44441A' }]}>

@@ -10,7 +10,7 @@ import { useSyncExternalStore } from 'react'
 import { createTranslator } from './engine'
 import { createNative } from './native'
 import { createShown, westernDigits } from './shown'
-import { canTranslate, translate as runTranslator } from './translator'
+import { canTranslate, stop as stopTranslator, translate as runTranslator } from './translator'
 
 export const LANGUAGES = [
   { id: 'en', name: 'English', short: 'EN' },
@@ -120,6 +120,7 @@ const apply = async (lang) => {
   const [words, names] = WORDS[lang] ? (await Promise.all([WORDS[lang](), import('./words.json')])).map((x) => x.default) : []
   observer.disconnect()
   shown?.stop()
+  stopTranslator() // the old language's translator: only one may be in memory
   native = words ? createNative(names, lang) : null
   shown = words ? createShown({
     lang, native, find: createTranslator(lang, words), run: canTranslate ? (list) => runTranslator(lang, list) : null,

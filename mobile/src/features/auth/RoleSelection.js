@@ -4,19 +4,19 @@ import {
   StyleSheet,
   Dimensions,
   useWindowDimensions,
-  Image,
   StatusBar,
   ScrollView,
   Platform,
   ActivityIndicator,
-  Modal,
   Keyboard,
   KeyboardAvoidingView,
 } from 'react-native';
+import Modal from '../../components/ui/Modal';
 import { Text } from '../../components/ui/Text';
 import { TouchableOpacity } from '../../components/ui/Touchable';
 import { TextInput } from '../../components/ui/TextField';
 import LinearGradient from 'react-native-linear-gradient';
+import { AuthBackdrop, AuthPerson, ON_PURPLE } from '../../components/AuthBackdrop';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import CustomAlert from '../../components/ui/CustomAlert';
 import { useTheme } from '../../context/ThemeContext';
@@ -28,8 +28,6 @@ import {
   Wrench,
   Store,
   CheckCircle2,
-  MessageSquare,
-  Smartphone,
   ShieldCheck,
   X,
   Check,
@@ -62,7 +60,6 @@ const RoleSelection = ({ navigation, route }) => {
   const [selectedRole, setSelectedRole] = useState(route?.params?.role || 'CUSTOMER');
   const [phoneNumber, setPhoneNumber] = useState(route?.params?.prefillPhone || '');
   const [fullName, setFullName] = useState('');
-  const [otpMethod, setOtpMethod] = useState('SMS');
   const [focusedInput, setFocusedInput] = useState(null);
   const [loading, setLoading] = useState(false);
   const [alertConfig, setAlertConfig] = useState({ visible: false, title: '', message: '', type: 'error', onConfirm: null });
@@ -146,13 +143,12 @@ const RoleSelection = ({ navigation, route }) => {
       await api.post('/auth/send-otp', {
         phone: phoneNumber,
         role: selectedRole,
-        method: otpMethod,
+        method: 'SMS',
       });
 
       navigation.navigate('OTPVerify', {
         phone: phoneNumber,
         role: selectedRole,
-        otpMethod,
         fullName: fullName.trim(),
       });
     } catch (error) {
@@ -177,30 +173,7 @@ const RoleSelection = ({ navigation, route }) => {
 
   return (
     <View style={[styles.root, { backgroundColor: isDarkMode ? '#0B0F19' : '#F8F9FD' }]}>
-      <StatusBar
-        barStyle={isDarkMode ? 'light-content' : 'dark-content'}
-        backgroundColor="transparent"
-        translucent
-      />
-
-      {/* Ambient Gradient Canvas (Identical to HomeScreen) */}
-      <LinearGradient
-        colors={
-          isDarkMode
-            ? ['#0B0F19', '#111827', '#0B0F19']
-            : ['#FFFFFF', '#F6F8FC', '#EEF2FF', '#FFFFFF']
-        }
-        locations={[0, 0.3, 0.7, 1]}
-        style={StyleSheet.absoluteFill}
-      />
-
-      {/* Ambient Glowing Orbs */}
-      <View pointerEvents="none" style={styles.bgOrbTopLeft}>
-        <LinearGradient colors={['#8B5CF6', '#6C47FF']} style={StyleSheet.absoluteFill} />
-      </View>
-      <View pointerEvents="none" style={styles.bgOrbBottomRight}>
-        <LinearGradient colors={['#3B82F6', '#6C47FF']} style={StyleSheet.absoluteFill} />
-      </View>
+      <AuthBackdrop />
 
       <KeyboardAvoidingView
         style={{ flex: 1 }}
@@ -224,29 +197,16 @@ const RoleSelection = ({ navigation, route }) => {
         >
           <View style={styles.topSection}>
             {/* Top Header Row with Left Headline & Right 3D Art */}
-            <View style={[styles.headerLayoutRow, isSmallScreen && { marginBottom: 3 }, isTallScreen && { marginBottom: 12 }]}>
+            <View style={styles.headerLayoutRow}>
               <View style={styles.headerTextCol}>
-                <Text style={styles.scriptBadge}>Join Our Growing Community</Text>
-                <Text style={[styles.title, { color: textMain }, isSmallScreen && { fontSize: 18 }, isTallScreen && { fontSize: 22 }]}>
-                  Create <Text style={{ color: '#6C47FF' }}>Your Account</Text>
+                <Text style={[styles.title, isSmallScreen && { fontSize: 20, lineHeight: 24 }, isTallScreen && { fontSize: 28, lineHeight: 33 }]}>
+                  Create Your Account
                 </Text>
-                <Text style={[styles.subtitle, { color: textSub }, isSmallScreen && { fontSize: 10 }, isTallScreen && { fontSize: 12, marginTop: 3 }]}>
+                <Text style={[styles.subtitle, isSmallScreen && { fontSize: 11 }, isTallScreen && { fontSize: 13, marginTop: 4, lineHeight: 18 }]}>
                   Take the next step. A few details and you're all set!
                 </Text>
               </View>
-              <Image
-                source={
-                  isDarkMode
-                    ? require('../../assets/images/hero_create_account_dark.png')
-                    : require('../../assets/images/hero_create_account.png')
-                }
-                style={[
-                  styles.headerHeroImg,
-                  isSmallScreen && { width: 75, height: 50 },
-                  isTallScreen && { width: 115, height: 75 },
-                ]}
-                resizeMode="contain"
-              />
+              <AuthPerson who="beautician" width={isSmallScreen ? 92 : (isTallScreen ? 154 : 116)} height={isSmallScreen ? 72 : (isTallScreen ? 126 : 92)} />
             </View>
 
             {/* Floating Form Card */}
@@ -288,7 +248,7 @@ const RoleSelection = ({ navigation, route }) => {
                         <Text style={[styles.roleCardLabel, { color: active ? PURPLE : textMain, fontSize: isSmallScreen ? 11 : 12.5 }]}>
                           {r.label}
                         </Text>
-                        <Text style={[styles.roleCardSub, { color: textSub, fontSize: isSmallScreen ? 10 : 10.5 }]} numberOfLines={1}>
+                        <Text style={[styles.roleCardSub, { color: textSub, fontSize: isSmallScreen ? 10 : 10.5 }]} numberOfLines={2}>
                           {r.sub}
                         </Text>
                       </TouchableOpacity>
@@ -376,65 +336,6 @@ const RoleSelection = ({ navigation, route }) => {
                   ) : null}
                 </TouchableOpacity>
 
-                {/* OTP Delivery Method Selection */}
-                <Text style={[styles.fieldLabel, { color: textSub, marginTop: isSmallScreen ? 4 : 8, fontSize: isSmallScreen ? 10 : 10.5, marginBottom: isSmallScreen ? 3 : 6 }]}>Receive OTP Via</Text>
-                <View style={styles.methodRow}>
-                  <TouchableOpacity
-                    style={[
-                      styles.methodCard,
-                      isSmallScreen && { paddingVertical: 4, paddingHorizontal: 6 },
-                      {
-                        backgroundColor: otpMethod === 'SMS' ? (isDarkMode ? '#1E1B4B' : '#F5F3FF') : inputBg,
-                        borderColor: otpMethod === 'SMS' ? PURPLE : inputBorder,
-                      },
-                    ]}
-                    onPress={() => setOtpMethod('SMS')}
-                    activeOpacity={0.8}
-                  >
-                    <View style={[styles.methodIconBox, isSmallScreen && { width: 22, height: 22 }, { backgroundColor: PURPLE }]}>
-                      <MessageSquare size={isSmallScreen ? 12 : 14} color="#FFF" />
-                    </View>
-                    <View style={styles.methodTextBox}>
-                      <Text style={[styles.methodTitle, { color: textMain, fontSize: isSmallScreen ? 11 : 12.5 }]} numberOfLines={1}>SMS</Text>
-                      <Text style={[styles.methodSub, { color: textSub, fontSize: isSmallScreen ? 10 : 10.5 }]} numberOfLines={1}>Quick SMS</Text>
-                    </View>
-                    <View style={[styles.checkCircle, isSmallScreen && { width: 14, height: 14 }, { backgroundColor: otpMethod === 'SMS' ? PURPLE : 'transparent', borderColor: otpMethod === 'SMS' ? PURPLE : inputBorder }]}>
-                      {otpMethod === 'SMS' && <Check size={8} color="#FFF" strokeWidth={3} />}
-                    </View>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={[
-                      styles.methodCard,
-                      isSmallScreen && { paddingVertical: 4, paddingHorizontal: 6 },
-                      {
-                        backgroundColor: otpMethod === 'WHATSAPP' ? (isDarkMode ? 'rgba(16, 185, 129, 0.12)' : '#F0FDF4') : inputBg,
-                        borderColor: otpMethod === 'WHATSAPP' ? '#10B981' : inputBorder,
-                      },
-                    ]}
-                    onPress={() => setOtpMethod('WHATSAPP')}
-                    activeOpacity={0.8}
-                  >
-                    <View style={[styles.methodIconBox, isSmallScreen && { width: 22, height: 22 }, { backgroundColor: '#10B981' }]}>
-                      <Smartphone size={isSmallScreen ? 12 : 14} color="#FFF" />
-                    </View>
-                    <View style={styles.methodTextBox}>
-                      <Text 
-                        style={[styles.methodTitle, { color: textMain, fontSize: isSmallScreen ? 11 : 12.5 }]} 
-                        numberOfLines={1}
-                        adjustsFontSizeToFit={true}
-                        minimumFontScale={0.85}
-                      >
-                        WhatsApp
-                      </Text>
-                      <Text style={[styles.methodSub, { color: textSub, fontSize: isSmallScreen ? 10 : 10.5 }]} numberOfLines={1}>Instant</Text>
-                    </View>
-                    <View style={[styles.radioCircle, isSmallScreen && { width: 14, height: 14 }, { borderColor: otpMethod === 'WHATSAPP' ? '#10B981' : inputBorder }]}>
-                      {otpMethod === 'WHATSAPP' && <View style={[styles.radioDot, isSmallScreen && { width: 7, height: 7, borderRadius: 3.5 }, { backgroundColor: '#10B981' }]} />}
-                    </View>
-                  </TouchableOpacity>
-                </View>
-
                 {/* Terms of Service & Privacy Policy Checkbox */}
                 <TouchableOpacity
                   style={[styles.termsRow, isSmallScreen && { marginTop: 4 }]}
@@ -514,7 +415,7 @@ const RoleSelection = ({ navigation, route }) => {
                     </View>
                     <View style={styles.trustTextCol}>
                       <Text style={[styles.trustTitle, { color: textMain, fontSize: isSmallScreen ? 10 : 10.5 }]} numberOfLines={1}>Secure</Text>
-                      <Text style={[styles.trustSub, { color: textSub, fontSize: isSmallScreen ? 10 : 10.5 }]} numberOfLines={1}>OTP login</Text>
+                      <Text style={[styles.trustSub, { color: textSub, fontSize: isSmallScreen ? 10 : 10.5 }]} numberOfLines={2}>OTP login</Text>
                     </View>
                   </View>
 
@@ -578,6 +479,7 @@ const RoleSelection = ({ navigation, route }) => {
         onRequestClose={() => setLegalModalVisible(false)}
       >
         <View style={{ flex: 1, backgroundColor: isDarkMode ? '#0B0F19' : '#FFFFFF', paddingTop: insets.top }}>
+          <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
           <View style={[styles.modalHeader, { borderBottomColor: inputBorder }]}>
             <Text style={[styles.modalTitle, { color: textMain }]}>{legalModalTitle}</Text>
             <TouchableOpacity onPress={() => setLegalModalVisible(false)} style={{ padding: 8 }}>
@@ -598,26 +500,6 @@ const RoleSelection = ({ navigation, route }) => {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    overflow: 'hidden',
-  },
-  bgOrbTopLeft: {
-    position: 'absolute',
-    top: -50,
-    left: -50,
-    width: 240,
-    height: 240,
-    borderRadius: 120,
-    opacity: 0.14,
-    overflow: 'hidden',
-  },
-  bgOrbBottomRight: {
-    position: 'absolute',
-    bottom: 80,
-    right: -70,
-    width: 260,
-    height: 260,
-    borderRadius: 130,
-    opacity: 0.12,
     overflow: 'hidden',
   },
   scrollContent: {
@@ -649,32 +531,23 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 6,
   },
   headerTextCol: {
     flex: 1,
     paddingRight: 6,
-  },
-  scriptBadge: {
-    fontSize: 11.5,
-    fontWeight: '800',
-    color: '#6C47FF',
-    fontStyle: 'italic',
-    transform: [{ rotate: '-4deg' }],
-    marginBottom: 1,
-  },
-  headerHeroImg: {
-    width: 90,
-    height: 60,
+    paddingBottom: 10,
   },
   title: {
-    fontSize: 20,
+    color: ON_PURPLE.text,
+    fontSize: 24,
+    lineHeight: 29,
     fontWeight: '900',
     letterSpacing: -0.4,
     textAlign: 'left',
   },
   subtitle: {
-    fontSize: 11,
+    color: ON_PURPLE.dim,
+    fontSize: 12,
     fontWeight: '500',
     textAlign: 'left',
     marginTop: 1,
@@ -772,65 +645,6 @@ const styles = StyleSheet.create({
     width: 1,
     height: 18,
     marginRight: 4,
-  },
-  methodRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  methodCard: {
-    flex: 1,
-    minHeight: 44,
-    borderRadius: 10,
-    borderWidth: 1.5,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 6,
-    paddingVertical: 4,
-  },
-  methodIconBox: {
-    width: 24,
-    height: 24,
-    borderRadius: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  methodTextBox: {
-    flex: 1,
-    marginLeft: 6,
-    marginRight: 4,
-    minWidth: 0,
-    justifyContent: 'center',
-  },
-  methodTitle: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  methodSub: {
-    fontSize: 10,
-    fontWeight: '500',
-    marginTop: 1,
-  },
-  checkCircle: {
-    width: 15,
-    height: 15,
-    borderRadius: 8,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  radioCircle: {
-    width: 15,
-    height: 15,
-    borderRadius: 8,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  radioDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
   },
   termsRow: {
     flexDirection: 'row',

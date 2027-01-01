@@ -22,6 +22,7 @@ import { useNotifications } from '../../context/NotificationContext';
 import { shopService } from '../../services/shopService';
 import useSocket from '../../hooks/useSocket';
 import { getImageUrl, formatStatus, countOf } from '../../utils/helpers';
+import { showStoreStatusError } from '../../utils/storeStatus';
 import LinearGradient from 'react-native-linear-gradient';
 import {
   Store,
@@ -160,9 +161,9 @@ const ShopDashboardScreen = ({ navigation }) => {
     setShopInfo(prev => ({ ...prev, isOnline: nextState }));
     try {
       await shopService.updateMyShop({ isOnline: nextState });
-    } catch {
+    } catch (e) {
       setShopInfo(prev => ({ ...prev, isOnline: !nextState }));
-      Alert.alert('Error', 'Failed to update store visibility');
+      showStoreStatusError(e, navigation);
     }
   };
 
@@ -262,7 +263,7 @@ const ShopDashboardScreen = ({ navigation }) => {
               )}
             </View>
             <View style={{ flex: 1, justifyContent: 'center' }}>
-              <Text style={s.appBarTitle} numberOfLines={1}>{shopInfo.name || 'My Shop'}</Text>
+              <Text style={s.appBarTitle} numberOfLines={3}>{shopInfo.name || 'My Shop'}</Text>
               <View style={s.liveStatusRow}>
                 <View style={[s.liveDot, { backgroundColor: shopInfo.isOnline ? '#10B981' : '#E2E8F0' }]} />
                 <Text style={[s.liveStatusText, { color: shopInfo.isOnline ? '#A7F3D0' : 'rgba(255,255,255,0.75)' }]}>
@@ -480,7 +481,9 @@ const ShopDashboardScreen = ({ navigation }) => {
                     </View>
                     <Text style={s.emptyOrdersTitle}>No pending orders right now</Text>
                     <Text style={s.emptyOrdersText}>
-                      Store is active! New customer orders will automatically ring and show up here.
+                      {shopInfo.isOnline
+                        ? 'Store is active! New customer orders will automatically ring and show up here.'
+                        : 'Your store is offline. Turn it online to receive orders.'}
                     </Text>
                   </View>
                 ) : (
@@ -495,7 +498,7 @@ const ShopDashboardScreen = ({ navigation }) => {
                         <IsoIcon name="parcel" size={28} />
                       </View>
                       <View style={{ flex: 1, marginLeft: 12 }}>
-                        <Text style={s.orderId} numberOfLines={1}>{order.id}</Text>
+                        <Text style={s.orderId} numberOfLines={2}>{order.id}</Text>
                         <Text style={s.orderMeta}>{order.customer} · {countOf(order.items, 'item')} · ₹{order.total}</Text>
                       </View>
                       <View style={[s.statusPill, { backgroundColor: order.bg }]}>

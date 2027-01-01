@@ -13,6 +13,7 @@ import { TouchableOpacity } from '../../components/ui/Touchable';
 import { SkeletonList } from '../../components/ui/Skeleton';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
+import { slotName } from '../../utils/helpers';
 import { jobService } from '../../services/jobService';
 import { getRealRating } from '../../utils/geo';
 import { shareJobReceiptPdf } from '../../utils/receiptGenerator';
@@ -212,7 +213,7 @@ const PastJobDetailsScreen = ({ route, navigation }) => {
 
             <View style={{ flex: 1, marginLeft: 12 }}>
               <Text style={styles.cardTitle}>{categoryName} · {subcategoryName}</Text>
-              <Text style={styles.cardSub}>Scheduled: {dateStr} • {jobData.timeSlot || 'Urgent'}</Text>
+              <Text style={styles.cardSub}>Scheduled: {dateStr} • {slotName(jobData.timeSlot)}</Text>
             </View>
 
             <View style={[
@@ -285,7 +286,7 @@ const PastJobDetailsScreen = ({ route, navigation }) => {
             <Calendar size={16} color="#6C47FF" style={{ marginTop: 2 }} />
             <View style={{ flex: 1, marginLeft: 10 }}>
               <Text style={styles.detailLabel}>Scheduled Date & Time Slot</Text>
-              <Text style={styles.detailValue}>{dateStr} ({jobData.timeSlot || 'Urgent / ASAP'})</Text>
+              <Text style={styles.detailValue}>{dateStr} ({slotName(jobData.timeSlot)})</Text>
             </View>
           </View>
 

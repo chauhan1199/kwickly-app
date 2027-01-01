@@ -3,7 +3,6 @@ import {
   ScrollView,
   View,
   StyleSheet,
-  SafeAreaView,
   StatusBar,
   Linking,
   Platform,
@@ -144,7 +143,7 @@ const WorkerNavigateJobScreen = ({ route, navigation }) => {
   useEffect(() => { pushWorkerToMap(); }, [pushWorkerToMap]);
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
       <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} backgroundColor={theme.colors.background} />
       
       <View style={styles.appBar}>
@@ -185,7 +184,7 @@ const WorkerNavigateJobScreen = ({ route, navigation }) => {
           </View>
           <View style={styles.customerInfo}>
             <Text style={styles.customerName} numberOfLines={2}>{job?.customerId?.name || 'Customer'}</Text>
-            <Text style={styles.customerLocation} numberOfLines={1}>
+            <Text style={styles.customerLocation}>
               {typeof job?.addressDetails === 'string' ? job.addressDetails : (job?.addressDetails?.fullAddress || job?.addressDetails?.address || job?.addressDetails?.city || 'Customer Location')}
             </Text>
           </View>
@@ -236,7 +235,7 @@ const WorkerNavigateJobScreen = ({ route, navigation }) => {
         {/* Pricing Summary */}
         <View style={styles.pricingBox}>
           <View style={styles.priceRow}>
-            <View>
+            <View style={{ flex: 1, marginRight: 10 }}>
               <Text style={styles.priceLabel}>Job amount</Text>
               <Text style={styles.priceSub}>0% Commission (100% Worker Payout)</Text>
             </View>
@@ -259,12 +258,12 @@ const WorkerNavigateJobScreen = ({ route, navigation }) => {
           <Text style={styles.actionBtnText}>✓ I've Arrived → Enter OTP</Text>
         </TouchableOpacity>
 
-        <View style={{ height: 100 }} />
+        <View style={{ height: 20 }} />
       </ScrollView>
 
       
 
-    </SafeAreaView>
+    </View>
   );
 };
 

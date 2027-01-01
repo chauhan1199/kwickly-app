@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { formatStatus } from '../../utils/helpers';
 import {
-  View, StyleSheet, SafeAreaView, ScrollView,
+  View, StyleSheet, ScrollView,
   StatusBar, ActivityIndicator, Alert
 } from 'react-native';
 import { Text } from '../../components/ui/Text';
@@ -107,25 +107,25 @@ const OrderTrackingScreen = ({ route, navigation }) => {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.container}>
+      <View style={styles.container}>
         <SkeletonScreen />
-      </SafeAreaView>
+      </View>
     );
   }
 
   if (!order) {
     return (
-      <SafeAreaView style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
+      <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
         <Text style={styles.emptyText}>Order not found</Text>
         <TouchableOpacity onPress={() => navigation.goBack()}>
           <Text style={{ color: theme.colors.primary, marginTop: 12 }}>Go Back</Text>
         </TouchableOpacity>
-      </SafeAreaView>
+      </View>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
       <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} backgroundColor={theme.colors.background} />
       <AppBar title={`Order ${order.orderNumber || '#' + order._id?.slice(-6)}`} packageRoute="CustomerShopOrders" showBack={true} />
 
@@ -231,7 +231,7 @@ const OrderTrackingScreen = ({ route, navigation }) => {
                 />
               </View>
               <View style={styles.itemInfo}>
-                <Text style={styles.itemName} numberOfLines={1}>{item.name}</Text>
+                <Text style={styles.itemName} numberOfLines={2}>{item.name}</Text>
                 <Text style={styles.itemQty}>Qty: {item.qty}</Text>
               </View>
               <Text style={styles.itemPrice}>₹{item.price * item.qty}</Text>
@@ -337,7 +337,7 @@ const OrderTrackingScreen = ({ route, navigation }) => {
 
         <View style={{ height: 30 }} />
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 };
 

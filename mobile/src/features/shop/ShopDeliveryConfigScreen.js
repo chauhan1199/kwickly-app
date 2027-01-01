@@ -320,7 +320,6 @@ const ShopDeliveryConfigScreen = ({ navigation }) => {
           <View style={styles.sectionHeader}>
             <Clock size={18} color={theme.colors.primary} />
             <Text style={styles.sectionTitle}>Same Day Delivery</Text>
-            <View style={{ flex: 1 }} />
             <Switch
               value={config.sameDayDelivery}
               onValueChange={v => update('sameDayDelivery', v)}
@@ -336,7 +335,6 @@ const ShopDeliveryConfigScreen = ({ navigation }) => {
             <View style={styles.sectionHeader}>
               <Clock size={18} color={theme.colors.primary} />
               <Text style={styles.sectionTitle}>Delivery Slots</Text>
-              <View style={{ flex: 1 }} />
               <TouchableOpacity onPress={() => setShowAddSlot(true)} style={styles.addSlotBtn}>
                 <Plus size={16} color="#FFFFFF" />
                 <Text style={styles.addSlotText}>Add</Text>
@@ -398,7 +396,7 @@ const ShopDeliveryConfigScreen = ({ navigation }) => {
           </View>
         )}
 
-        <View style={{ height: 100 }} />
+        <View style={{ height: 8 }} />
       </ScrollView>
 
       {/* Save Button */}

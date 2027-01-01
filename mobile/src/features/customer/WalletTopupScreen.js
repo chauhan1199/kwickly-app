@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import {
-  View, StyleSheet, SafeAreaView, 
-  StatusBar, Alert, ActivityIndicator, Modal, Linking, Platform, KeyboardAvoidingView, AppState, ScrollView
+  View, StyleSheet, StatusBar, Alert, ActivityIndicator, Linking, Platform, KeyboardAvoidingView, AppState, ScrollView
 } from 'react-native';
+import Modal from '../../components/ui/Modal';
 import { Text } from '../../components/ui/Text';
 import { TouchableOpacity } from '../../components/ui/Touchable';
 import { TextInput } from '../../components/ui/TextField';
@@ -173,7 +173,7 @@ const WalletTopupScreen = ({ navigation }) => {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
       <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} backgroundColor={theme.colors.background} />
       <AppBar title="Top Up Wallet" packageRoute="CustomerShopOrders" showBack={true} />
 
@@ -347,7 +347,7 @@ const WalletTopupScreen = ({ navigation }) => {
         purpose="wallet_topup"
         onSubmitManualUtr={handleManualUtrVerification}
       />
-    </SafeAreaView>
+    </View>
   );
 };
 

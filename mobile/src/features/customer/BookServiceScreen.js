@@ -2,7 +2,6 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { 
   View, 
   StyleSheet, 
-  SafeAreaView, 
   ScrollView, 
   StatusBar,
   ActivityIndicator,
@@ -10,9 +9,9 @@ import {
   useWindowDimensions,
   Platform,
   Image,
-  RefreshControl,
-  Modal
+  RefreshControl
 } from 'react-native';
+import Modal from '../../components/ui/Modal';
 import { Text } from '../../components/ui/Text';
 import { matchesSearch } from '../../i18n';
 import { Stagger } from '../../components/ui/Reveal';
@@ -95,7 +94,7 @@ const CategoryGridCard = React.memo(({ cat, index, onPress, styles }) => {
           <Text style={styles.categoryIconText}>{displayIcon}</Text>
         )}
       </View>
-      <Text style={styles.categoryName} numberOfLines={2}>
+      <Text style={styles.categoryName} numberOfLines={3}>
         {catName}
       </Text>
       <View style={styles.categoryBadge}>
@@ -137,8 +136,8 @@ const MatchingSubCategoryCard = React.memo(({ item, navigation, styles, theme })
         )}
       </View>
       <View style={{ flex: 1, paddingHorizontal: 10 }}>
-        <Text style={styles.matchedSubTitle} numberOfLines={1}>{item.name}</Text>
-        <Text style={styles.matchedSubCatName} numberOfLines={1}>in {item.parentName}</Text>
+        <Text style={styles.matchedSubTitle} numberOfLines={2}>{item.name}</Text>
+        <Text style={styles.matchedSubCatName} numberOfLines={2}>in {item.parentName}</Text>
       </View>
       <View style={styles.matchedSubBookBadge}>
         <Text style={styles.matchedSubBookText}>Book</Text>
@@ -506,7 +505,7 @@ const BookServiceScreen = ({ navigation, route }) => {
       <ScrollView 
         style={{ flex: 1 }}
         showsVerticalScrollIndicator={false} 
-        contentContainerStyle={[styles.scrollContent, { flexGrow: 1, paddingBottom: 60 }]}
+        contentContainerStyle={[styles.scrollContent, { flexGrow: 1, paddingBottom: 16 }]}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#6C47FF']} />
         }
@@ -543,7 +542,7 @@ const BookServiceScreen = ({ navigation, route }) => {
           <View style={styles.searchActiveHeader}>
             <View style={{ flex: 1 }}>
               <Text style={styles.searchActiveTitle}>Search Results</Text>
-              <Text style={styles.searchActiveSub} numberOfLines={1}>
+              <Text style={styles.searchActiveSub} numberOfLines={2}>
                 Matching "{searchQuery}" • {filteredCategories.length} categories, {matchedSubcategories.length} sub-services, {filteredWorkers.length} pros
               </Text>
             </View>
@@ -738,7 +737,7 @@ const BookServiceScreen = ({ navigation, route }) => {
 
                   <View style={styles.proInfoCol}>
                     <View style={styles.proNameRow}>
-                      <Text style={styles.proName} numberOfLines={1}>
+                      <Text style={styles.proName} numberOfLines={2}>
                         {worker.name}
                       </Text>
                       {worker.verified && (
@@ -802,7 +801,7 @@ const BookServiceScreen = ({ navigation, route }) => {
 
                   {worker.subcategories && worker.subcategories.length > 0 && (
                     <View style={styles.subSkillBadge}>
-                      <Text style={styles.subSkillBadgeText} numberOfLines={1}>
+                      <Text style={styles.subSkillBadgeText} numberOfLines={2}>
                         {worker.subcategories.slice(0, 2).join(' · ')}
                       </Text>
                     </View>
@@ -870,7 +869,7 @@ const BookServiceScreen = ({ navigation, route }) => {
                   </View>
                 )}
                 <View style={{ marginLeft: 10, flex: 1 }}>
-                  <Text style={styles.modalWorkerName} numberOfLines={1}>{bookingWorker?.name}</Text>
+                  <Text style={styles.modalWorkerName} numberOfLines={2}>{bookingWorker?.name}</Text>
                   <Text style={styles.modalSubTitle}>Select service & problem type</Text>
                 </View>
               </View>
@@ -910,7 +909,7 @@ const BookServiceScreen = ({ navigation, route }) => {
                         )}
                       </View>
                       <View style={{ flex: 1, marginLeft: 10 }}>
-                        <Text style={[styles.modalCatName, isCatSelected && styles.modalCatNameActive]} numberOfLines={1}>
+                        <Text style={[styles.modalCatName, isCatSelected && styles.modalCatNameActive]} numberOfLines={2}>
                           {srv.catName}
                         </Text>
                         <Text style={styles.modalCatPrice}>{srv.basePrice ? `Starting from ₹${srv.basePrice}` : 'Price on quote'}</Text>
@@ -1475,6 +1474,8 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   },
   proCardFooter: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
     justifyContent: 'space-between',
     alignItems: 'center',
     marginTop: 12,

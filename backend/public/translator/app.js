@@ -6,5 +6,7 @@
   worker.onerror = function (e) { send({ failed: e.message || 'worker' }); };
   var base = new URL('.', location.href).href;
   window.translate = function (id, lang, texts) { worker.postMessage({ id: id, base: base, lang: lang, texts: texts }); };
-  send({ ready: typeof DecompressionStream !== 'undefined' && typeof WebAssembly !== 'undefined' });
+  // It needs about 300 MB: not on phones with less than 4 GB (Safari does not say how much there is)
+  var small = navigator.deviceMemory < 4;
+  send({ ready: !small && typeof DecompressionStream !== 'undefined' && typeof WebAssembly !== 'undefined' });
 })();

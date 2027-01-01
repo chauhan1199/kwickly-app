@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
-  View, StyleSheet, Modal, 
+  View, StyleSheet, 
   ActivityIndicator, Animated, Easing, Platform,
   KeyboardAvoidingView, Alert, Linking, AppState, ScrollView
 } from 'react-native';
+import Modal from './ui/Modal';
 import { Text } from './ui/Text';
 import { TouchableOpacity } from './ui/Touchable';
 import { TextInput } from './ui/TextField';

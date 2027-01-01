@@ -2,14 +2,13 @@ import React, { useState, useEffect } from 'react';
 import {
   View,
   StyleSheet,
-  SafeAreaView,
   ScrollView,
   StatusBar,
-  Modal,
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform
 } from 'react-native';
+import Modal from '../../components/ui/Modal';
 import { Text } from '../../components/ui/Text';
 import IsoScene from '../../components/iso/IsoScene';
 import { TouchableOpacity } from '../../components/ui/Touchable';
@@ -278,13 +277,7 @@ export const PaymentMethodsScreen = ({ navigation }) => {
           await customerService.updateProfile({ wallet: updatedWallet });
           await fetchUser();
 
-          customerService
-            .triggerNotification({
-              title: 'Payment Method Removed',
-              message: 'Payment method successfully deleted.'
-            })
-            .then(() => refreshUnread())
-            .catch(() => {});
+          refreshUnread();
 
           setTimeout(() => {
             showAlert({
@@ -338,10 +331,7 @@ export const PaymentMethodsScreen = ({ navigation }) => {
         ? 'Your payment details have been successfully updated.'
         : 'Your new payment method has been verified and saved.';
 
-      customerService
-        .triggerNotification({ title, message: msg })
-        .then(() => refreshUnread())
-        .catch(() => {});
+      refreshUnread();
 
       setShowAddModal(false);
       showAlert({
@@ -376,7 +366,7 @@ export const PaymentMethodsScreen = ({ navigation }) => {
   const styles = createStyles(theme, isDarkMode);
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#6C47FF" />
 
       {/* Header Gradient */}
@@ -505,7 +495,7 @@ export const PaymentMethodsScreen = ({ navigation }) => {
           })
         )}
 
-        <View style={{ height: 40 }} />
+        <View style={{ height: 8 }} />
       </ScrollView>
 
       {/* Add / Edit Payment Method Modal */}
@@ -744,7 +734,7 @@ export const PaymentMethodsScreen = ({ navigation }) => {
 
       {/* Modern Themed Alert Modal */}
       <CustomAlert {...alertConfig} />
-    </SafeAreaView>
+    </View>
   );
 };
 
@@ -851,6 +841,7 @@ const createStyles = (theme, isDarkMode) =>
       backgroundColor: '#6C47FF1A'
     },
     cardTitleRow: {
+      flexWrap: 'wrap',
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between'
@@ -882,6 +873,7 @@ const createStyles = (theme, isDarkMode) =>
       fontWeight: '500'
     },
     cardActionsRow: {
+      flexWrap: 'wrap', gap: 8,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',

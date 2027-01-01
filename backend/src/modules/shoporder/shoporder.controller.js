@@ -1048,7 +1048,7 @@ exports.updateOrderStatus = catchAsync(async (req, res) => {
     if (sm) {
         notifyUser({
             userId: order.customerId,
-            title: `Order ${status.charAt(0) + status.slice(1).toLowerCase()}`,
+            title: `Order ${status.charAt(0) + status.slice(1).toLowerCase().replace(/_/g, ' ')}`,
             message: sm.msg,
             action: status === 'DELIVERED' ? 'ORDER_DELIVERED' : status === 'CANCELLED' ? 'ORDER_CANCELLED' : 'ORDER_UPDATED',
             entityType: 'ORDER',

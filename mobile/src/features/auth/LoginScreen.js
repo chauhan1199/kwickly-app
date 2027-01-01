@@ -4,7 +4,6 @@ import {
   StyleSheet,
   KeyboardAvoidingView,
   Platform,
-  StatusBar,
   ActivityIndicator,
   Keyboard,
   Animated,
@@ -12,7 +11,6 @@ import {
   ScrollView,
   Dimensions,
   useWindowDimensions,
-  Image,
 } from 'react-native';
 import { Text } from '../../components/ui/Text';
 import { TouchableOpacity } from '../../components/ui/Touchable';
@@ -42,6 +40,7 @@ import { getApiErrorMessage } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import CustomAlert from '../../components/ui/CustomAlert';
 import LinearGradient from 'react-native-linear-gradient';
+import { AuthBackdrop, AuthPerson, ON_PURPLE } from '../../components/AuthBackdrop';
 import { useKeyboardBottomInset } from '../../hooks/useKeyboardBottomInset';
 import { getSafeBottomInset, getSafeTopInset } from '../../utils/safeInsets';
 import settingsService from '../../services/settingsService';
@@ -341,26 +340,7 @@ const LoginScreen = ({ navigation, route }) => {
   // Background Layout Wrapper (HomeScreen aesthetic)
   const renderBackground = () => (
     <>
-      <StatusBar
-        barStyle={isDarkMode ? 'light-content' : 'dark-content'}
-        backgroundColor="transparent"
-        translucent
-      />
-      <LinearGradient
-        colors={
-          isDarkMode
-            ? ['#0B0F19', '#111827', '#0B0F19']
-            : ['#FFFFFF', '#F6F8FC', '#EEF2FF', '#FFFFFF']
-        }
-        locations={[0, 0.3, 0.7, 1]}
-        style={StyleSheet.absoluteFill}
-      />
-      <View pointerEvents="none" style={styles.bgOrbTopLeft}>
-        <LinearGradient colors={['#8B5CF6', '#6C47FF']} style={StyleSheet.absoluteFill} />
-      </View>
-      <View pointerEvents="none" style={styles.bgOrbBottomRight}>
-        <LinearGradient colors={['#3B82F6', '#6C47FF']} style={StyleSheet.absoluteFill} />
-      </View>
+      <AuthBackdrop />
     </>
   );
 
@@ -427,25 +407,25 @@ const LoginScreen = ({ navigation, route }) => {
       {type === 'PHONE' ? (
         <View style={[styles.perksRow, isCompactScreen && { marginTop: 6, marginBottom: 6 }]}>
           <View style={[styles.perkChip, { flex: 1, backgroundColor: isDarkMode ? 'rgba(255,255,255,0.04)' : '#F8FAFC', borderColor: cardBorder }]}>
-            <Text style={[styles.perkText, { color: textMain, fontSize: isCompactScreen ? 10 : 10.5 }]} numberOfLines={1}>Home Services</Text>
+            <Text style={[styles.perkText, { color: textMain, fontSize: isCompactScreen ? 10 : 10.5 }]} numberOfLines={2}>Home Services</Text>
           </View>
           <View style={[styles.perkChip, { flex: 1, backgroundColor: isDarkMode ? 'rgba(255,255,255,0.04)' : '#F8FAFC', borderColor: cardBorder }]}>
-            <Text style={[styles.perkText, { color: textMain, fontSize: isCompactScreen ? 10 : 10.5 }]} numberOfLines={1}>Local Shops</Text>
+            <Text style={[styles.perkText, { color: textMain, fontSize: isCompactScreen ? 10 : 10.5 }]} numberOfLines={2}>Local Shops</Text>
           </View>
           <View style={[styles.perkChip, { flex: 1, backgroundColor: isDarkMode ? 'rgba(255,255,255,0.04)' : '#F8FAFC', borderColor: cardBorder }]}>
-            <Text style={[styles.perkText, { color: textMain, fontSize: isCompactScreen ? 10 : 10.5 }]} numberOfLines={1}>Live Tracking</Text>
+            <Text style={[styles.perkText, { color: textMain, fontSize: isCompactScreen ? 10 : 10.5 }]} numberOfLines={2}>Live Tracking</Text>
           </View>
         </View>
       ) : (
         <View style={[styles.perksRow, isCompactScreen && { marginTop: 6, marginBottom: 6 }]}>
           <View style={[styles.perkChip, { flex: 1, backgroundColor: isDarkMode ? 'rgba(255,255,255,0.04)' : '#F8FAFC', borderColor: cardBorder }]}>
-            <Text style={[styles.perkText, { color: textMain, fontSize: isCompactScreen ? 10 : 10.5 }]} numberOfLines={1}>MPIN login</Text>
+            <Text style={[styles.perkText, { color: textMain, fontSize: isCompactScreen ? 10 : 10.5 }]} numberOfLines={2}>MPIN login</Text>
           </View>
           <View style={[styles.perkChip, { flex: 1, backgroundColor: isDarkMode ? 'rgba(255,255,255,0.04)' : '#F8FAFC', borderColor: cardBorder }]}>
-            <Text style={[styles.perkText, { color: textMain, fontSize: isCompactScreen ? 10 : 10.5 }]} numberOfLines={1}>Quick sign in</Text>
+            <Text style={[styles.perkText, { color: textMain, fontSize: isCompactScreen ? 10 : 10.5 }]} numberOfLines={2}>Quick sign in</Text>
           </View>
           <View style={[styles.perkChip, { flex: 1, backgroundColor: isDarkMode ? 'rgba(255,255,255,0.04)' : '#F8FAFC', borderColor: cardBorder }]}>
-            <Text style={[styles.perkText, { color: textMain, fontSize: isCompactScreen ? 10 : 10.5 }]} numberOfLines={1}>OTP reset</Text>
+            <Text style={[styles.perkText, { color: textMain, fontSize: isCompactScreen ? 10 : 10.5 }]} numberOfLines={2}>OTP reset</Text>
           </View>
         </View>
       )}
@@ -494,25 +474,17 @@ const LoginScreen = ({ navigation, route }) => {
           >
             <View style={styles.topSection}>
               {/* Header Layout Row: Headline Left, 3D Hero Right */}
-              <View style={[styles.headerLayoutRow, isCompactScreen && { marginBottom: 6 }, !isCompactScreen && { marginBottom: isTallScreen ? 16 : 12 }]}>
+              <View style={styles.headerLayoutRow}>
                 <View style={styles.headerTextCol}>
-                  <Text style={[styles.heroHeadline, { color: textMain, fontSize: isCompactScreen ? 20 : (isTallScreen ? 27 : 24), lineHeight: isCompactScreen ? 24 : (isTallScreen ? 33 : 29) }]}>
+                  <Text style={[styles.heroHeadline, { fontSize: isCompactScreen ? 22 : (isTallScreen ? 30 : 24), lineHeight: isCompactScreen ? 26 : (isTallScreen ? 35 : 29) }]}>
                     Glad to{'\n'}See You{'\n'}
-                    <Text style={{ color: PURPLE }}>Again!</Text>
+                    Again!
                   </Text>
-                  <Text style={[styles.heroSub, { color: textSub, fontSize: isCompactScreen ? 11 : 12.5 }]}>
+                  <Text style={[styles.heroSub, { fontSize: isCompactScreen ? 11.5 : 13 }]}>
                     Log in to continue your services, anytime & near you.
                   </Text>
                 </View>
-                <Image
-                  source={
-                    isDarkMode
-                      ? require('../../assets/images/hero_login_dark.png')
-                      : require('../../assets/images/hero_login.png')
-                  }
-                  style={[styles.heroLoginImg, isCompactScreen && { width: 90, height: 65 }, !isCompactScreen && { width: isTallScreen ? 140 : 120, height: isTallScreen ? 105 : 90 }]}
-                  resizeMode="contain"
-                />
+                <AuthPerson who="plumber" width={isCompactScreen ? 104 : (isTallScreen ? 158 : 134)} height={isCompactScreen ? 90 : (isTallScreen ? 150 : 124)} />
               </View>
 
               {/* Floating Form Card */}
@@ -651,17 +623,17 @@ const LoginScreen = ({ navigation, route }) => {
           >
             <View style={styles.topSection}>
               <View style={[styles.headerBlock, isSmallScreen && { marginBottom: 6 }]}>
-                <View style={[styles.pillBadge, { backgroundColor: isDarkMode ? 'rgba(108, 71, 255, 0.15)' : '#FFFFFF', borderColor: isDarkMode ? 'rgba(108, 71, 255, 0.3)' : '#E2E8F0' }, isSmallScreen && { paddingVertical: 2, paddingHorizontal: 8, marginBottom: 4 }]}>
-                  <User size={12} color="#6C47FF" />
-                  <Text style={[styles.pillText, { color: isDarkMode ? '#C4B5FD' : '#475569', fontSize: isSmallScreen ? 10 : 10.5 }]}>
+                <View style={[styles.pillBadge, { backgroundColor: ON_PURPLE.pill, borderColor: ON_PURPLE.pillBorder }, isSmallScreen && { paddingVertical: 2, paddingHorizontal: 8, marginBottom: 4 }]}>
+                  <User size={12} color={ON_PURPLE.text} />
+                  <Text style={[styles.pillText, { fontSize: isSmallScreen ? 10.5 : 11.5 }]}>
                     Multiple Profiles Found
                   </Text>
                 </View>
 
-                <Text style={[styles.title, { color: textMain, fontSize: isSmallScreen ? 19 : 22 }]}>
-                  Select <Text style={{ color: '#6C47FF' }}>Profile</Text>
+                <Text style={[styles.title, { fontSize: isSmallScreen ? 21 : 26 }]}>
+                  Select Profile
                 </Text>
-                <Text style={[styles.subtitle, { color: textSub, fontSize: isSmallScreen ? 11 : 11.5 }]}>
+                <Text style={[styles.subtitle, { fontSize: isSmallScreen ? 11.5 : 13 }]}>
                   Accounts linked with +91 {phone}
                 </Text>
               </View>
@@ -736,29 +708,21 @@ const LoginScreen = ({ navigation, route }) => {
           >
             <View style={styles.topSection}>
               {/* Header Layout Row: Headline Left, 3D Hero Right */}
-              <View style={[styles.headerLayoutRow, { marginBottom: isCompactScreen ? 6 : (isTallScreen ? 16 : 10) }]}>
+              <View style={styles.headerLayoutRow}>
                 <View style={styles.headerTextCol}>
-                  <Text style={[styles.heroHeadline, { fontSize: isCompactScreen ? 20 : (isTallScreen ? 26 : 23), lineHeight: isCompactScreen ? 24 : (isTallScreen ? 32 : 28), color: textMain }]}>
+                  <Text style={[styles.heroHeadline, { fontSize: isCompactScreen ? 22 : (isTallScreen ? 30 : 24), lineHeight: isCompactScreen ? 26 : (isTallScreen ? 35 : 29) }]}>
                     Welcome{'\n'}
-                    <Text style={{ color: PURPLE }}>Back!</Text>
+                    Back!
                   </Text>
-                  <Text style={[styles.heroSub, { fontSize: isCompactScreen ? 11 : 12, lineHeight: isCompactScreen ? 14 : 16, marginTop: 2, color: textSub }]}>
+                  <Text style={[styles.heroSub, { fontSize: isCompactScreen ? 11 : 12, lineHeight: isCompactScreen ? 14 : 16, marginTop: 2 }]}>
                     Enter your 4-digit MPIN to access your account
                   </Text>
                   <View style={[styles.safeShieldPill, { paddingVertical: 2, paddingHorizontal: 6, marginTop: 3 }]}>
-                    <ShieldCheck size={12} color={PURPLE} />
+                    <ShieldCheck size={12} color={ON_PURPLE.text} />
                     <Text style={[styles.safeShieldText, { fontSize: isCompactScreen ? 10 : 10.5 }]}>Your data is safe with us</Text>
                   </View>
                 </View>
-                <Image
-                  source={
-                    isDarkMode
-                      ? require('../../assets/images/hero_mpin_dark.png')
-                      : require('../../assets/images/hero_mpin.png')
-                  }
-                  style={[styles.heroMpinImg, { width: isCompactScreen ? 85 : (isTallScreen ? 135 : 110), height: isCompactScreen ? 65 : (isTallScreen ? 105 : 85) }]}
-                  resizeMode="contain"
-                />
+                <AuthPerson who="plumber" width={isCompactScreen ? 104 : (isTallScreen ? 158 : 134)} height={isCompactScreen ? 90 : (isTallScreen ? 150 : 124)} />
               </View>
 
               {/* Floating Form Card */}
@@ -964,17 +928,17 @@ const LoginScreen = ({ navigation, route }) => {
         >
           <View style={styles.topSection}>
             <View style={[styles.headerBlock, isSmallScreen && { marginBottom: 4 }]}>
-              <View style={[styles.pillBadge, { backgroundColor: isDarkMode ? 'rgba(108, 71, 255, 0.15)' : '#FFFFFF', borderColor: isDarkMode ? 'rgba(108, 71, 255, 0.3)' : '#E2E8F0' }, isSmallScreen && { marginBottom: 3, paddingVertical: 2, paddingHorizontal: 8 }]}>
-                <KeyRound size={12} color="#6C47FF" />
-                <Text style={[styles.pillText, { color: isDarkMode ? '#C4B5FD' : '#475569', fontSize: isSmallScreen ? 10 : 10.5 }]}>
+              <View style={[styles.pillBadge, { backgroundColor: ON_PURPLE.pill, borderColor: ON_PURPLE.pillBorder }, isSmallScreen && { marginBottom: 3, paddingVertical: 2, paddingHorizontal: 8 }]}>
+                <KeyRound size={12} color={ON_PURPLE.text} />
+                <Text style={[styles.pillText, { fontSize: isSmallScreen ? 10.5 : 11.5 }]}>
                   MPIN Recovery
                 </Text>
               </View>
 
-              <Text style={[styles.title, { color: textMain, fontSize: isSmallScreen ? 19 : 22 }]}>
-                Reset <Text style={{ color: '#6C47FF' }}>MPIN</Text>
+              <Text style={[styles.title, { fontSize: isSmallScreen ? 21 : 26 }]}>
+                Reset MPIN
               </Text>
-              <Text style={[styles.subtitle, { color: textSub, fontSize: isSmallScreen ? 11 : 11.5 }]}>
+              <Text style={[styles.subtitle, { fontSize: isSmallScreen ? 11.5 : 13 }]}>
                 Enter OTP sent to +91 {phone}
               </Text>
             </View>
@@ -1086,26 +1050,6 @@ const styles = StyleSheet.create({
     flex: 1,
     overflow: 'hidden',
   },
-  bgOrbTopLeft: {
-    position: 'absolute',
-    top: -50,
-    left: -50,
-    width: 240,
-    height: 240,
-    borderRadius: 120,
-    opacity: 0.14,
-    overflow: 'hidden',
-  },
-  bgOrbBottomRight: {
-    position: 'absolute',
-    bottom: 80,
-    right: -70,
-    width: 260,
-    height: 260,
-    borderRadius: 130,
-    opacity: 0.12,
-    overflow: 'hidden',
-  },
   scrollContent: {
     paddingHorizontal: 16,
     flexGrow: 1,
@@ -1130,37 +1074,31 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 12,
     marginTop: 6,
   },
   headerTextCol: {
     flex: 1,
     paddingRight: 8,
+    paddingBottom: 14,
   },
   heroHeadline: {
     fontSize: 25,
     fontWeight: '900',
     letterSpacing: -0.4,
     lineHeight: 30,
+    color: ON_PURPLE.text,
   },
   heroSub: {
     fontSize: 12.5,
     fontWeight: '500',
     marginTop: 5,
     lineHeight: 17,
-  },
-  heroLoginImg: {
-    width: 130,
-    height: 95,
-  },
-  heroMpinImg: {
-    width: 130,
-    height: 95,
+    color: ON_PURPLE.dim,
   },
   safeShieldPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F5F3FF',
+    backgroundColor: ON_PURPLE.pill,
     borderRadius: 12,
     paddingHorizontal: 10,
     paddingVertical: 4,
@@ -1171,7 +1109,7 @@ const styles = StyleSheet.create({
   safeShieldText: {
     fontSize: 10.5,
     fontWeight: '700',
-    color: '#6C47FF',
+    color: ON_PURPLE.text,
   },
   headerBlock: {
     alignItems: 'center',
@@ -1200,17 +1138,20 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   pillText: {
+    color: ON_PURPLE.text,
     fontSize: 10.5,
     fontWeight: '700',
     letterSpacing: 0.2,
   },
   title: {
+    color: ON_PURPLE.text,
     fontSize: 22,
     fontWeight: '900',
     letterSpacing: -0.4,
     textAlign: 'center',
   },
   subtitle: {
+    color: ON_PURPLE.dim,
     fontSize: 11.5,
     fontWeight: '500',
     textAlign: 'center',

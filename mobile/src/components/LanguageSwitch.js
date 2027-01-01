@@ -6,16 +6,21 @@ import { TouchableOpacity } from './ui/Touchable';
 import { useTheme } from '../context/ThemeContext';
 import { LANGUAGES, setLanguage, useLanguage } from '../i18n';
 
-/** English / हिन्दी / ગુજરાતી side by side: one tap changes the whole app. `compact` shows short names. */
-export const LanguageSwitch = ({ compact = false, style }) => {
+/** English / हिन्दी / ગુજરાતી side by side: one tap changes the whole app. `compact` shows short names, `onPurple` suits the purple opening screen. */
+export const LanguageSwitch = ({ compact = false, onPurple = false, style }) => {
   const { theme, isDarkMode } = useTheme();
   const lang = useLanguage();
+  const labelColor = (chosen) => {
+    if (onPurple) return chosen ? '#3A18B8' : '#FFFFFF';
+    return chosen ? '#FFFFFF' : theme.colors.textDim;
+  };
   return (
     <View
       accessibilityRole="radiogroup"
       style={[
         styles.track,
         { backgroundColor: isDarkMode ? '#0F172A' : '#F1F5F9', borderColor: theme.colors.border },
+        onPurple && styles.trackOnPurple,
         style,
       ]}
     >
@@ -29,9 +34,9 @@ export const LanguageSwitch = ({ compact = false, style }) => {
             accessibilityLabel={name}
             hitSlop={{ top: 6, bottom: 6 }}
             onPress={() => setLanguage(id)}
-            style={[styles.option, compact ? styles.optionCompact : styles.optionWide, chosen && styles.optionChosen]}
+            style={[styles.option, compact ? styles.optionCompact : styles.optionWide, onPurple && styles.optionOnPurple, chosen && styles.optionChosen, chosen && onPurple && styles.optionChosenOnPurple]}
           >
-            <Text raw numberOfLines={1} style={[styles.label, { color: chosen ? '#FFFFFF' : theme.colors.textDim }]}>
+            <Text raw numberOfLines={1} style={[styles.label, { color: labelColor(chosen) }]}>
               {compact ? short : name}
             </Text>
           </TouchableOpacity>
@@ -66,6 +71,9 @@ const styles = StyleSheet.create({
   optionWide: { flex: 1, height: 36, paddingHorizontal: 4 },
   optionCompact: { height: 28, minWidth: 34, paddingHorizontal: 8 },
   optionChosen: { backgroundColor: '#6C47FF' },
+  trackOnPurple: { backgroundColor: 'rgba(255, 255, 255, 0.18)', borderWidth: 0, borderRadius: 20 },
+  optionOnPurple: { height: 36, minWidth: 40, borderRadius: 17 },
+  optionChosenOnPurple: { backgroundColor: '#FFFFFF' },
   label: { fontSize: 13, fontWeight: '700' },
   row: { gap: 12 },
   rowHead: { flexDirection: 'row', alignItems: 'center' },

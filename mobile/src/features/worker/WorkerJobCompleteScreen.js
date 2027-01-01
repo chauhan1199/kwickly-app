@@ -6,10 +6,10 @@ import {
   StatusBar,
   Platform,
   Alert,
-  Modal,
   Image,
   ActivityIndicator
 } from 'react-native';
+import Modal from '../../components/ui/Modal';
 import { Text } from '../../components/ui/Text';
 import IsoScene from '../../components/iso/IsoScene';
 import { TouchableOpacity } from '../../components/ui/Touchable';
@@ -41,7 +41,7 @@ const WorkerJobCompleteScreen = ({ route, navigation }) => {
   
   const androidHeight = Platform.OS === 'android' ? (StatusBar.currentHeight || 0) : 0;
   const safeTop = Math.max(insets.top, androidHeight) > 0 ? Math.max(insets.top, androidHeight) : 16;
-  const styles = createStyles(theme, isDarkMode, safeTop);
+  const styles = createStyles(theme, isDarkMode);
 
   const { job: initialJob, quoteAmount } = route.params || {};
   const [currentJob, setCurrentJob] = useState(initialJob);
@@ -196,7 +196,7 @@ const WorkerJobCompleteScreen = ({ route, navigation }) => {
         translucent 
       />
       
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+      <ScrollView style={{ marginTop: safeTop }} showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
         
         {/* Header Text */}
         <View style={styles.headerBox}>
@@ -302,7 +302,7 @@ const WorkerJobCompleteScreen = ({ route, navigation }) => {
         {/* Pricing Summary (0% Partner Commission) */}
         <View style={styles.pricingBox}>
           <View style={styles.priceRow}>
-            <View>
+            <View style={{ flex: 1, marginRight: 10 }}>
               <Text style={styles.priceLabel}>Agreed Quote</Text>
               <Text style={styles.priceSub}>Platform Fee (0% Partner Commission)</Text>
             </View>
@@ -315,7 +315,7 @@ const WorkerJobCompleteScreen = ({ route, navigation }) => {
           <View style={styles.divider} />
           
           <View style={styles.priceRow}>
-            <View>
+            <View style={{ flex: 1, marginRight: 10 }}>
               <Text style={styles.earningLabel}>Your Net Earning</Text>
               <Text style={styles.earningNote}>100% credited directly to your wallet</Text>
             </View>
@@ -354,7 +354,7 @@ const WorkerJobCompleteScreen = ({ route, navigation }) => {
           </TouchableOpacity>
         </View>
 
-        <View style={{ height: 120 }} />
+        <View style={{ height: 24 }} />
       </ScrollView>
 
       {/* ── DIGITAL COD MODAL (DYNAMIC UPI QR) ── */}
@@ -440,14 +440,14 @@ const WorkerJobCompleteScreen = ({ route, navigation }) => {
   );
 };
 
-const createStyles = (theme, isDarkMode, safeTop) => StyleSheet.create({
+const createStyles = (theme, isDarkMode) => StyleSheet.create({
   container: { 
     flex: 1, 
     backgroundColor: isDarkMode ? '#0B1120' : '#F8FAFC' 
   },
   scrollContent: { 
     paddingHorizontal: 20, 
-    paddingTop: safeTop + 20 
+    paddingTop: 20 
   },
   headerBox: {
     marginBottom: 20,

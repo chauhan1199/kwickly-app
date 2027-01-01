@@ -6,9 +6,9 @@ import { Text } from '../../components/ui/Text';
 import IsoIcon from '../../components/iso/IsoIcon';
 import { TouchableOpacity } from '../../components/ui/Touchable';
 import { useFocusEffect } from '@react-navigation/native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronRight } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
+import { useNotifications } from '../../context/NotificationContext';
 import AppBar from '../../components/AppBar';
 import { jobService } from '../../services/jobService';
 import { formatStatus } from '../../utils/helpers';
@@ -40,8 +40,8 @@ const nextStep = (job) => {
 
 const MyBookingsScreen = ({ navigation }) => {
   const { theme, isDarkMode } = useTheme();
-  const insets = useSafeAreaInsets();
-  const styles = createStyles(theme, isDarkMode, insets.bottom);
+  const { liveTick } = useNotifications();
+  const styles = createStyles(theme);
 
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -63,7 +63,8 @@ const MyBookingsScreen = ({ navigation }) => {
   }, []);
 
   // Reload whenever the screen comes back into view (after paying or rating)
-  useFocusEffect(useCallback(() => { load(); }, [load]));
+  // or when a quote or status comes in
+  useFocusEffect(useCallback(() => { load(); }, [load, liveTick])); // eslint-disable-line react-hooks/exhaustive-deps
 
   const visible = jobs.filter(j => {
     if (filter === 'active') return ACTIVE.includes(j.status);
@@ -93,10 +94,10 @@ const MyBookingsScreen = ({ navigation }) => {
         </View>
         <View style={{ flex: 1 }}>
           <View style={styles.rowBetween}>
-            <Text style={styles.title} numberOfLines={1}>{item.category || 'Service'}</Text>
+            <Text style={styles.title} numberOfLines={2}>{item.category || 'Service'}</Text>
             {amount ? <Text style={styles.amount}>₹{Number(amount).toFixed(2).replace(/\.00$/, '')}</Text> : null}
           </View>
-          {item.subcategory ? <Text style={styles.sub} numberOfLines={1}>{item.subcategory}</Text> : null}
+          {item.subcategory ? <Text style={styles.sub} numberOfLines={2}>{item.subcategory}</Text> : null}
           <View style={[styles.rowBetween, { marginTop: 8 }]}>
             <View style={[styles.badge, { backgroundColor: st.bg }]}>
               <Text style={[styles.badgeText, { color: st.text }]}>{st.label}</Text>
@@ -105,7 +106,7 @@ const MyBookingsScreen = ({ navigation }) => {
               {new Date(item.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
             </Text>
           </View>
-          {item.workerId?.name ? <Text style={styles.worker} numberOfLines={1}>Worker: {item.workerId.name}</Text> : null}
+          {item.workerId?.name ? <Text style={styles.worker} numberOfLines={2}>Worker: {item.workerId.name}</Text> : null}
           {hint ? <Text style={styles.hint}>{hint} →</Text> : null}
         </View>
         <ChevronRight size={18} color={theme.colors.textDim} style={{ marginLeft: 6 }} />
@@ -166,7 +167,7 @@ const createStyles = (theme, isDarkMode, safeBottom) => StyleSheet.create({
   filterChipOn: { backgroundColor: '#6C47FF' },
   filterText: { fontSize: 13, fontWeight: '600', color: theme.colors.text },
   filterTextOn: { color: '#FFFFFF' },
-  list: { paddingHorizontal: 16, paddingBottom: safeBottom + 110 },
+  list: { paddingHorizontal: 16, paddingBottom: 28 },
   card: {
     flexDirection: 'row', alignItems: 'center',
     backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF',

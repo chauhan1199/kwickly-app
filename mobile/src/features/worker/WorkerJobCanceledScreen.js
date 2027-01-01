@@ -59,7 +59,7 @@ const WorkerJobCanceledScreen = ({ route, navigation }) => {
           </TouchableOpacity>
         </View>
 
-        <View style={{ height: 100 }} />
+        <View style={{ height: 24 }} />
       </ScrollView>
 
       

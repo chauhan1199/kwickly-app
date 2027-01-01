@@ -3,7 +3,6 @@ import {
   View,
   StyleSheet,
   Platform,
-  StatusBar,
   ActivityIndicator,
   Keyboard,
   Dimensions,
@@ -11,13 +10,13 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   Pressable,
-  Image,
 } from 'react-native';
 import { Text } from '../../components/ui/Text';
 import IsoIcon from '../../components/iso/IsoIcon';
 import { TouchableOpacity } from '../../components/ui/Touchable';
 import { TextInput } from '../../components/ui/TextField';
 import LinearGradient from 'react-native-linear-gradient';
+import { AuthBackdrop, AuthPerson, ON_PURPLE } from '../../components/AuthBackdrop';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
 import { KwicklyIcon } from '../../components/ui/KwicklyBrand';
@@ -130,30 +129,7 @@ const SetMpinScreen = ({ navigation, route }) => {
 
   return (
     <View style={[styles.root, { backgroundColor: isDarkMode ? '#0B0F19' : '#F8F9FD' }]}>
-      <StatusBar
-        barStyle={isDarkMode ? 'light-content' : 'dark-content'}
-        backgroundColor="transparent"
-        translucent
-      />
-
-      {/* Ambient Gradient Canvas (HomeScreen standard) */}
-      <LinearGradient
-        colors={
-          isDarkMode
-            ? ['#0B0F19', '#111827', '#0B0F19']
-            : ['#FFFFFF', '#F6F8FC', '#EEF2FF', '#FFFFFF']
-        }
-        locations={[0, 0.3, 0.7, 1]}
-        style={StyleSheet.absoluteFill}
-      />
-
-      {/* Ambient Glowing Orbs */}
-      <View pointerEvents="none" style={styles.bgOrbTopLeft}>
-        <LinearGradient colors={['#8B5CF6', '#6C47FF']} style={StyleSheet.absoluteFill} />
-      </View>
-      <View pointerEvents="none" style={styles.bgOrbBottomRight}>
-        <LinearGradient colors={['#3B82F6', '#6C47FF']} style={StyleSheet.absoluteFill} />
-      </View>
+      <AuthBackdrop />
 
       <KeyboardAvoidingView
         style={{ flex: 1 }}
@@ -179,29 +155,21 @@ const SetMpinScreen = ({ navigation, route }) => {
         >
           <View style={styles.topSection}>
             {/* Header Layout Row: Headline Left, 3D Hero Right */}
-            <View style={[styles.headerLayoutRow, isSmallScreen && { marginBottom: 4 }, isTallScreen && { marginBottom: 12 }]}>
+            <View style={styles.headerLayoutRow}>
               <View style={styles.headerTextCol}>
-                <Text style={[styles.heroHeadline, { fontSize: isSmallScreen ? 19 : isTallScreen ? 24 : 22, lineHeight: isSmallScreen ? 23 : isTallScreen ? 28 : 26, color: textMain }]}>
+                <Text style={[styles.heroHeadline, { fontSize: isSmallScreen ? 21 : isTallScreen ? 28 : 25, lineHeight: isSmallScreen ? 25 : isTallScreen ? 33 : 30 }]}>
                   Create{'\n'}
-                  <Text style={{ color: PURPLE }}>4-Digit MPIN</Text>
+                  4-Digit MPIN
                 </Text>
-                <Text style={[styles.heroSub, { color: textSub }, isSmallScreen && { fontSize: 11 }, isTallScreen && { fontSize: 12, marginTop: 4 }]}>
+                <Text style={[styles.heroSub, isSmallScreen && { fontSize: 11 }, isTallScreen && { fontSize: 12, marginTop: 4 }]}>
                   Use this secure MPIN to sign in quickly anytime
                 </Text>
                 <View style={[styles.safeShieldPill, isSmallScreen && { paddingVertical: 2, paddingHorizontal: 6, marginTop: 3 }, isTallScreen && { marginTop: 6 }]}>
-                  <ShieldCheck size={isSmallScreen ? 12 : 14} color={PURPLE} />
+                  <ShieldCheck size={isSmallScreen ? 12 : 14} color={ON_PURPLE.text} />
                   <Text style={[styles.safeShieldText, isSmallScreen && { fontSize: 10 }]}>Your data is safe with us</Text>
                 </View>
               </View>
-              <Image
-                source={
-                  isDarkMode
-                    ? require('../../assets/images/hero_mpin_dark.png')
-                    : require('../../assets/images/hero_mpin.png')
-                }
-                style={[styles.heroMpinImg, isSmallScreen && { width: 80, height: 65 }, isTallScreen && { width: 110, height: 90 }]}
-                resizeMode="contain"
-              />
+              <AuthPerson who="plumber" width={isSmallScreen ? 96 : (isTallScreen ? 150 : 124)} height={isSmallScreen ? 84 : (isTallScreen ? 140 : 112)} />
             </View>
 
             {/* Floating Form Card */}
@@ -218,10 +186,10 @@ const SetMpinScreen = ({ navigation, route }) => {
                     <RoleIcon size={isSmallScreen ? 13 : 16} color={roleMeta.color} />
                   </View>
                   <View style={{ flex: 1, minWidth: 0, justifyContent: 'center' }}>
-                    <Text style={[styles.userName, { color: textMain, fontSize: isSmallScreen ? 12 : 13 }]} numberOfLines={1} ellipsizeMode="tail">
+                    <Text style={[styles.userName, { color: textMain, fontSize: isSmallScreen ? 12 : 13 }]} numberOfLines={2} ellipsizeMode="tail">
                       {name || 'User'}
                     </Text>
-                    <Text style={[styles.userPhone, { color: textSub, fontSize: isSmallScreen ? 10.5 : 11.5 }]} numberOfLines={1} ellipsizeMode="tail">
+                    <Text style={[styles.userPhone, { color: textSub, fontSize: isSmallScreen ? 10.5 : 11.5 }]} numberOfLines={2} ellipsizeMode="tail">
                       +91 {phone} · {roleMeta.label}
                     </Text>
                   </View>
@@ -387,8 +355,8 @@ const SetMpinScreen = ({ navigation, route }) => {
               </View>
 
               <View style={[styles.reassuranceRow, isSmallScreen && { marginTop: 3 }]}>
-                <ShieldCheck size={13} color="#10B981" />
-                <Text style={[styles.reassuranceText, { color: textSub, fontSize: isSmallScreen ? 10 : 11 }]}>
+                <ShieldCheck size={13} color="#6EE7B7" />
+                <Text style={[styles.reassuranceText, { color: ON_PURPLE.dim, fontSize: isSmallScreen ? 10 : 11 }]}>
                   Use this MPIN the next time you sign in
                 </Text>
               </View>
@@ -412,26 +380,6 @@ const SetMpinScreen = ({ navigation, route }) => {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    overflow: 'hidden',
-  },
-  bgOrbTopLeft: {
-    position: 'absolute',
-    top: -50,
-    left: -50,
-    width: 240,
-    height: 240,
-    borderRadius: 120,
-    opacity: 0.14,
-    overflow: 'hidden',
-  },
-  bgOrbBottomRight: {
-    position: 'absolute',
-    bottom: 80,
-    right: -70,
-    width: 260,
-    height: 260,
-    borderRadius: 130,
-    opacity: 0.12,
     overflow: 'hidden',
   },
   scrollContent: {
@@ -466,32 +414,30 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 6,
   },
   headerTextCol: {
     flex: 1,
     paddingRight: 6,
+    paddingBottom: 12,
   },
   heroHeadline: {
+    color: ON_PURPLE.text,
     fontSize: 22,
     fontWeight: '900',
     letterSpacing: -0.4,
     lineHeight: 26,
   },
   heroSub: {
-    fontSize: 11,
+    color: ON_PURPLE.dim,
+    fontSize: 12,
     fontWeight: '500',
     marginTop: 2,
     lineHeight: 14,
   },
-  heroMpinImg: {
-    width: 120,
-    height: 85,
-  },
   safeShieldPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F5F3FF',
+    backgroundColor: ON_PURPLE.pill,
     borderRadius: 12,
     paddingHorizontal: 10,
     paddingVertical: 4,
@@ -502,7 +448,7 @@ const styles = StyleSheet.create({
   safeShieldText: {
     fontSize: 10.5,
     fontWeight: '700',
-    color: '#6C47FF',
+    color: ON_PURPLE.text,
   },
   card: {
     borderRadius: 20,
