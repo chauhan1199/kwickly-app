@@ -88,6 +88,8 @@ const flattenSettings = (s) => ({
     maintenanceMode: s.maintenance?.mode || false,
     maintenanceMsg: s.maintenance?.message || '',
     appName: s.branding?.appName || 'Kwickly',
+    supportPhone: s.support?.phone || '',
+    supportEmail: s.support?.email || 'support@kwickly.com',
     logoUrl: s.branding?.logoUrl || '',
     iconUrl: s.branding?.iconUrl || '',
     // Subscriptions (Flat keys for standard plans)
@@ -119,6 +121,8 @@ const mapFlatToNested = (body) => {
         maintenanceMode: 'maintenance.mode',
         maintenanceMsg: 'maintenance.message',
         appName: 'branding.appName',
+        supportPhone: 'support.phone',
+        supportEmail: 'support.email',
         logoUrl: 'branding.logoUrl',
         iconUrl: 'branding.iconUrl',
         freeTrialDays: 'subscription.freeTrialDays',
@@ -216,6 +220,8 @@ const buildPublicSettings = (settings) => ({
     maintenanceMode: settings.maintenance?.mode || false,
     maintenanceMsg: settings.maintenance?.message || '',
     appName: settings.branding?.appName || 'Kwickly',
+    supportPhone: settings.support?.phone || '',
+    supportEmail: settings.support?.email || 'support@kwickly.com',
     logoUrl: settings.branding?.logoUrl || '',
     iconUrl: settings.branding?.iconUrl || '',
     maxRadius: settings.radius?.maxKm || 25,
@@ -246,7 +252,7 @@ const buildPublicSettings = (settings) => ({
 
 exports.getPublicSettings = catchAsync(async (req, res) => {
     const cachedData = await getCache('public_settings');
-    if (cachedData && cachedData.shopOrderFee && isFaqListValid(cachedData.faqs)) {
+    if (cachedData && cachedData.shopOrderFee && cachedData.supportPhone !== undefined && isFaqListValid(cachedData.faqs)) {
         return successResponse(res, cachedData, 'Public settings from cache');
     }
 

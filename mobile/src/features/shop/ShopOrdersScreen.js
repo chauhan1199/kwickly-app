@@ -30,6 +30,8 @@ import {
   X
 } from 'lucide-react-native';
 import { shopService } from '../../services/shopService';
+import { mergePages } from '../../utils/mergePages';
+import ShowMore from '../../components/ui/ShowMore';
 import useSocket from '../../hooks/useSocket';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
@@ -48,10 +50,14 @@ const ShopOrdersScreen = ({ navigation }) => {
 
   const filters = ['All', 'New', 'Packing', 'Out', 'Delivered', 'Cancelled'];
 
-  const fetchOrders = useCallback(async (isBackground = false) => {
+  const [total, setTotal] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const pagesRef = useRef(1);
+
+  const fetchOrders = useCallback(async (isBackground = false, page = 1) => {
     try {
       if (!isBackground) setLoading(true);
-      const res = await shopService.getShopOrders();
+      const res = await shopService.getShopOrders(undefined, page);
       if (res.data?.status === 'success') {
         const list = res.data.data.orders || res.data.data;
         const mapped = list.map(order => {
@@ -110,10 +116,14 @@ const ShopOrdersScreen = ({ navigation }) => {
             label,
             time: dateStr,
             slot: order.deliverySlot?.time || order.deliverySlot?.label || (typeof order.deliverySlot === 'string' ? order.deliverySlot : ''),
-            originalOrder: order
+            originalOrder: order,
+            createdAt: order.createdAt
           };
         });
-        setOrders(mapped);
+        setOrders(prev => mergePages(prev, mapped, o => o.rawId));
+        // An empty page is the end, whatever the count says
+        setTotal(mapped.length ? res.data.data.total || mapped.length : 0);
+        return true;
       }
     } catch (e) {
       Alert.alert('Error', 'Failed to load orders');
@@ -122,6 +132,13 @@ const ShopOrdersScreen = ({ navigation }) => {
       setRefreshing(false);
     }
   }, [isDarkMode]);
+
+  const loadMore = async () => {
+    if (loadingMore) return;
+    setLoadingMore(true);
+    if (await fetchOrders(true, pagesRef.current + 1)) pagesRef.current += 1;
+    setLoadingMore(false);
+  };
 
   // Refetch on every focus; only the very first load shows the full-screen spinner
   const hasLoaded = useRef(false);
@@ -141,7 +158,7 @@ const ShopOrdersScreen = ({ navigation }) => {
   });
 
   const getFilterCount = (filter) => {
-    if (filter === 'All') return orders.length;
+    if (filter === 'All') return Math.max(total, orders.length);
     return orders.filter(o => o.filterKey.toLowerCase() === filter.toLowerCase()).length;
   };
 
@@ -185,7 +202,7 @@ const ShopOrdersScreen = ({ navigation }) => {
           <View style={{ flex: 1 }}>
             <Text style={styles.appBarTitle}>Customer Orders</Text>
             <Text style={styles.appBarSubtitle}>
-              {orders.length} total orders · {orders.filter(o => o.filterKey === 'New' || o.filterKey === 'Packing').length} active
+              {Math.max(total, orders.length)} total orders · {orders.filter(o => o.filterKey === 'New' || o.filterKey === 'Packing').length} active
             </Text>
           </View>
 
@@ -359,6 +376,7 @@ const ShopOrdersScreen = ({ navigation }) => {
               ))}
             </View>
           )}
+          {!loading && orders.length < total ? <ShowMore onPress={loadMore} loading={loadingMore} /> : null}
           <View style={{ height: 40 }} />
         </ScrollView>
       </View>

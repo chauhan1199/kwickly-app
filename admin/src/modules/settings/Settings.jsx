@@ -59,7 +59,7 @@ export default function Settings() {
       setTimeout(() => setSavedMsg(''), 3500)
     } catch (e) {
       if (isAbortError(e)) return
-      showToast('Failed to save setting', 'error')
+      showToast(e.response?.data?.message || 'Failed to save setting', 'error')
     }
   }
 
@@ -494,6 +494,33 @@ export default function Settings() {
                 placeholder="e.g. Kwickly"
               />
               <div className="settings-hint">This name appears in the sidebar, browser title, and notifications.</div>
+            </div>
+
+            <div className="grid-2" style={{ marginTop: 24 }}>
+              <div className="form-group">
+                <label className="form-label">Support Phone Number</label>
+                <input
+                  type="tel"
+                  className="form-control"
+                  value={settings.supportPhone || ''}
+                  onChange={e => setLocal('supportPhone', e.target.value)}
+                  onBlur={e => save('supportPhone', e.target.value.trim())}
+                  placeholder="e.g. +91 98765 43210"
+                />
+                <div className="settings-hint">Used by "Call Us" in the app. Leave it empty to hide the call button.</div>
+              </div>
+              <div className="form-group">
+                <label className="form-label">Support Email</label>
+                <input
+                  type="email"
+                  className="form-control"
+                  value={settings.supportEmail || ''}
+                  onChange={e => setLocal('supportEmail', e.target.value)}
+                  onBlur={e => save('supportEmail', e.target.value.trim())}
+                  placeholder="support@kwickly.com"
+                />
+                <div className="settings-hint">Shown on the Help & Support page of the app.</div>
+              </div>
             </div>
 
             <div className="grid-2" style={{ marginTop: 24 }}>

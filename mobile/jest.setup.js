@@ -36,3 +36,16 @@ jest.mock('@react-native-community/netinfo', () => ({
   fetch: jest.fn(() => Promise.resolve({ isConnected: true })),
 }));
 
+
+
+jest.mock('react-native-keychain', () => ({
+  BIOMETRY_TYPE: { FACE_ID: 'FaceID', TOUCH_ID: 'TouchID', FACE: 'Face', FINGERPRINT: 'Fingerprint', IRIS: 'Iris' },
+  ACCESS_CONTROL: { BIOMETRY_CURRENT_SET: 'BiometryCurrentSet' },
+  ACCESSIBLE: { WHEN_PASSCODE_SET_THIS_DEVICE_ONLY: 'AccessibleWhenPasscodeSetThisDeviceOnly' },
+  ERROR_CODE: { AUTH_INVALIDATED: 'E_AUTH_INVALIDATED', AUTH_CANCELED: 'E_AUTH_CANCELED' },
+  getSupportedBiometryType: jest.fn(() => Promise.resolve(null)),
+  hasGenericPassword: jest.fn(() => Promise.resolve(false)),
+  getGenericPassword: jest.fn(() => Promise.resolve(false)),
+  setGenericPassword: jest.fn(() => Promise.resolve({ service: 's', storage: 'k' })),
+  resetGenericPassword: jest.fn(() => Promise.resolve(true)),
+}));

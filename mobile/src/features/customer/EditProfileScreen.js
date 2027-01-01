@@ -21,7 +21,7 @@ import { customerService } from '../../services/customerService';
 import LinearGradient from 'react-native-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronLeft, Camera, User, Phone, Mail, Lock, CheckCircle2, ShieldCheck } from 'lucide-react-native';
-import { getImageUrl } from '../../utils/helpers';
+import { getImageUrl, requestCameraPermission } from '../../utils/helpers';
 import { launchImageLibrary, launchCamera } from 'react-native-image-picker';
 
 const EditProfileScreen = ({ navigation }) => {
@@ -58,6 +58,10 @@ const EditProfileScreen = ({ navigation }) => {
           text: "Take Photo",
           onPress: async () => {
             try {
+              if (!(await requestCameraPermission())) {
+                Alert.alert('Permission Denied', 'Camera permission is required to take photos.');
+                return;
+              }
               const result = await launchCamera({ 
                 mediaType: 'photo', 
                 quality: 0.8, 
@@ -110,6 +114,11 @@ const EditProfileScreen = ({ navigation }) => {
   const handleSave = async () => {
     if (!name.trim()) {
       Alert.alert('Validation Error', 'Please enter your full name.');
+      return;
+    }
+
+    if (user?.email && !email.trim()) {
+      Alert.alert('Validation Error', 'Your email can be changed, but not removed.');
       return;
     }
 

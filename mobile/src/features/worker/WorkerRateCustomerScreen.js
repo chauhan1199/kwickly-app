@@ -17,6 +17,7 @@ import Button from '../../components/ui/Button';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
 import { ChevronLeft, Star } from 'lucide-react-native';
+import { goToDashboard } from '../../utils/workerNavigation';
 import { jobService } from '../../services/jobService';
 
 const WorkerRateCustomerScreen = ({ route, navigation }) => {
@@ -24,7 +25,9 @@ const WorkerRateCustomerScreen = ({ route, navigation }) => {
   const [rating, setRating] = useState(5);
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const { jobId, customerName } = route.params || {};
+  // isDispute: opened from "Customer underpaid? Report partial payment"
+  const { jobId, customerName, isDispute } = route.params || {};
+  const [amountReceived, setAmountReceived] = useState('');
   
   const insets = useSafeAreaInsets();
   const androidHeight = Platform.OS === 'android' ? (StatusBar.currentHeight || 0) : 0;
@@ -36,8 +39,19 @@ const WorkerRateCustomerScreen = ({ route, navigation }) => {
       Alert.alert('Error', 'No job ID found');
       return;
     }
+    if (isDispute && !(Number(amountReceived) > 0)) {
+      Alert.alert('Amount needed', 'Enter the amount you actually received.');
+      return;
+    }
     setSubmitting(true);
     try {
+      if (isDispute) {
+        await jobService.reportPartialPayment(jobId, { amountReceived: Number(amountReceived), reason: note.trim() || undefined });
+        Alert.alert('Report Sent', 'Our team will check this payment and contact you.', [
+          { text: 'Back to Home', onPress: () => goToDashboard(navigation) }
+        ]);
+        return;
+      }
       await jobService.rateCustomer(jobId, { score: rating, review: note });
       Alert.alert(
         "Rating Submitted",
@@ -45,12 +59,12 @@ const WorkerRateCustomerScreen = ({ route, navigation }) => {
         [
           {
             text: "Back to Home",
-            onPress: () => navigation.navigate('Dashboard')
+            onPress: () => goToDashboard(navigation)
           }
         ]
       );
     } catch (e) {
-      Alert.alert('Error', e.response?.data?.message || 'Failed to submit rating');
+      Alert.alert('Error', e.response?.data?.message || (isDispute ? 'Could not send the report. Please try again.' : 'Failed to submit rating'));
     } finally {
       setSubmitting(false);
     }
@@ -65,7 +79,7 @@ const WorkerRateCustomerScreen = ({ route, navigation }) => {
           <ChevronLeft size={22} color={theme.colors.text} />
         </TouchableOpacity>
         <View style={{ flex: 1, marginLeft: 12 }}>
-          <Text style={styles.appBarTitle}>Rate the Customer</Text>
+          <Text style={styles.appBarTitle}>{isDispute ? 'Report Partial Payment' : 'Rate the Customer'}</Text>
         </View>
       </View>
 
@@ -86,8 +100,17 @@ const WorkerRateCustomerScreen = ({ route, navigation }) => {
             </View>
 
             <Text style={styles.customerName} numberOfLines={1}>{customerName || 'Customer'}</Text>
-            <Text style={styles.subText}>How was the customer?</Text>
+            <Text style={styles.subText}>{isDispute ? 'How much money did you receive?' : 'How was the customer?'}</Text>
 
+            {isDispute ? (
+              <TextInput
+                style={[styles.textInput, { height: 52, minHeight: 52 }]}
+                placeholder="Amount received (₹)"
+                keyboardType="numeric"
+                value={amountReceived}
+                onChangeText={(t) => setAmountReceived(t.replace(/[^0-9.]/g, ''))}
+              />
+            ) : (
             <View style={styles.starsContainer}>
               {[1, 2, 3, 4, 5].map((star) => (
                 <TouchableOpacity key={star} onPress={() => setRating(star)}>
@@ -100,6 +123,7 @@ const WorkerRateCustomerScreen = ({ route, navigation }) => {
                 </TouchableOpacity>
               ))}
             </View>
+            )}
 
             <TextInput
               style={styles.textInput}
@@ -110,7 +134,7 @@ const WorkerRateCustomerScreen = ({ route, navigation }) => {
               textAlignVertical="top"
             />
 
-            <Button wrapperStyle={{ alignSelf: 'stretch' }} title={submitting ? "Submitting..." : "Submit Rating"} onPress={handleSubmit} disabled={submitting} />
+            <Button wrapperStyle={{ alignSelf: 'stretch' }} title={submitting ? 'Submitting...' : isDispute ? 'Send Report' : 'Submit Rating'} onPress={handleSubmit} disabled={submitting} />
 
           </View>
         </TouchableWithoutFeedback>

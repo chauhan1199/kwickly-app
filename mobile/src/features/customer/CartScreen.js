@@ -12,6 +12,7 @@ import { SkeletonScreen } from '../../components/ui/Skeleton';
 import { TextInput } from '../../components/ui/TextField';
 import LinearGradient from 'react-native-linear-gradient';
 import Clipboard from '@react-native-clipboard/clipboard';
+import { addressLine } from '../../utils/helpers';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
 import { useCart } from '../../context/CartContext';
@@ -149,12 +150,13 @@ const CartScreen = ({ route, navigation }) => {
   const getFullDateString = (offset) => {
     const d = new Date();
     d.setDate(d.getDate() + offset);
-    return d.toISOString().split('T')[0];
+    // The phone's own date: toISOString() is UTC and gives yesterday until 5:30 am in India
+    return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-');
   };
 
   const loadDeliverySlots = useCallback(async () => {
     try {
-      const shopId = typeof cart?.shopId === 'object' ? (cart.shopId._id || cart.shopId.id) : cart?.shopId;
+      const shopId = cart?.shopId?._id ?? cart?.shopId;
       if (!shopId) return;
       const res = await shopService.getShopById(shopId);
       const shopData = res.data?.data || res.data;
@@ -328,12 +330,12 @@ const CartScreen = ({ route, navigation }) => {
     setIsProcessing(true);
     try {
 
-      const fullAddressStr = `${defaultAddress.label || 'Home'}: ${[defaultAddress.street || defaultAddress.address, defaultAddress.city].filter(Boolean).join(', ')}`.trim();
+      const fullAddressStr = `${defaultAddress.label || 'Home'}: ${addressLine(defaultAddress)}`.trim();
 
       const orderPayload = {
         shopId,
         items: cart.items.map(i => ({
-          productId: typeof i.productId === 'object' ? (i.productId._id || i.productId.id) : (i.productId || i._id),
+          productId: i.productId?._id ?? i.productId,
           name: i.name || 'Product',
           price: Number(i.price) || 0,
           qty: Number(i.qty) || 1
@@ -609,8 +611,14 @@ const CartScreen = ({ route, navigation }) => {
 
   const defaultAddress = user?.addresses?.find(a => a.isPrimary) || user?.addresses?.[0];
   const deliveryAddressStr = defaultAddress
-    ? `${defaultAddress.label || 'Home'}: ${defaultAddress.street || ''}, ${defaultAddress.city || ''}`
+    ? `${defaultAddress.label || 'Home'}: ${addressLine(defaultAddress)}`
     : 'No address saved';
+
+  // Says why when the shop has no more stock or the request failed
+  const changeCart = async (change) => {
+    const res = await change;
+    if (res && !res.success) showAlert({ type: 'warning', title: 'Cart not updated', message: res.message || 'Please try again.' });
+  };
 
   const renderCartItem = ({ item }) => (
     <View style={styles.itemCard}>
@@ -630,16 +638,16 @@ const CartScreen = ({ route, navigation }) => {
       </View>
       <View style={styles.itemActions}>
         <View style={styles.qtyRow}>
-          <TouchableOpacity style={styles.qtyBtn} onPress={() => updateItem(item._id, item.qty - 1)}>
+          <TouchableOpacity style={styles.qtyBtn} onPress={() => changeCart(updateItem(item._id, item.qty - 1))}>
             <Minus size={14} color={theme.colors.text} />
           </TouchableOpacity>
           <Text style={styles.qtyNum}>{item.qty}</Text>
-          <TouchableOpacity style={styles.qtyBtn} onPress={() => updateItem(item._id, item.qty + 1)}>
+          <TouchableOpacity style={styles.qtyBtn} onPress={() => changeCart(updateItem(item._id, item.qty + 1))}>
             <Plus size={14} color={theme.colors.text} />
           </TouchableOpacity>
         </View>
         <Text style={styles.itemSubtotal}>₹{rupees(item.price * item.qty)}</Text>
-        <TouchableOpacity onPress={() => removeItem(item._id)} style={styles.removeBtn}>
+        <TouchableOpacity onPress={() => changeCart(removeItem(item._id))} style={styles.removeBtn}>
           <Trash2 size={14} color="#ef4444" />
         </TouchableOpacity>
       </View>
@@ -1115,11 +1123,11 @@ const CartScreen = ({ route, navigation }) => {
               <X size={20} color={theme.colors.textDim} />
             </TouchableOpacity>
 
-            <IsoScene name={orderSuccessModal?.isPaid ? 'success' : 'clock'} size={150} pieces="stars" />
+            <IsoScene name={orderSuccessModal?.isPaid || orderSuccessModal?.method === 'Cash on Delivery' ? 'success' : 'clock'} size={150} pieces="stars" />
 
-            <Text style={styles.successModalTitle}>{orderSuccessModal?.isPaid ? 'Order Placed!' : 'Payment Received'}</Text>
+            <Text style={styles.successModalTitle}>{orderSuccessModal?.isPaid || orderSuccessModal?.method === 'Cash on Delivery' ? 'Order Placed!' : 'Payment Received'}</Text>
             <Text style={styles.successModalSub}>
-              {orderSuccessModal?.isPaid ? (
+              {orderSuccessModal?.isPaid || orderSuccessModal?.method === 'Cash on Delivery' ? (
                 <>Order <Text style={{ fontWeight: '900', color: theme.colors.text }}>{orderSuccessModal?.orderNumber}</Text> has been created successfully.</>
               ) : (
                 <>Payment received, waiting for confirmation. Order <Text style={{ fontWeight: '900', color: theme.colors.text }}>{orderSuccessModal?.orderNumber}</Text> is placed and will be confirmed once the payment is verified.</>
@@ -1138,7 +1146,7 @@ const CartScreen = ({ route, navigation }) => {
                 <Text style={styles.successDetailKey}>Payment Method</Text>
                 <View style={styles.paymentMethodPill}>
                   <Text style={styles.paymentMethodPillText}>
-                    {orderSuccessModal?.method === 'Wallet' ? 'Kwickly Wallet' : 'Direct UPI'}
+                    {orderSuccessModal?.method === 'Wallet' ? 'Kwickly Wallet' : orderSuccessModal?.method === 'Cash on Delivery' ? 'Cash on Delivery' : 'Direct UPI'}
                   </Text>
                 </View>
               </View>
@@ -1153,7 +1161,7 @@ const CartScreen = ({ route, navigation }) => {
                     styles.paymentStatusBadgeText,
                     orderSuccessModal?.isPaid ? styles.statusTextPaid : styles.statusTextPending
                   ]}>
-                    {orderSuccessModal?.isPaid ? '✓ Paid' : 'Awaiting Confirmation'}
+                    {orderSuccessModal?.isPaid ? '✓ Paid' : orderSuccessModal?.method === 'Cash on Delivery' ? 'Pay on delivery' : 'Awaiting Confirmation'}
                   </Text>
                 </View>
               </View>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { 
   ScrollView, 
   View, 
@@ -58,6 +58,7 @@ const WorkerManageServicesScreen = ({ navigation }) => {
   const [refreshing, setRefreshing] = useState(false);
   const [savingRadius, setSavingRadius] = useState(false);
   const [savingServices, setSavingServices] = useState(false);
+  const profileLoadedRef = useRef(false);
   const [services, setServices] = useState([]);
   const [radius, setRadius] = useState(15);
   
@@ -78,21 +79,28 @@ const WorkerManageServicesScreen = ({ navigation }) => {
 
   useEffect(() => {
     fetchData();
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A failed request must not look like "no services": saving then would wipe the saved ones
+  const applyLoaded = (profileRes, catRes) => {
+    const profileData = profileRes?.data?.data;
+    if (profileData) {
+      setServices(profileData.services || []);
+      if (!profileLoadedRef.current) setRadius(profileData.serviceRadius || 15);
+      profileLoadedRef.current = true;
+    } else if (!profileLoadedRef.current) {
+      Alert.alert('Error', 'Could not load your services. Pull down to try again.');
+    }
+    if (catRes?.data?.data) setAllCategories(catRes.data.data);
+  };
 
   const fetchData = async () => {
     try {
-      setLoading(true);
       const [profileRes, catRes] = await Promise.all([
         workerService.getProfile().catch(() => null),
         jobService.getCategories().catch(() => null)
       ]);
-      const profileData = profileRes?.data?.data || {};
-      const catData = catRes?.data?.data || [];
-      
-      setServices(profileData.services || []);
-      setRadius(profileData.serviceRadius || 15);
-      setAllCategories(catData || []);
+      applyLoaded(profileRes, catRes);
     } catch (error) {
       Alert.alert('Error', 'Failed to load services');
     } finally {
@@ -107,12 +115,7 @@ const WorkerManageServicesScreen = ({ navigation }) => {
         workerService.getProfile().catch(() => null),
         jobService.getCategories({ refresh: 'true' }).catch(() => null)
       ]);
-      const profileData = profileRes?.data?.data || {};
-      const catData = catRes?.data?.data || [];
-
-      setServices(profileData.services || []);
-      setRadius(profileData.serviceRadius || 15);
-      setAllCategories(catData || []);
+      applyLoaded(profileRes, catRes);
     } catch (error) {
       Alert.alert('Error', 'Failed to refresh services');
     } finally {
@@ -138,6 +141,10 @@ const WorkerManageServicesScreen = ({ navigation }) => {
   };
 
   const saveServices = async (updatedServices) => {
+    if (!profileLoadedRef.current) {
+      Alert.alert('Services Error', 'Your saved services are not loaded yet. Pull down to try again.');
+      return false;
+    }
     try {
       setSavingServices(true);
       const payload = updatedServices.map(s => {
@@ -167,10 +174,9 @@ const WorkerManageServicesScreen = ({ navigation }) => {
   };
 
   const handleToggleService = async (serviceIndex) => {
-    const newServices = [...services];
-    newServices[serviceIndex].isActive = !newServices[serviceIndex].isActive;
+    const newServices = services.map((s, idx) => (idx === serviceIndex ? { ...s, isActive: s.isActive === false } : s));
     setServices(newServices);
-    await saveServices(newServices);
+    if (!(await saveServices(newServices))) setServices(services);
   };
 
   const handleRemoveService = (serviceIndex) => {
@@ -185,7 +191,7 @@ const WorkerManageServicesScreen = ({ navigation }) => {
           onPress: async () => {
             const newServices = services.filter((_, idx) => idx !== serviceIndex);
             setServices(newServices);
-            await saveServices(newServices);
+            if (!(await saveServices(newServices))) setServices(services);
           }
         }
       ]

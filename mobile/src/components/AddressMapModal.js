@@ -60,6 +60,8 @@ export const AddressMapModal = ({
   const [label, setLabel] = useState(initialData?.label || 'Home');
   const [customLabel, setCustomLabel] = useState('');
   const [flatBuilding, setFlatBuilding] = useState('');
+  const flatTypedRef = useRef(false); // the map must not overwrite a flat number the user typed
+  const areaTypedRef = useRef(false);
   const [streetArea, setStreetArea] = useState('');
   const [city, setCity] = useState('');
   const [stateName, setStateName] = useState('');
@@ -137,6 +139,8 @@ export const AddressMapModal = ({
           setCustomLabel(initLabel);
         }
 
+        flatTypedRef.current = Boolean(initialData.street);
+        areaTypedRef.current = false;
         setFlatBuilding(initialData.street || '');
         setStreetArea(initialData.area || '');
         setCity(initialData.city || '');
@@ -157,6 +161,8 @@ export const AddressMapModal = ({
       } else {
         setLabel('Home');
         setCustomLabel('');
+        flatTypedRef.current = false;
+        areaTypedRef.current = false;
         setFlatBuilding('');
         setStreetArea('');
         setCity('');
@@ -209,8 +215,8 @@ export const AddressMapModal = ({
 
         const areaJoined = [road, suburb].filter(Boolean).join(', ');
         
-        if (bld) setFlatBuilding(bld);
-        setStreetArea(areaJoined || bld || data.name || '');
+        if (bld && !flatTypedRef.current) setFlatBuilding(bld);
+        if (!areaTypedRef.current) setStreetArea(areaJoined || bld || data.name || '');
         if (cityName) setCity(cityName);
         if (st) setStateName(st);
         if (pin && pin.length === 6) setPincode(pin);
@@ -233,8 +239,8 @@ export const AddressMapModal = ({
         const pin = (p.postcode || '').replace(/\D/g, '').slice(0, 6);
 
         const areaJoined = [road, suburb].filter(Boolean).join(', ');
-        if (bld) setFlatBuilding(bld);
-        setStreetArea(areaJoined || bld || '');
+        if (bld && !flatTypedRef.current) setFlatBuilding(bld);
+        if (!areaTypedRef.current) setStreetArea(areaJoined || bld || '');
         if (cityName) setCity(cityName);
         if (st) setStateName(st);
         if (pin && pin.length === 6) setPincode(pin);
@@ -485,7 +491,8 @@ export const AddressMapModal = ({
 
     const areaCombined = [street, district].filter(Boolean).join(', ') || bld;
 
-    if (bld) setFlatBuilding(bld);
+    if (bld && !flatTypedRef.current) setFlatBuilding(bld);
+    areaTypedRef.current = false; // a chosen search result replaces the area
     if (areaCombined) setStreetArea(areaCombined);
     if (cityName) setCity(cityName);
     if (item.state) setStateName(item.state);
@@ -795,7 +802,7 @@ export const AddressMapModal = ({
               style={dynamicStyles.textInput}
               placeholder="e.g. Flat 403, Olive Residency, Block B"
               translated value={flatBuilding}
-              onChangeText={setFlatBuilding}
+              onChangeText={(t) => { flatTypedRef.current = t.trim() !== ''; setFlatBuilding(t); }}
             />
 
             {/* Area / Landmark */}
@@ -804,7 +811,7 @@ export const AddressMapModal = ({
               style={dynamicStyles.textInput}
               placeholder="e.g. Near DMart, IOC Road, Chandkheda"
               translated value={streetArea}
-              onChangeText={setStreetArea}
+              onChangeText={(t) => { areaTypedRef.current = t.trim() !== ''; setStreetArea(t); }}
             />
 
             {/* City & Pincode Row */}

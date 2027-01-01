@@ -220,7 +220,7 @@ exports.getWorkerQuotes = catchAsync(async (req, res) => {
     const quotes = await Quote.find(query)
         .populate({
             path: 'jobId',
-            select: 'category subcategory description location addressDetails status createdAt payment customerId',
+            select: 'category subcategory description location addressDetails status createdAt payment customerId preferredDate timeSlot reschedule',
             // Name only: the worker's quote list labels each job by customer
             populate: { path: 'customerId', select: 'name' }
         })

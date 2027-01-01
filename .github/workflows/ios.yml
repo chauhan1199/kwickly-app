@@ -87,7 +87,9 @@ jobs:
           print((request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: " | "))
           SWIFT
           echo "::notice::On screen: $(swift read.swift)"
-          xcrun simctl spawn "$id" launchctl list | grep -q com.kwicklymobile || { echo "::error::The app closed by itself"; exit 1; }
+          # Not "| grep -q": it stops reading at the match, and pipefail then reports a running app as closed
+          running=$(xcrun simctl spawn "$id" launchctl list)
+          [[ $running == *com.kwicklymobile* ]] || { echo "::error::The app closed by itself"; exit 1; }
       - uses: actions/upload-artifact@v7
         if: always() && matrix.sdk == 'iphonesimulator'
         with:

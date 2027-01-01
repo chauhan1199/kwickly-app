@@ -14,16 +14,19 @@ import IsoIcon from '../../components/iso/IsoIcon';
 import { TouchableOpacity } from '../../components/ui/Touchable';
 import MapWebView from '../../components/map/MapWebView';
 import { buildTrackingMapHtml } from '../../components/map/mapHtml';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
+import { getSafeBottomInset, getSafeTopInset } from '../../utils/safeInsets';
 import { useAuth } from '../../context/AuthContext';
 import useSocket from '../../hooks/useSocket';
 import { shopService } from '../../services/shopService';
 import LinearGradient from 'react-native-linear-gradient';
 import AppBar from '../../components/AppBar';
+import Modal from '../../components/ui/Modal';
 import { distanceKm, estimateEtaMinutes, formatDistance } from '../../utils/geo';
 import { 
   Check, Clock, CheckCircle2, XCircle, AlertTriangle, 
-  Package, MapPin, FileText, ArrowLeft, RefreshCw, Wallet, RotateCcw 
+  Package, MapPin, FileText, ArrowLeft, RefreshCw, Wallet, RotateCcw, X 
 } from 'lucide-react-native';
 import { tr, trLines } from '../../i18n';
 
@@ -38,6 +41,7 @@ const ShopOrderDetailsScreen = ({ route, navigation }) => {
   const [showMap, setShowMap] = useState(false);
 
   const styles = createStyles(theme, isDarkMode);
+  const insets = useSafeAreaInsets();
 
   const [renewingOtp, setRenewingOtp] = useState(false);
   // Issue a fresh OTP when the old one expired or got locked by wrong attempts.
@@ -557,11 +561,31 @@ const ShopOrderDetailsScreen = ({ route, navigation }) => {
 
         <View style={{ height: 40 }} />
       </ScrollView>
+
+      <Modal visible={showMap} animationType="slide" onRequestClose={() => setShowMap(false)}>
+        <View style={[styles.mapScreen, { paddingTop: getSafeTopInset(insets, 0), paddingBottom: getSafeBottomInset(insets) }]}>
+          <View style={styles.mapHeader}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.mapTitle} numberOfLines={1}>{trackingTitle}</Text>
+              <Text style={styles.mapSub} numberOfLines={2}>{trackingSub}</Text>
+            </View>
+            <TouchableOpacity style={styles.mapClose} onPress={() => setShowMap(false)} accessibilityRole="button" accessibilityLabel={tr('Close')}>
+              <X size={22} color={theme.colors.text} />
+            </TouchableOpacity>
+          </View>
+          <MapWebView html={mapHTML} dark={isDarkMode} />
+        </View>
+      </Modal>
     </View>
   );
 };
 
 const createStyles = (theme, isDarkMode) => StyleSheet.create({
+  mapScreen: { flex: 1, backgroundColor: theme.colors.background },
+  mapHeader: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12 },
+  mapTitle: { fontSize: 17, fontWeight: '800', color: theme.colors.text },
+  mapSub: { fontSize: 13, color: theme.colors.textDim, marginTop: 2 },
+  mapClose: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: 8 },
   renewOtpBtn: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, marginTop: 4 },
   renewOtpText: { fontSize: 13, fontWeight: '700', textDecorationLine: 'underline' },
   container: {

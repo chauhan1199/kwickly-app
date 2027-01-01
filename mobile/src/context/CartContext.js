@@ -35,7 +35,8 @@ export const CartProvider = ({ children }) => {
         setCart(null);
       }
     } catch (e) {
-      setCart(null);
+      // Keep the cart on a network or server error: it is not empty, it only could not be read
+      if (e?.response?.status === 401) setCart(null);
     } finally {
       setLoading(false);
     }

@@ -22,7 +22,11 @@ const FILTERS = [
 const ACTIVE = ['BROADCASTING', 'QUOTES_RECEIVED', 'ALLOCATED', 'ARRIVING', 'IN_PROGRESS', 'COMPLETED'];
 const DONE = ['PAID', 'CLOSED'];
 
-const statusStyle = (status) => {
+const isPaymentInCheck = (job) => ['PENDING_VERIFICATION', 'PENDING_CONFIRMATION'].includes(job.payment?.status);
+
+const statusStyle = (job) => {
+  const { status } = job;
+  if (status === 'COMPLETED' && isPaymentInCheck(job)) return { bg: '#FEF3C7', text: '#B45309', label: 'Payment being checked' };
   if (status === 'COMPLETED') return { bg: '#FEF3C7', text: '#B45309', label: 'Payment due' };
   if (DONE.includes(status)) return { bg: '#D1FAE5', text: '#047857', label: 'Paid' };
   if (status === 'CANCELLED') return { bg: '#FEE2E2', text: '#B91C1C', label: 'Cancelled' };
@@ -32,6 +36,7 @@ const statusStyle = (status) => {
 
 // What the customer should do next for a job, shown under its card
 const nextStep = (job) => {
+  if (job.status === 'COMPLETED' && isPaymentInCheck(job)) return null;
   if (job.status === 'COMPLETED') return 'Enter the completion PIN and pay';
   if (DONE.includes(job.status) && !job.rating?.score) return 'Rate your worker';
   if (job.status === 'QUOTES_RECEIVED') return 'Quotes are waiting for you';
@@ -84,7 +89,7 @@ const MyBookingsScreen = ({ navigation }) => {
   };
 
   const renderItem = ({ item }) => {
-    const st = statusStyle(item.status);
+    const st = statusStyle(item);
     const amount = item.payment?.amount || item.payment?.quotedAmount || item.budget;
     const hint = nextStep(item);
     return (

@@ -3,6 +3,24 @@ const Message = require('./message.model');
 const catchAsync = require('../../helpers/async.helper');
 const { successResponse, errorResponse } = require('../../helpers/response.helper');
 
+/** Phone push for someone who does not have the app open. The chat itself is the record: no bell entry. */
+const pushChatMessage = async (message) => {
+    const Customer = require('../customer/customer.model');
+    const { sendFCMPush } = require('../../helpers/notifyUser.helper');
+    const receiver = await Customer.findById(message.receiverId).select('+fcmToken role').lean();
+    if (!receiver?.fcmToken) return;
+
+    const sender = message.senderId; // null when support writes
+    const name = sender ? sender.name || 'Kwickly user' : 'Kwickly Support';
+    await sendFCMPush(receiver.fcmToken, name, message.text ? String(message.text).slice(0, 200) : 'Sent you a photo', {
+        action: 'CHAT_MESSAGE',
+        targetRole: receiver.role,
+        partnerId: sender ? sender._id : 'admin',
+        partnerName: name,
+        jobId: message.jobId || undefined
+    });
+};
+
 exports.getChatHistory = catchAsync(async (req, res) => {
     const { partnerId, jobId } = req.query;
     const userId = req.user._id;
@@ -50,11 +68,12 @@ exports.getChatHistory = catchAsync(async (req, res) => {
 
     const messages = await Message.find(query)
         .populate('senderId', 'name profileImage role')
-        .sort('createdAt')
+        .sort('-createdAt')
         .limit(100)
         .lean();
 
-    return successResponse(res, messages, 'Chat history fetched successfully');
+    // The newest 100, oldest of them first
+    return successResponse(res, messages.reverse(), 'Chat history fetched successfully');
 });
 
 exports.sendMessage = catchAsync(async (req, res) => {
@@ -119,6 +138,8 @@ exports.sendMessage = catchAsync(async (req, res) => {
         // User-to-user (e.g., job chat)
         emitToUser(message.receiverId.toString(), 'NEW_MESSAGE', message);
     }
+
+    if (message.receiverId) pushChatMessage(message).catch(() => {});
 
     return successResponse(res, message, 'Message sent');
 });

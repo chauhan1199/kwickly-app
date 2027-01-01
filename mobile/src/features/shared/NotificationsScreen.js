@@ -92,6 +92,7 @@ const cleanNotificationText = (str) => {
 };
 
   // ── Fetch ─────────────────────────────────────────────────────────────────
+  const [loadFailed, setLoadFailed] = useState(false);
   const fetchNotifications = useCallback(async () => {
     try {
       const res = await notificationService.getMyNotifications();
@@ -109,10 +110,11 @@ const cleanNotificationText = (str) => {
           read:      userId ? n.readBy?.some(id => String(id) === String(userId)) : false,
         }));
         setNotifications(mapped);
+        setLoadFailed(false);
         refreshUnread();
       }
     } catch (e) {
-      // Non-critical, notifications will show as empty
+      setLoadFailed(true);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -316,11 +318,13 @@ const cleanNotificationText = (str) => {
     <View style={styles.emptyWrap}>
       <IsoScene name="bell" size={180} pieces="stars" />
       <Text style={[styles.emptyTitle, { color: theme.colors.text }]}>
-        {loading ? 'Loading...' : activeFilter === 'UNREAD' ? 'All Caught Up!' : 'No Notifications'}
+        {loading ? 'Loading...' : loadFailed ? 'Could not load' : activeFilter === 'UNREAD' ? 'All Caught Up!' : 'No Notifications'}
       </Text>
       <Text style={[styles.emptyBody, { color: theme.colors.textDim }]}>
         {loading
           ? 'Fetching your activity...'
+          : loadFailed
+          ? 'Check your internet and pull down to try again.'
           : activeFilter === 'UNREAD'
           ? "You've read everything. You're all set!"
           : "Job updates, order alerts, and wallet activity\nwill appear here."}

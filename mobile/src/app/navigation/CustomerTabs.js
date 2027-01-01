@@ -33,6 +33,7 @@ import ShopOrderDetailsScreen  from '../../features/customer/ShopOrderDetailsScr
 import CustomerShopOrdersScreen from '../../features/customer/CustomerShopOrdersScreen';
 import EditProfileScreen       from '../../features/customer/EditProfileScreen';
 import SavedAddressesScreen    from '../../features/customer/SavedAddressesScreen';
+import FavouriteWorkersScreen  from '../../features/customer/FavouriteWorkersScreen';
 import PaymentMethodsScreen    from '../../features/customer/PaymentMethodsScreen';
 import ReferEarnScreen         from '../../features/customer/ReferEarnScreen';
 import HelpSupportScreen       from '../../features/customer/HelpSupportScreen';
@@ -136,6 +137,8 @@ const ProfileStack = () => (
     <Stack.Screen name="EditProfile"         component={EditProfileScreen} />
     <Stack.Screen name="SavedAddresses"      component={SavedAddressesScreen} />
     <Stack.Screen name="PaymentMethods"      component={PaymentMethodsScreen} />
+    <Stack.Screen name="FavouriteWorkers"    component={FavouriteWorkersScreen} />
+    <Stack.Screen name="WorkerProfile"       component={WorkerProfileScreen} />
     <Stack.Screen name="CustomerShopOrders"  component={CustomerShopOrdersScreen} />
     <Stack.Screen name="OrderHistory"        component={OrderHistoryScreen} />
     <Stack.Screen name="OrderTracking"       component={OrderTrackingScreen} />

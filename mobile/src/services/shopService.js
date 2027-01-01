@@ -89,8 +89,20 @@ export const shopService = {
   getCustomerOrders: () =>
     withErrorHandling(() => api.get('/shoporders/customer')),
 
-  getShopOrders: (status) =>
-    withErrorHandling(() => api.get('/shoporders/shop', { params: { status } })),
+  getShopOrders: (status, page = 1) =>
+    withErrorHandling(() => api.get('/shoporders/shop', { params: { status, page } })),
+
+  // For the sales totals: every page, up to 2,000 orders
+  getAllShopOrders: async () => {
+    const orders = [];
+    for (let page = 1; page <= 20; page += 1) {
+      const data = (await shopService.getShopOrders('DELIVERED', page))?.data?.data;
+      const list = Array.isArray(data) ? data : data?.orders;
+      orders.push(...(Array.isArray(list) ? list : []));
+      if (!(data?.totalPages > page)) break;
+    }
+    return orders;
+  },
 
   getOrderById: (id) =>
     withErrorHandling(() => api.get(`/shoporders/${id}`)),

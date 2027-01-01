@@ -18,6 +18,7 @@ import AppBar from '../../components/AppBar';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import settingsService from '../../services/settingsService';
+import { callNumber, writeEmail } from '../../utils/openLink';
 import { ChevronRight, ChevronDown, ChevronUp } from 'lucide-react-native';
 
 // The licences of the map data require these names to stay available in the app, because the map
@@ -40,6 +41,8 @@ const HelpSupportScreen = ({ navigation }) => {
   const [faqs, setFaqs] = useState([]);
   const [selectedTopic, setSelectedTopic] = useState('ALL');
   const [expandedIndex, setExpandedIndex] = useState(null);
+  // Set by the admin. Without a number there is nobody to call, so the button is not shown.
+  const [contact, setContact] = useState({ phone: '', email: 'support@kwickly.com' });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -50,6 +53,8 @@ const HelpSupportScreen = ({ navigation }) => {
 
       const res = await settingsService.getPublicSettings();
       const serverFaqs = res.data?.data?.faqs;
+      const { supportPhone, supportEmail } = res.data?.data || {};
+      setContact((prev) => ({ phone: supportPhone || '', email: supportEmail || prev.email }));
       if (Array.isArray(serverFaqs) && serverFaqs.length > 0) {
         // Filter out dummy placeholder questions and sort by order
         const validFaqs = serverFaqs
@@ -144,30 +149,32 @@ const HelpSupportScreen = ({ navigation }) => {
             <Text style={styles.contactTitle}>Chat Support</Text>
             <Text style={styles.contactSub}>Chat with us in the app</Text>
           </TouchableOpacity>
+          {contact.phone ? (
           <TouchableOpacity 
             style={styles.contactCard} 
             activeOpacity={0.7}
-            onPress={() => Linking.openURL('tel:18001234567')}
+            onPress={() => callNumber(contact.phone.replace(/[\s-]/g, ''))}
           >
             <View style={[styles.iconBox, { backgroundColor: isDarkMode ? 'rgba(16, 185, 129, 0.16)' : '#dcfce7' }]}>
                <IsoIcon name="phone" size={34} />
             </View>
             <Text style={styles.contactTitle}>Call Us</Text>
-            <Text style={styles.contactSub}>Talk to our team</Text>
+            <Text style={styles.contactSub}>{contact.phone}</Text>
           </TouchableOpacity>
+          ) : null}
         </View>
 
         <TouchableOpacity 
           style={styles.emailCard} 
           activeOpacity={0.7}
-          onPress={() => Linking.openURL('mailto:support@kwickly.com')}
+          onPress={() => writeEmail(contact.email)}
         >
           <View style={[styles.iconBox, { backgroundColor: isDarkMode ? 'rgba(245, 158, 11, 0.16)' : '#fef3c7', marginRight: 16 }]}>
             <IsoIcon name="mail" size={34} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.contactTitle}>Email Support</Text>
-            <Text style={[styles.contactSub, { textAlign: 'left' }]}>support@kwickly.com</Text>
+            <Text style={[styles.contactSub, { textAlign: 'left' }]}>{contact.email}</Text>
           </View>
           <ChevronRight size={20} color={theme.colors.textDim} />
         </TouchableOpacity>

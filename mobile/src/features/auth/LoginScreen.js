@@ -6,6 +6,7 @@ import {
   Platform,
   ActivityIndicator,
   Keyboard,
+  Alert,
   Animated,
   Pressable,
   ScrollView,
@@ -34,6 +35,7 @@ import {
   X,
   Sparkles,
   KeyRound,
+  Fingerprint,
 } from 'lucide-react-native';
 import { authService } from '../../services/authService';
 import { getApiErrorMessage } from '../../services/api';
@@ -44,6 +46,7 @@ import { AuthBackdrop, AuthPerson, ON_PURPLE } from '../../components/AuthBackdr
 import { useKeyboardBottomInset } from '../../hooks/useKeyboardBottomInset';
 import { getSafeBottomInset, getSafeTopInset } from '../../utils/safeInsets';
 import settingsService from '../../services/settingsService';
+import { biometricName, biometricToOffer, hasBiometricLogin, readBiometricLogin, removeBiometricLogin, saveBiometricLogin } from '../../utils/biometricLogin';
 
 const PURPLE = '#6C47FF';
 const PURPLE_LIGHT = '#F5F3FF';
@@ -77,6 +80,7 @@ const LoginScreen = ({ navigation, route }) => {
   const [mpin, setMpin] = useState('');
   const [showMpin, setShowMpin] = useState(false);
   const [mpinError, setMpinError] = useState('');
+  const [biometric, setBiometric] = useState(null); // 'Fingerprint' / 'Face ID' when it is on for this account
 
   const [resetOtp, setResetOtp] = useState('');
   const [newMpin, setNewMpin] = useState('');
@@ -115,14 +119,25 @@ const LoginScreen = ({ navigation, route }) => {
     if (step === 'MPIN') {
       setMpin('');
       setMpinError('');
-      const t1 = setTimeout(() => mpinInputRef.current?.focus(), 150);
-      const t2 = setTimeout(() => mpinInputRef.current?.focus(), 380);
+      setBiometric(null);
+      let active = true;
+      const timers = [];
+      (async () => {
+        const name = (await hasBiometricLogin(phone, selectedRole)) ? await biometricName() : null;
+        if (!active) return;
+        setBiometric(name);
+        if (name) {
+          signInWithBiometric();
+        } else {
+          [150, 380].forEach((ms) => timers.push(setTimeout(() => mpinInputRef.current?.focus(), ms)));
+        }
+      })();
       return () => {
-        clearTimeout(t1);
-        clearTimeout(t2);
+        active = false;
+        timers.forEach(clearTimeout);
       };
     }
-  }, [step]);
+  }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const triggerShake = () => {
     Animated.sequence([
@@ -138,6 +153,7 @@ const LoginScreen = ({ navigation, route }) => {
   const showAlert = (title, message, type = 'error', onConfirm = null) => {
     setAlertConfig({ visible: true, title, message, type, onConfirm });
   };
+  const closeAlert = () => setAlertConfig(p => ({ ...p, visible: false, onConfirm: null }));
   const dismissAlert = () => {
     const cb = alertConfig.onConfirm;
     setAlertConfig(p => ({ ...p, visible: false, onConfirm: null }));
@@ -183,7 +199,7 @@ const LoginScreen = ({ navigation, route }) => {
         if (acc.hasMpin) {
           setStep('MPIN');
         } else {
-          handleAutoSendOtp(targetPhone, acc.role);
+          await handleAutoSendOtp(targetPhone, acc.role);
         }
       }
     } catch (error) {
@@ -219,6 +235,7 @@ const LoginScreen = ({ navigation, route }) => {
   };
 
   const handleSelectAccount = (acc) => {
+    if (loading) return;
     setSelectedRole(acc.role);
     setDetectedName(acc.name);
     if (acc.hasMpin) {
@@ -228,7 +245,37 @@ const LoginScreen = ({ navigation, route }) => {
     }
   };
 
-  const handleMpinSubmit = async (explicitPin) => {
+  // The MPIN boxes stay on the screen: cancelled or not recognised means typing it as before
+  const signInWithBiometric = async () => {
+    if (loading) return;
+    setMpinError('');
+    const found = await readBiometricLogin(phone, selectedRole);
+    if (found.mpin) {
+      handleMpinSubmit(found.mpin, true);
+      return;
+    }
+    if (found.failed) {
+      setMpinError('That did not work. Please enter your MPIN.');
+      if (!(await hasBiometricLogin(phone, selectedRole))) setBiometric(null);
+    }
+    setTimeout(() => mpinInputRef.current?.focus(), 150);
+  };
+
+  // Asked once after an MPIN sign-in; later it can be turned on in the profile
+  const offerBiometric = async (pin) => {
+    const name = await biometricToOffer(phone, selectedRole);
+    if (!name) return;
+    Alert.alert('Faster sign-in', `Use ${name} to sign in next time? Your MPIN keeps working too.`, [
+      { text: 'Not now', style: 'cancel' },
+      {
+        text: 'Turn on',
+        onPress: () => saveBiometricLogin(phone, selectedRole, pin)
+          .catch(() => Alert.alert('Not turned on', 'You can keep signing in with your MPIN.')),
+      },
+    ]);
+  };
+
+  const handleMpinSubmit = async (explicitPin, fromBiometric = false) => {
     const pinToUse = explicitPin || mpin;
     if (!pinToUse || pinToUse.length !== 4) return;
     setLoading(true);
@@ -239,12 +286,21 @@ const LoginScreen = ({ navigation, route }) => {
       const { token, user } = data;
       if (!token) throw new Error('Authentication failed. No token received.');
       await signIn(token, selectedRole, user);
+      if (!fromBiometric) offerBiometric(pinToUse);
     } catch (error) {
       triggerShake();
       setMpin('');
       const status = error.response?.status || error.originalError?.response?.status || error.code;
       const msg = getApiErrorMessage(error?.originalError || error, error.message || '');
-      if (status === 401 || status === 'UNAUTHORIZED' || msg.toLowerCase().includes('mpin') || msg.toLowerCase().includes('password') || msg.toLowerCase().includes('invalid')) {
+      if (status === 429 && msg) {
+        // Locked after too many tries: say so, or the right MPIN also looks wrong
+        setMpinError(msg);
+      } else if (fromBiometric && (status === 401 || status === 'UNAUTHORIZED')) {
+        // The MPIN was changed after it was stored: never send the old one again
+        await removeBiometricLogin(phone, selectedRole);
+        setBiometric(null);
+        setMpinError('Your MPIN has changed. Please enter the new one.');
+      } else if (status === 401 || status === 'UNAUTHORIZED' || msg.toLowerCase().includes('mpin') || msg.toLowerCase().includes('password') || msg.toLowerCase().includes('invalid')) {
         setMpinError('Incorrect MPIN. Please try again.');
       } else if (msg && !msg.toLowerCase().includes('undefined')) {
         setMpinError(msg);
@@ -268,6 +324,7 @@ const LoginScreen = ({ navigation, route }) => {
   };
 
   const handleForgotMpin = async () => {
+    if (loading) return;
     setLoading(true);
     try {
       await authService.forgotPassword(phone, selectedRole);
@@ -310,6 +367,7 @@ const LoginScreen = ({ navigation, route }) => {
   };
 
   const handleDirectOtpLogin = async () => {
+    if (loading) return;
     setLoading(true);
     try {
       await authService.sendOtp(phone, selectedRole);
@@ -350,8 +408,10 @@ const LoginScreen = ({ navigation, route }) => {
       title={alertConfig.title}
       message={alertConfig.message}
       type={alertConfig.type}
+      showCancel={Boolean(alertConfig.onConfirm)}
       onConfirm={dismissAlert}
-      onRequestClose={dismissAlert}
+      onCancel={closeAlert}
+      onRequestClose={closeAlert}
     />
   );
 
@@ -815,7 +875,6 @@ const LoginScreen = ({ navigation, route }) => {
                       }}
                       onBlur={() => setFocusedInput(null)}
                       caretHidden
-                      autoFocus={step === 'MPIN'}
                     />
                   </View>
 
@@ -862,6 +921,18 @@ const LoginScreen = ({ navigation, route }) => {
                       )}
                     </LinearGradient>
                   </TouchableOpacity>
+
+                  {biometric ? (
+                    <TouchableOpacity
+                      style={[styles.otpOutlineBtn, { height: isSmallScreen ? 38 : (isTallScreen ? 46 : 40), marginTop: 10, borderColor: PURPLE, backgroundColor: isDarkMode ? '#1E2540' : '#FFFFFF' }]}
+                      onPress={signInWithBiometric}
+                      disabled={loading}
+                      activeOpacity={0.8}
+                    >
+                      <Fingerprint size={16} color={PURPLE} style={{ marginRight: 6 }} />
+                      <Text style={[styles.otpOutlineText, { fontSize: isSmallScreen ? 11.5 : 12, color: PURPLE, fontWeight: '800' }]}>{`Sign in with ${biometric}`}</Text>
+                    </TouchableOpacity>
+                  ) : null}
 
                   {/* OR Divider */}
                   <View style={[styles.orRow, { marginVertical: isSmallScreen ? 4 : (isTallScreen ? 10 : 6) }]}>

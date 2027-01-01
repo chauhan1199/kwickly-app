@@ -15,6 +15,7 @@ const ShopSchema = new mongoose.Schema({
     category:    { type: String, default: 'General' },
     description: { type: String, default: '' },
     logoUrl:     { type: String },
+    phone:       { type: String }, // business phone; without it the owner's own number is shown
 
     address: { type: String },
     location: {

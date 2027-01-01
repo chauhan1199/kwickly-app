@@ -67,6 +67,10 @@ const AppSettingsSchema = new mongoose.Schema({
         logoUrl: { type: String, default: '' },
         iconUrl: { type: String, default: '' }
     },
+    support: {
+        phone: { type: String, default: '' }, // empty: the app shows no call button
+        email: { type: String, default: 'support@kwickly.com' }
+    },
     disputeCategories: { type: [String], default: [] },
     legal: {
         termsOfService: { type: String, default: '' },

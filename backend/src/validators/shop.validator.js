@@ -17,14 +17,25 @@ const createShopSchema = Joi.object({
         type: Joi.string().valid('Point').default('Point'),
         coordinates: Joi.array().items(Joi.number()).length(2)
     }).optional(),
+    // What is left out gets the default of the shop model
     delivery: Joi.object({
-        fee: Joi.number().min(0).default(0),
-        freeAbove: Joi.number().min(0).default(0),
-        estimatedMinutes: Joi.number().min(0).default(30)
-    }).optional()
+        radiusKm: Joi.number().min(0).max(100).optional(),
+        fee: Joi.number().min(0).optional(),
+        freeAbove: Joi.number().min(0).optional(),
+        estimatedMinutes: Joi.number().min(0).optional()
+    }).optional(),
+    businessHours: Joi.object({
+        monFri: Joi.string().max(50).optional(),
+        sat: Joi.string().max(50).optional(),
+        sun: Joi.string().max(50).optional()
+    }).optional(),
+    logoBase64: Joi.string().allow('', null).optional()
 });
 
 const updateShopSchema = Joi.object({
+    phone: Joi.string().pattern(/^\+?[0-9 -]{10,15}$/).allow('').optional().messages({
+        'string.pattern.base': 'Enter a valid phone number'
+    }),
     name: Joi.string().min(3).max(100).optional(),
     description: Joi.string().allow('', null).max(500).optional(),
     category: Joi.string().min(2).max(50).optional(),

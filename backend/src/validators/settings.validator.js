@@ -25,6 +25,9 @@ const updateSettingsSchema = Joi.object({
     maintenanceMode: Joi.boolean(),
     maintenanceMsg: Joi.string().allow(''),
     appName: Joi.string().min(1).max(50),
+    supportPhone: Joi.string().trim().pattern(/^\+?\d[\d\s-]{2,17}$/).allow('')
+        .messages({ 'string.pattern.base': 'Please enter a valid phone number' }),
+    supportEmail: Joi.string().trim().email({ tlds: { allow: false } }).allow(''),
     logoUrl: Joi.string().uri({ scheme: ['http', 'https'] }).allow(''),
     iconUrl: Joi.string().uri({ scheme: ['http', 'https'] }).allow(''),
     monthlyPlan: Joi.number().min(0),

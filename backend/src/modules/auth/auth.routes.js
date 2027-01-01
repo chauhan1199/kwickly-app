@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const authController = require('./auth.controller');
+const accountController = require('./account.controller');
 const validate = require('../../middleware/validate.middleware');
 const { 
     loginSchema, 
@@ -35,5 +36,6 @@ router.patch('/set-password', authMiddleware, authorize.blockImpersonated, valid
 router.post('/set-mpin',      authMiddleware, authorize.blockImpersonated, validate(setMpinSchema), authController.setPassword);
 router.patch('/set-mpin',     authMiddleware, authorize.blockImpersonated, validate(setMpinSchema), authController.setPassword);
 router.get('/me',            authMiddleware, authController.getMe);
+router.delete('/account',    authLimiter, authMiddleware, authorize.blockImpersonated, authorize('CUSTOMER', 'WORKER', 'SHOP'), accountController.deleteMyAccount);
 
 module.exports = router;

@@ -3,7 +3,8 @@ import { FlatList, Image, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
 import { TouchableOpacity } from './Touchable';
 import LinearGradient from 'react-native-linear-gradient';
-import { useNavigation } from '@react-navigation/native';
+import { useReduceMotion } from '../../hooks/useReduceMotion';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { getImageUrl } from '../../utils/helpers';
 
 const BannerCarousel = ({ 
@@ -18,6 +19,10 @@ const BannerCarousel = ({
   const [currentIndex, setCurrentIndex] = useState(0);
   const currentIndexRef = useRef(0);
   const directionRef = useRef(1);
+  // Stands still behind other screens, and when the phone is set to reduce motion
+  const isFocused = useIsFocused();
+  const reduceMotion = useReduceMotion();
+  const autoPlay = isFocused && !reduceMotion;
   const navigation = useNavigation();
 
   // Sync ref whenever state changes
@@ -26,7 +31,7 @@ const BannerCarousel = ({
   }, [currentIndex]);
 
   useEffect(() => {
-    if (!banners || banners.length <= 1) return;
+    if (!autoPlay || !banners || banners.length <= 1) return;
     
     const interval = setInterval(() => {
       let nextIndex = currentIndexRef.current + directionRef.current;
@@ -48,7 +53,7 @@ const BannerCarousel = ({
     }, autoPlayInterval);
 
     return () => clearInterval(interval);
-  }, [banners, autoPlayInterval, itemWidth]);
+  }, [banners, autoPlayInterval, itemWidth, autoPlay]);
 
   const handleScroll = (event) => {
     const offsetX = event.nativeEvent.contentOffset.x;

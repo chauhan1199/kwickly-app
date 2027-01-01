@@ -28,6 +28,7 @@ import {
 import { useTheme } from '../../context/ThemeContext';
 import { getSafeTopInset } from '../../utils/safeInsets';
 import { customerService } from '../../services/customerService';
+import FavouriteButton from '../../components/FavouriteButton';
 import { jobService } from '../../services/jobService';
 import { getCategoryIcon, getCategoryLocalImage } from '../../utils/categoryTheme';
 import { getImageUrl, formatDate, countOf, formatMinutes } from '../../utils/helpers';
@@ -193,6 +194,7 @@ const WorkerProfileScreen = ({ route, navigation }) => {
           >
             <ChevronLeft size={22} color="#ffffff" />
           </TouchableOpacity>
+          <FavouriteButton workerId={workerId} color="#ffffff" style={styles.heroBackBtn} />
         </View>
 
         {/* Content row: Left details, Right framed worker photo */}
@@ -623,6 +625,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   },
   heroTopBar: {
     flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 8,
   },

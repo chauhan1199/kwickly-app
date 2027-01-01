@@ -86,7 +86,12 @@ exports.createShop = catchAsync(async (req, res) => {
             description,
             address,
             location: parsedLocation,
-            deliveryConfig: delivery || {},
+            deliveryConfig: {
+                deliveryRadiusKm: delivery?.radiusKm,
+                deliveryCharge: delivery?.fee,
+                freeDeliveryAbove: delivery?.freeAbove
+            },
+            businessHours: req.body.businessHours,
             logoUrl,
             subscription: subscriptionPayload
         });

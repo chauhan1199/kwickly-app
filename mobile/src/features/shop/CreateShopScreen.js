@@ -14,6 +14,7 @@ import { TouchableOpacity } from '../../components/ui/Touchable';
 import { TextInput } from '../../components/ui/TextField';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { launchImageLibrary, launchCamera } from 'react-native-image-picker';
+import { requestCameraPermission } from '../../utils/helpers';
 import LeafletMapPicker from '../../components/LeafletMapPicker';
 import { Store, MapPin } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
@@ -51,7 +52,11 @@ export default function CreateShopScreen({ navigation }) {
           text: 'Take Photo (Camera)',
           onPress: async () => {
             try {
-              const r = await launchCamera({ mediaType: 'photo', quality: 0.8 });
+              if (!(await requestCameraPermission())) {
+                Alert.alert('Permission Denied', 'Camera permission is required to take photos.');
+                return;
+              }
+              const r = await launchCamera({ mediaType: 'photo', quality: 0.8, includeBase64: true, maxWidth: 1024, maxHeight: 1024 });
               if (!r.didCancel && r.assets?.length) setForm(p => ({ ...p, logo: r.assets[0] }));
             } catch (err) {
               Alert.alert('Error', 'Camera unavailable');
@@ -62,7 +67,7 @@ export default function CreateShopScreen({ navigation }) {
           text: 'Choose from Gallery',
           onPress: async () => {
             try {
-              const r = await launchImageLibrary({ mediaType: 'photo', quality: 0.8 });
+              const r = await launchImageLibrary({ mediaType: 'photo', quality: 0.8, includeBase64: true, maxWidth: 1024, maxHeight: 1024 });
               if (!r.didCancel && r.assets?.length) setForm(p => ({ ...p, logo: r.assets[0] }));
             } catch (err) {
               Alert.alert('Error', 'Failed to open gallery');
@@ -93,7 +98,7 @@ export default function CreateShopScreen({ navigation }) {
         businessHours: hours,
         delivery: {
           radiusKm: Number(delivery.radiusKm) || 3,
-          fee: Number(delivery.fee) || 40,
+          fee: delivery.fee.trim() === '' ? 40 : Number(delivery.fee) || 0, // 0 = free delivery
           freeAbove: Number(delivery.freeAbove) || 1000,
         },
       };

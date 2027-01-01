@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import { 
   View, 
   StyleSheet, 
@@ -15,6 +16,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
 import { slotName } from '../../utils/helpers';
 import { jobService } from '../../services/jobService';
+import FavouriteButton from '../../components/FavouriteButton';
+import WorkPhotos from '../../components/WorkPhotos';
 import { getRealRating } from '../../utils/geo';
 import { shareJobReceiptPdf } from '../../utils/receiptGenerator';
 import { 
@@ -50,7 +53,6 @@ const PastJobDetailsScreen = ({ route, navigation }) => {
 
   const fetchJobDetails = useCallback(async () => {
     try {
-      setLoading(true);
       setError(null);
       const res = await jobService.getJobById(resolvedJobId);
       const fetched = res.data?.data || res.data;
@@ -67,9 +69,10 @@ const PastJobDetailsScreen = ({ route, navigation }) => {
     }
   }, [resolvedJobId]);
 
-  useEffect(() => {
+  // Again on every visit: the status changes after paying or rating
+  useFocusEffect(useCallback(() => {
     if (resolvedJobId) fetchJobDetails();
-  }, [resolvedJobId, fetchJobDetails]);
+  }, [resolvedJobId, fetchJobDetails]));
 
   const styles = createStyles(theme, isDarkMode, insets);
 
@@ -88,7 +91,7 @@ const PastJobDetailsScreen = ({ route, navigation }) => {
     );
   }
 
-  if (error || !jobData) {
+  if (!jobData) {
     return (
       <View style={styles.container}>
         <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} backgroundColor={theme.colors.background} />
@@ -102,7 +105,7 @@ const PastJobDetailsScreen = ({ route, navigation }) => {
           <AlertCircle size={44} color="#EF4444" />
           <Text style={styles.errorTitle}>Booking Not Found</Text>
           <Text style={styles.errorSub}>{error || 'Unable to retrieve this booking summary.'}</Text>
-          <TouchableOpacity style={styles.retryBtn} onPress={fetchJobDetails}>
+          <TouchableOpacity style={styles.retryBtn} onPress={() => { setLoading(true); fetchJobDetails(); }}>
             <Text style={styles.retryBtnText}>Retry</Text>
           </TouchableOpacity>
         </View>
@@ -147,6 +150,7 @@ const PastJobDetailsScreen = ({ route, navigation }) => {
   };
 
   const isCancelled = status === 'CANCELLED';
+  const isPaid = status === 'PAID' || status === 'CLOSED';
   const isCompleted = status === 'COMPLETED' || status === 'PAID' || status === 'CLOSED';
   const isBroadcasting = status === 'BROADCASTING' || status === 'QUOTES_RECEIVED';
   const isInProgress = status === 'IN_PROGRESS' || status === 'ALLOCATED' || status === 'ARRIVING';
@@ -347,9 +351,12 @@ const PastJobDetailsScreen = ({ route, navigation }) => {
                   <Text style={[styles.workerRating, { color: theme.colors.textDim, fontSize: 12 }]}>New · not rated yet</Text>
                 )}
               </View>
+              <FavouriteButton workerId={worker._id} size={24} color={theme.colors.textDim} style={{ padding: 8 }} />
             </View>
           </View>
         ) : null}
+
+        <WorkPhotos photos={jobData.workPhotos} />
 
         {/* ── Payment Details (if completed or has payment) ── */}
         {isCompleted && totalAmount > 0 ? (
@@ -372,8 +379,8 @@ const PastJobDetailsScreen = ({ route, navigation }) => {
               <View style={styles.separator} />
               
               <View style={styles.invoiceRow}>
-                <Text style={styles.totalText}>Total Paid</Text>
-                <Text style={styles.totalPrice}>₹{totalAmount}</Text>
+                <Text style={styles.totalText}>{isPaid ? 'Total Paid' : 'Total'}</Text>
+                <Text style={styles.totalPrice}>₹{isPaid ? Math.max(0, totalAmount - (Number(jobData.promoDiscount) || 0)) : totalAmount}</Text>
               </View>
             </View>
           </View>
@@ -433,6 +440,23 @@ const PastJobDetailsScreen = ({ route, navigation }) => {
               <RefreshCw size={18} color="#fff" style={{ marginRight: 8 }} />
               <Text style={styles.rebookBtnText}>Rebook Service</Text>
             </TouchableOpacity>
+
+            {worker?._id ? (
+              <TouchableOpacity
+                style={styles.invoiceBtn}
+                onPress={() => navigation.navigate('DescribeJob', {
+                  category: categoryName,
+                  subcategory: subcategoryName,
+                  address: addressText,
+                  selectedWorker: {
+                    id: worker._id, _id: worker._id, name: worker.name, profileImage: worker.profileImage,
+                    cat: categoryName, rating: worker.rating,
+                  },
+                })}
+              >
+                <Text style={styles.invoiceBtnText}>Book Same Worker Again</Text>
+              </TouchableOpacity>
+            ) : null}
             
             <TouchableOpacity 
               style={styles.invoiceBtn}

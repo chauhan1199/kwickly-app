@@ -29,7 +29,7 @@ exports.getStats = catchAsync(async (req, res) => {
         }),
         Job.countDocuments({ 
             workerId, 
-            status: 'COMPLETED' 
+            status: { $in: ['COMPLETED', 'PAID', 'CLOSED'] }
         }),
         Job.countDocuments({
             workerId,

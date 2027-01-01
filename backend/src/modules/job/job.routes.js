@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const jobController = require('./job.controller');
+const jobScheduleController = require('./jobSchedule.controller');
 const { authMiddleware } = require('../../middleware/auth.middleware');
 const authorize = require('../../middleware/role.middleware');
 
@@ -8,7 +9,7 @@ const authorize = require('../../middleware/role.middleware');
 router.use(authMiddleware);
 
 const validate = require('../../middleware/validate.middleware');
-const { createJobSchema } = require('../../validators/job.validator');
+const { createJobSchema, rescheduleSchema, rescheduleResponseSchema, workPhotosSchema } = require('../../validators/job.validator');
 const { startJobSchema } = require('../../validators/jobLocation.validator');
 const upload = require('../../middleware/upload.middleware');
 
@@ -16,7 +17,7 @@ const upload = require('../../middleware/upload.middleware');
 router.post('/', authorize('CUSTOMER'), validate(createJobSchema), jobController.createJob);
 router.get('/', authorize('CUSTOMER'), jobController.getMyJobs);
 router.get('/my', authorize('CUSTOMER'), jobController.getMyJobs);
-router.post('/:id/pay', authorize('CUSTOMER'), jobController.payJob);
+router.post('/:id/pay', authorize('CUSTOMER', 'WORKER'), jobController.payJob); // worker: UPI reference only
 router.post('/:id/request-cash-payment', authorize('CUSTOMER'), jobController.requestCashPayment);
 router.post('/:id/cancel-cash-payment', authorize('CUSTOMER'), jobController.cancelCashPayment);
 router.post('/:id/rate', authorize('CUSTOMER'), jobController.rateJob);
@@ -28,6 +29,7 @@ router.get('/worker', authorize('WORKER'), jobController.getWorkerJobs);
 router.post('/:id/arrive', authorize('WORKER'), jobController.arriveJob);
 router.post('/:id/start', authorize('WORKER'), validate(startJobSchema), jobController.startJob);
 router.post('/:id/complete', authorize('WORKER'), jobController.completeJob);
+router.patch('/:id/work-photos', authorize('WORKER'), validate(workPhotosSchema), jobScheduleController.saveWorkPhotos);
 // Two-Way Cash Handshake: Worker confirms physical cash collected
 router.post('/:id/confirm-cash-payment', authorize('WORKER'), jobController.confirmCashPayment);
 // M2 FIX: Worker can rate the customer after job completion
@@ -48,6 +50,8 @@ router.post('/:id/verify-payment', authorize('ADMIN'), jobController.verifyJobPa
 router.post('/:id/reject-payment', authorize('ADMIN'), jobController.rejectJobPayment);
 
 // -- SHARED ROUTES --
+router.post('/:id/reschedule', authorize('CUSTOMER', 'WORKER'), validate(rescheduleSchema), jobScheduleController.requestReschedule);
+router.post('/:id/reschedule/respond', authorize('CUSTOMER', 'WORKER'), validate(rescheduleResponseSchema), jobScheduleController.respondReschedule);
 router.get('/:id/receipt', authorize('CUSTOMER', 'WORKER', 'ADMIN'), jobController.getJobReceipt);
 router.get('/:id', authorize('CUSTOMER', 'WORKER', 'ADMIN'), jobController.getJobById);
 router.post('/upload-media', authorize('CUSTOMER', 'WORKER', 'ADMIN'), upload.single('media'), jobController.uploadMedia);

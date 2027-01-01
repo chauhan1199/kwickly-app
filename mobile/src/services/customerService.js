@@ -33,6 +33,15 @@ export const customerService = {
   getWorkerProfile: (workerId) =>
     withErrorHandling(() => api.get(`/customers/workers/${workerId}/profile`)),
 
+  getFavourites: () =>
+    withErrorHandling(() => api.get('/customers/me/favourites')),
+
+  addFavourite: (workerId) =>
+    withErrorHandling(() => api.put(`/customers/me/favourites/${workerId}`)),
+
+  removeFavourite: (workerId) =>
+    withErrorHandling(() => api.delete(`/customers/me/favourites/${workerId}`)),
+
   updateNotificationPreferences: (prefs) =>
     withErrorHandling(() => api.put('/customers/me/notifications', prefs)),
 

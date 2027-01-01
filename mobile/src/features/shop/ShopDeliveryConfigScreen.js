@@ -13,6 +13,26 @@ import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import AppBar from '../../components/AppBar';
 import { shopService } from '../../services/shopService';
+
+// Keeps what is typed as text, so "2.5" does not lose its dot while typing
+const NumberField = ({ value, onChangeValue, ...props }) => {
+  const shown = value === null || value === undefined ? '' : String(value);
+  const [text, setText] = useState(shown);
+  // Changed from outside, for example by a radius chip
+  if (text === '' ? Number(shown) !== 0 : parseFloat(text) !== parseFloat(shown)) setText(shown);
+  return (
+    <TextInput
+      {...props}
+      value={text}
+      onChangeText={(t) => {
+        const clean = t.replace(/[^0-9.]/g, '');
+        setText(clean);
+        onChangeValue(clean === '' ? null : parseFloat(clean) || 0);
+      }}
+      keyboardType="numeric"
+    />
+  );
+};
 import {
   Truck, IndianRupee, MapPin, Clock, Tag, Save, ChevronRight, Plus, X,
   ChevronLeft, Bell
@@ -77,8 +97,15 @@ const ShopDeliveryConfigScreen = ({ navigation }) => {
 
   const handleSave = async () => {
     if (!shopId) return;
-    
-    let finalConfig = { ...config };
+
+    if (!(config.deliveryRadiusKm > 0)) {
+      Alert.alert('Error', 'Enter your delivery radius in km.');
+      return;
+    }
+    const zeroIfEmpty = Object.fromEntries(
+      ['minOrderAmount', 'deliveryCharge', 'discountAbove', 'discountValue', 'discountPct'].map(k => [k, config[k] ?? 0])
+    );
+    let finalConfig = { ...config, ...zeroIfEmpty };
     if (showAddSlot && newSlot.label.trim()) {
       finalConfig.deliverySlots = [...(finalConfig.deliverySlots || []), { ...newSlot }];
       setConfig(finalConfig);
@@ -126,6 +153,18 @@ const ShopDeliveryConfigScreen = ({ navigation }) => {
     );
   }
 
+  // Without the saved settings the form would show default values as if they were the shop's own
+  if (!shopId) {
+    return (
+      <SafeAreaView style={[styles.container, { alignItems: 'center', justifyContent: 'center', padding: 24 }]}>
+        <Text style={[styles.sectionDesc, { textAlign: 'center' }]}>Could not load your delivery settings.</Text>
+        <TouchableOpacity onPress={loadConfig} style={{ padding: 12 }}>
+          <Text style={{ color: theme.colors.primary, fontWeight: '800' }}>Try again</Text>
+        </TouchableOpacity>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#5830E0" translucent={false} />
@@ -167,7 +206,7 @@ const ShopDeliveryConfigScreen = ({ navigation }) => {
       </LinearGradient>
 
       <View style={{ flex: 1, backgroundColor: isDarkMode ? '#0B1120' : '#F8FAFC' }}>
-        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} automaticallyAdjustKeyboardInsets>
         {/* Delivery Radius */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
@@ -176,11 +215,10 @@ const ShopDeliveryConfigScreen = ({ navigation }) => {
           </View>
           <Text style={styles.sectionDesc}>How far from your shop you deliver</Text>
           <View style={styles.sliderRow}>
-            <TextInput
+            <NumberField
               style={styles.numberInput}
-              value={String(config.deliveryRadiusKm)}
-              onChangeText={v => update('deliveryRadiusKm', parseFloat(v) || 0)}
-              keyboardType="numeric"
+              value={config.deliveryRadiusKm}
+              onChangeValue={v => update('deliveryRadiusKm', v)}
             />
             <Text style={styles.unit}>km</Text>
           </View>
@@ -204,11 +242,10 @@ const ShopDeliveryConfigScreen = ({ navigation }) => {
             <Text style={styles.sectionTitle}>Minimum Order Amount</Text>
           </View>
           <View style={[styles.sliderRow, { marginTop: 12 }]}>
-            <TextInput
+            <NumberField
               style={styles.numberInput}
-              value={String(config.minOrderAmount)}
-              onChangeText={v => update('minOrderAmount', parseFloat(v) || 0)}
-              keyboardType="numeric"
+              value={config.minOrderAmount}
+              onChangeValue={v => update('minOrderAmount', v)}
             />
             <Text style={styles.unit}>₹</Text>
           </View>
@@ -223,21 +260,19 @@ const ShopDeliveryConfigScreen = ({ navigation }) => {
           <View style={styles.row}>
             <View style={styles.halfField}>
               <Text style={styles.label}>Charge (₹)</Text>
-              <TextInput
+              <NumberField
                 style={styles.input}
-                value={String(config.deliveryCharge)}
-                onChangeText={v => update('deliveryCharge', parseFloat(v) || 0)}
-                keyboardType="numeric"
+                value={config.deliveryCharge}
+                onChangeValue={v => update('deliveryCharge', v)}
               />
             </View>
             <View style={styles.halfField}>
               <Text style={styles.label}>Free above (₹)</Text>
-              <TextInput
+              <NumberField
                 style={styles.input}
-                value={config.freeDeliveryAbove ? String(config.freeDeliveryAbove) : ''}
-                onChangeText={v => update('freeDeliveryAbove', parseFloat(v) || null)}
-                keyboardType="numeric"
-                placeholder="No limit"
+                value={config.freeDeliveryAbove}
+                onChangeValue={v => update('freeDeliveryAbove', v)}
+                placeholder="1000"
               />
             </View>
           </View>
@@ -261,11 +296,10 @@ const ShopDeliveryConfigScreen = ({ navigation }) => {
               <View style={styles.row}>
                 <View style={styles.halfField}>
                   <Text style={styles.label}>Min order (₹)</Text>
-                  <TextInput
+                  <NumberField
                     style={styles.input}
-                    value={String(config.discountAbove || '')}
-                    onChangeText={v => update('discountAbove', parseFloat(v) || 0)}
-                    keyboardType="numeric"
+                    value={config.discountAbove}
+                    onChangeValue={v => update('discountAbove', v)}
                   />
                 </View>
                 <View style={styles.halfField}>
@@ -289,25 +323,20 @@ const ShopDeliveryConfigScreen = ({ navigation }) => {
               <View style={styles.row}>
                 <View style={styles.halfField}>
                   <Text style={styles.label}>{config.discountType === 'flat' ? 'Discount (₹)' : 'Discount (%)'}</Text>
-                  <TextInput
+                  <NumberField
+                    key={config.discountType}
                     style={styles.input}
-                    value={config.discountType === 'flat' ? String(config.discountValue) : String(config.discountPct)}
-                    onChangeText={v => {
-                      const val = parseFloat(v) || 0;
-                      if (config.discountType === 'flat') update('discountValue', val);
-                      else update('discountPct', val);
-                    }}
-                    keyboardType="numeric"
+                    value={config.discountType === 'flat' ? config.discountValue : config.discountPct}
+                    onChangeValue={v => update(config.discountType === 'flat' ? 'discountValue' : 'discountPct', v)}
                   />
                 </View>
                 <View style={styles.halfField}>
                   <Text style={styles.label}>Max cap (₹)</Text>
-                  <TextInput
+                  <NumberField
                     style={styles.input}
-                    value={config.maxDiscountCap ? String(config.maxDiscountCap) : ''}
-                    onChangeText={v => update('maxDiscountCap', parseFloat(v) || null)}
-                    keyboardType="numeric"
-                    placeholder="No cap"
+                    value={config.maxDiscountCap}
+                    onChangeValue={v => update('maxDiscountCap', v)}
+                    placeholder="200"
                   />
                 </View>
               </View>

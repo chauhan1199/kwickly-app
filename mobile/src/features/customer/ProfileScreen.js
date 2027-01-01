@@ -12,6 +12,8 @@ import {
 import { Text } from '../../components/ui/Text';
 import { useLanguage } from '../../i18n';
 import { LanguageRow } from '../../components/LanguageSwitch';
+import BiometricRow from '../../components/BiometricRow';
+import DeleteAccount from '../../components/DeleteAccount';
 import { Stagger } from '../../components/ui/Reveal';
 import IsoIcon from '../../components/iso/IsoIcon';
 import { TouchableOpacity } from '../../components/ui/Touchable';
@@ -70,6 +72,7 @@ const ProfileScreen = ({ navigation }) => {
   const menuItems = [
     { id: 8, title: 'My Bookings', sub: 'Service jobs, payments & ratings', icon: 'toolbox', color: '#10B981' },
     { id: 7, title: 'My Orders', sub: 'Shop orders & delivery', icon: 'parcel', color: '#6C47FF' },
+    { id: 9, title: 'Favourite Workers', sub: 'Book the same worker again', icon: 'people', color: '#ef4444' },
     { id: 1, title: 'Saved Addresses', sub: `${user?.addresses?.length || 0} saved`, icon: 'location', color: '#ef4444' },
     { id: 2, title: 'Payment Methods', sub: `${pmCount} saved`, icon: 'card', color: '#3b82f6' },
     { id: 3, title: 'Share App', sub: 'Invite friends & family', icon: 'gift', color: '#f5b300' },
@@ -131,7 +134,7 @@ const ProfileScreen = ({ navigation }) => {
               <Text style={styles.statLabel}>Jobs</Text>
             </View>
             <View style={styles.statBox}>
-              <Text style={styles.statVal}>{user?.rating?.average ? `${user.rating.average}★` : 'New'}</Text>
+              <Text style={styles.statVal}>{user?.customerRating?.average ? `${Number(user.customerRating.average).toFixed(1)}★` : 'New'}</Text>
               <Text style={styles.statLabel}>Rating</Text>
             </View>
             <View style={styles.statBox}>
@@ -174,6 +177,7 @@ const ProfileScreen = ({ navigation }) => {
           </TouchableOpacity>
 
           <LanguageRow style={styles.menuItem} />
+          <BiometricRow style={styles.menuItem} />
 
           {menuItems.map((item, index) => (
             <TouchableOpacity 
@@ -190,6 +194,8 @@ const ProfileScreen = ({ navigation }) => {
                   navigation.navigate('CustomerShopOrders');
                 } else if (item.id === 7) {
                   navigation.navigate('OrderHistory');
+                } else if (item.id === 9) {
+                  navigation.navigate('FavouriteWorkers');
                 } else if (item.id === 3) {
                   navigation.navigate('ReferEarn');
                 } else if (item.id === 4) {
@@ -226,6 +232,9 @@ const ProfileScreen = ({ navigation }) => {
             </View>
           </View>
         </TouchableOpacity>
+        <View style={[styles.menuContainer, { marginTop: -8 }]}>
+          <DeleteAccount style={styles.menuItem} />
+        </View>
         </Stagger>
       </ScrollView>
     </View>

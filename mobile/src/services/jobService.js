@@ -26,6 +26,9 @@ export const jobService = {
   rateJob: (id, data) =>
     withErrorHandling(() => api.post(`/jobs/${id}/rate`, data)),
 
+  reportPartialPayment: (id, data) =>
+    withErrorHandling(() => api.post(`/jobs/${id}/report-partial-payment`, data)),
+
   rateCustomer: (id, data) =>
     withErrorHandling(() => api.post(`/jobs/${id}/rate-customer`, data)),
 
@@ -43,6 +46,16 @@ export const jobService = {
 
   cancelCashPayment: (id) =>
     withErrorHandling(() => api.post(`/jobs/${id}/cancel-cash-payment`)),
+
+  // Before a worker is hired this changes the time; after that it asks the other side
+  reschedule: (id, data) =>
+    withErrorHandling(() => api.post(`/jobs/${id}/reschedule`, data)),
+
+  respondReschedule: (id, data) =>
+    withErrorHandling(() => api.post(`/jobs/${id}/reschedule/respond`, data)),
+
+  saveWorkPhotos: (id, data) =>
+    withErrorHandling(() => api.patch(`/jobs/${id}/work-photos`, data)),
 
   getJobReceipt: (id) =>
     withErrorHandling(() => api.get(`/customers/jobs/${id}/receipt`)),

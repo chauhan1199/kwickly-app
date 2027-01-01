@@ -66,6 +66,9 @@ export const getApiErrorMessage = (error, fallback = 'Something went wrong. Plea
   return error.message || fallback;
 };
 
+// Here a 401 means "wrong MPIN", not that the session is over
+const MPIN_CHECKS = ['/auth/login', '/auth/account'];
+
 // Request Interceptor: Inject JWT + extend timeout for uploads
 api.interceptors.request.use(
   async (config) => {
@@ -121,11 +124,17 @@ api.interceptors.response.use(
       return { data: JSON.parse(lastAnswers.get(offlineKey(config))), status: 200, headers: {}, config, fromLastTime: true };
     }
 
-    if (error.response?.status === 401) {
+    // Only when a token was sent, and never for a wrong MPIN: that is a 401 too, but the session is still good
+    if (error.response?.status === 401 && config?.sentAs && !MPIN_CHECKS.includes(config.url)) {
       // Clear the full stored session; AuthContext listens for this event
       // and resets state, landing the user back on the auth stack.
       AsyncStorage.multiRemove(['userToken', 'userRole', 'userData']).catch(() => {});
       DeviceEventEmitter.emit('UNAUTHORIZED_ACCESS');
+    }
+    // Suspended or deleted by the admin: every request fails from now on, so say why and sign out
+    const reason = error.response?.data?.message;
+    if (error.response?.status === 403 && config?.sentAs && /^Your account has been (deactivated|deleted)/.test(reason || '')) {
+      DeviceEventEmitter.emit('UNAUTHORIZED_ACCESS', reason);
     }
     // Surface a friendly message for network-level failures (offline / timeout).
     if (!error.response) {

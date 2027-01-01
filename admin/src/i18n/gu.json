@@ -3738,5 +3738,11 @@
 "ALLOCATED":"વર્કર નક્કી થયો",
 "IN_PROGRESS":"કામ ચાલુ છે",
 "Kwickly Technologies Private Limited":"Kwickly ટેકનોલોજીઝ પ્રાઇવેટ લિમિટેડ",
-"Out for delivery":"ડિલિવરી માટે નીકળ્યો"
+"Out for delivery":"ડિલિવરી માટે નીકળ્યો",
+"Support Phone Number":"સપોર્ટ ફોન નંબર",
+"Support Email":"સપોર્ટ ઈમેલ",
+"Used by \"Call Us\" in the app. Leave it empty to hide the call button.":"ઍપના \"Call Us\" બટનમાં આ જ નંબર વપરાય છે. કૉલ બટન છુપાવવા માટે તેને ખાલી રાખો.",
+"Shown on the Help & Support page of the app.":"ઍપના Help & Support પેજ પર દેખાય છે.",
+"Please enter a valid phone number":"કૃપા કરીને સાચો ફોન નંબર નાખો",
+"Enter a valid phone number":"સાચો ફોન નંબર નાખો"
 }

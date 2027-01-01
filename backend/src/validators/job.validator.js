@@ -24,6 +24,22 @@ const createJobSchema = Joi.object({
     workerId: Joi.string().hex().length(24).allow(null, '').optional()
 });
 
+const rescheduleSchema = Joi.object({
+    preferredDate: Joi.date().iso().required(),
+    timeSlot: Joi.string().valid('urgent', 'morning', 'afternoon', 'evening').required()
+});
+
+const rescheduleResponseSchema = Joi.object({
+    accept: Joi.boolean().required(),
+    requestedAt: Joi.date().iso().required()
+});
+
+const photo = Joi.string().uri({ scheme: ['http', 'https'] }).max(2048).optional();
+const workPhotosSchema = Joi.object({ before: photo, after: photo });
+
 module.exports = {
-    createJobSchema
+    createJobSchema,
+    rescheduleSchema,
+    rescheduleResponseSchema,
+    workPhotosSchema
 };

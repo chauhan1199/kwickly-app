@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import {
   View, 
   StyleSheet, 
@@ -43,28 +44,33 @@ const WorkerMyQuotesScreen = ({ navigation }) => {
   
   const [quotes, setQuotes] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [activeFilter, setActiveFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
 
   const fetchQuotes = useCallback(async () => {
     try {
-      setRefreshing(true);
       const res = await jobService.getWorkerQuotes();
+      setFailed(false);
       if (res.data?.status === 'success') {
         setQuotes(Array.isArray(res.data.data) ? res.data.data : []);
       }
     } catch (e) {
-      // Silently handle
+      setFailed(true);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
   }, []);
 
-  useEffect(() => {
+  // Again on every visit: quotes are sent, accepted and rejected from other screens
+  useFocusEffect(useCallback(() => { fetchQuotes(); }, [fetchQuotes]));
+
+  const handleRefresh = () => {
+    setRefreshing(true);
     fetchQuotes();
-  }, [fetchQuotes]);
+  };
 
   const withdrawQuote = (id) => {
     Alert.alert(
@@ -201,7 +207,7 @@ const WorkerMyQuotesScreen = ({ navigation }) => {
           contentContainerStyle={styles.list}
           showsVerticalScrollIndicator={false}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={fetchQuotes} colors={['#6C47FF']} tintColor="#6C47FF" />
+            <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} colors={['#6C47FF']} tintColor="#6C47FF" />
           }
           ListHeaderComponent={
             <>
@@ -265,7 +271,7 @@ const WorkerMyQuotesScreen = ({ navigation }) => {
           ListEmptyComponent={
             <View style={styles.emptyState}>
               <IsoScene name="doc" size={170} pieces="cubes" />
-              <Text style={styles.emptyTitle}>No Quotes Found</Text>
+              <Text style={styles.emptyTitle}>{failed ? 'Could not load your quotes. Pull down to try again.' : 'No Quotes Found'}</Text>
               <Text style={styles.emptyText}>
                 {searchQuery 
                   ? `No quotes matching "${searchQuery}".` 

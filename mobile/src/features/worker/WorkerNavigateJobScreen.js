@@ -4,7 +4,6 @@ import {
   View,
   StyleSheet,
   StatusBar,
-  Linking,
   Platform,
   Alert
 } from 'react-native';
@@ -17,7 +16,11 @@ import { useTheme } from '../../context/ThemeContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../context/AuthContext';
 import { ChevronLeft, Phone, MessageCircle, Navigation } from 'lucide-react-native';
+import { replaceJobSteps } from '../../utils/workerNavigation';
 import { jobService } from '../../services/jobService';
+import { callNumber, openDirections } from '../../utils/openLink';
+import { isForLater, jobTimeText } from '../../utils/jobTime';
+import RescheduleCard from '../../components/RescheduleCard';
 import { distanceKm, estimateEtaMinutes, formatDistance } from '../../utils/geo';
 import { getCurrentPosition, requestLocationPermission, watchCurrentPosition } from '../../utils/currentLocation';
 import useSocket, { activeJobTracking } from '../../hooks/useSocket';
@@ -32,20 +35,32 @@ const WorkerNavigateJobScreen = ({ route, navigation }) => {
 
   const { jobId, job: initialJob, quoteAmount } = route.params || {};
   const [currentJob, setCurrentJob] = useState(initialJob || null);
-  const currentJobRef = useRef(currentJob);
-  currentJobRef.current = currentJob;
   const targetJobId = currentJob?._id || initialJob?._id || jobId;
 
+  // Always the newest job: the time may have been moved since the previous screen loaded it
+  const [loaded, setLoaded] = useState(false);
   useEffect(() => {
-    const loadedJob = currentJobRef.current;
-    if (targetJobId && (!loadedJob || !loadedJob.location?.coordinates || !loadedJob.customerId?._id)) {
-      jobService.getJobById(targetJobId).then(res => {
-        if (res.data?.data) setCurrentJob(res.data.data);
-      }).catch(() => {});
-    }
+    if (!targetJobId) return;
+    jobService.getJobById(targetJobId).then(res => {
+      if (res.data?.data) setCurrentJob(res.data.data);
+    }).catch(() => {}).finally(() => setLoaded(true));
   }, [targetJobId]);
 
   const job = currentJob || initialJob;
+  // Booked for later: opening the screen must not tell the customer "on the way" or share the location
+  const isLater = job?.status === 'ALLOCATED' && isForLater(job);
+  const [starting, setStarting] = useState(false);
+  const startTravel = async () => {
+    setStarting(true);
+    try {
+      await jobService.arriveJob(targetJobId);
+      setCurrentJob(prev => ({ ...(prev || job), status: 'ARRIVING' }));
+    } catch (err) {
+      Alert.alert('Could not start', err?.response?.data?.message || 'Please check your connection and try again.');
+    } finally {
+      setStarting(false);
+    }
+  };
 
   const amount = quoteAmount || job?.payment?.workerPayout || job?.payment?.quotedAmount || 0;
   const commission = 0;
@@ -73,6 +88,10 @@ const WorkerNavigateJobScreen = ({ route, navigation }) => {
     onEvent: (event, data) => {
       // Cancelled / reassigned while navigating: refresh so the live tracking below stops
       if (event === 'JOB_STATUS_CHANGED' && String(data?.jobId) === String(targetJobId)) {
+        if (data.status === 'CANCELLED') {
+          replaceJobSteps(navigation, 'WorkerJobCanceled', { cancellationReason: data.reason });
+          return;
+        }
         jobService.getJobById(targetJobId).then(res => {
           if (res.data?.data) setCurrentJob(res.data.data);
         }).catch(() => {});
@@ -84,7 +103,7 @@ const WorkerNavigateJobScreen = ({ route, navigation }) => {
 
   // P0: stream the worker's live location to the customer while en route.
   // Payload matches the backend WORKER_LOCATION_UPDATE handler: { jobId, coords: { lat, lng } }.
-  const isEnRoute = job?.status === 'ALLOCATED' || job?.status === 'ARRIVING';
+  const isEnRoute = job?.status === 'ARRIVING' || (job?.status === 'ALLOCATED' && loaded && !isLater);
   useEffect(() => {
     if (!targetJobId || !isEnRoute) return undefined;
     let stop = null;
@@ -117,17 +136,19 @@ const WorkerNavigateJobScreen = ({ route, navigation }) => {
   useEffect(() => {
     if (job?.status === 'IN_PROGRESS') {
       navigation.replace('WorkerActiveJob', { jobId: targetJobId, job, quoteAmount });
+    } else if (job?.status === 'CANCELLED') {
+      replaceJobSteps(navigation, 'WorkerJobCanceled', { cancellationReason: job.cancelReason });
     }
   }, [job?.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // B1/M1 FIX: Transition job to ARRIVING when worker starts navigating to the job
   useEffect(() => {
-    if (targetJobId && (job?.status === 'ALLOCATED' || !job?.status)) {
+    if (targetJobId && loaded && job?.status === 'ALLOCATED' && !isLater) {
       jobService.arriveJob(targetJobId).catch((err) => {
         console.log('[WorkerNavigate] arriveJob notice:', err?.response?.data?.message || err.message);
       });
     }
-  }, [targetJobId, job?.status]);
+  }, [targetJobId, job?.status, loaded, isLater]);
 
   // Built once per job pin; the worker pin is moved via window.setWorker so updates don't reload the map
   const mapHTML = useMemo(
@@ -173,9 +194,11 @@ const WorkerNavigateJobScreen = ({ route, navigation }) => {
             </View>
           )}
           <View style={styles.etaBadge}>
-            <Text style={styles.etaText}>{eta ? `${formatMinutes(eta)} · ${distance}` : (hasJobCoords ? 'Getting your location…' : 'Destination unavailable')}</Text>
+            <Text style={styles.etaText}>{isLater ? jobTimeText(job.preferredDate || job.createdAt, job.timeSlot) : eta ? `${formatMinutes(eta)} · ${distance}` : (hasJobCoords ? 'Getting your location…' : 'Destination unavailable')}</Text>
           </View>
         </View>
+
+        <RescheduleCard job={job} role="WORKER" onChanged={(patch) => setCurrentJob((prev) => ({ ...(prev || job), ...patch }))} />
 
         {/* Customer Info Box */}
         <View style={styles.customerBox}>
@@ -194,7 +217,7 @@ const WorkerNavigateJobScreen = ({ route, navigation }) => {
               onPress={() => {
                 const phone = job?.customerId?.phone;
                 if (phone) {
-                  Linking.openURL(`tel:${phone}`);
+                  callNumber(phone);
                 } else {
                   Alert.alert('Unavailable', 'Customer phone number is not available.');
                 }
@@ -220,7 +243,7 @@ const WorkerNavigateJobScreen = ({ route, navigation }) => {
               style={[styles.iconBtn, { backgroundColor: isDarkMode ? 'rgba(59, 130, 246, 0.18)' : '#eff6ff' }]}
               onPress={() => {
                 if (jobLat && jobLng) {
-                  Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${jobLat},${jobLng}`);
+                  openDirections(jobLat, jobLng);
                 } else {
                   Alert.alert('Notice', 'Destination coordinates unavailable.');
                 }
@@ -253,9 +276,18 @@ const WorkerNavigateJobScreen = ({ route, navigation }) => {
           </View>
         </View>
 
+        {isLater && (
+          <View style={styles.laterBox}>
+            <Text style={styles.laterText}>This job is booked for later. The customer sees you on the way only after you start travelling.</Text>
+            <TouchableOpacity style={[styles.actionBtn, starting && { opacity: 0.6 }]} onPress={startTravel} disabled={starting}>
+              <Text style={styles.actionBtnText}>Start travelling now</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
         {/* Arrived Action */}
-        <TouchableOpacity style={styles.actionBtn} onPress={() => navigation.navigate('WorkerArrivalOTP', { jobId: targetJobId })}>
-          <Text style={styles.actionBtnText}>✓ I've Arrived → Enter OTP</Text>
+        <TouchableOpacity style={[styles.actionBtn, isLater && styles.actionBtnPlain]} onPress={() => navigation.navigate('WorkerArrivalOTP', { jobId: targetJobId })}>
+          <Text style={[styles.actionBtnText, isLater && { color: theme.colors.primary }]}>✓ I've Arrived → Enter OTP</Text>
         </TouchableOpacity>
 
         <View style={{ height: 20 }} />
@@ -331,6 +363,9 @@ const createStyles = (theme, isDarkMode, safeTop = 16) => StyleSheet.create({
   actionBtn: {
     backgroundColor: theme.colors.primary, borderRadius: 16, paddingVertical: 16, alignItems: 'center'
   },
+  actionBtnPlain: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: theme.colors.primary },
+  laterBox: { marginBottom: 12 },
+  laterText: { fontSize: 13, color: theme.colors.textDim, lineHeight: 18, marginBottom: 10, textAlign: 'center' },
   actionBtnText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
   
   

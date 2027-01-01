@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import { formatStatus } from '../../utils/helpers';
 import {
   View,
@@ -30,6 +31,9 @@ const statusColor = {
   CANCELLED: '#ef4444',
   DELIVERED: '#10b981',
   OUT_FOR_DELIVERY: '#f59e0b',
+  NEW: '#f59e0b',
+  CONFIRMED: '#0ea5e9',
+  PACKING: '#6366f1',
   PENDING: '#f59e0b',
   ACCEPTED: '#0ea5e9',
 };
@@ -58,7 +62,6 @@ const QuotesScreen = ({ navigation }) => {
 
   const fetchData = useCallback(async () => {
     try {
-      setRefreshing(true);
       const [jobsRes, ordersRes] = await Promise.allSettled([
         jobService.getMyJobs(),
         shopService.getCustomerOrders(),
@@ -69,7 +72,8 @@ const QuotesScreen = ({ navigation }) => {
       }
 
       if (ordersRes.status === 'fulfilled' && ordersRes.value.data?.status === 'success') {
-        setOrders(Array.isArray(ordersRes.value.data.data) ? ordersRes.value.data.data : []);
+        const list = ordersRes.value.data.data?.orders ?? ordersRes.value.data.data;
+        setOrders(Array.isArray(list) ? list : []);
       }
     } catch (e) {
     } finally {
@@ -78,9 +82,28 @@ const QuotesScreen = ({ navigation }) => {
     }
   }, []);
 
-  useEffect(() => {
+  // Reload whenever the screen comes back into view (after accepting, paying or cancelling)
+  useFocusEffect(useCallback(() => { fetchData(); }, [fetchData]));
+
+  const handleRefresh = () => {
+    setRefreshing(true);
     fetchData();
-  }, [fetchData]);
+  };
+
+  const openJob = (job) => {
+    const worker = job.workerId && typeof job.workerId === 'object' ? job.workerId : undefined;
+    if (['BROADCASTING', 'QUOTES_RECEIVED'].includes(job.status)) {
+      navigation.navigate('LiveBids', { jobId: job._id, job });
+    } else if (['ALLOCATED', 'ARRIVING', 'IN_PROGRESS'].includes(job.status)) {
+      navigation.navigate('LiveTracking', { job, jobId: job._id, worker });
+    } else if (job.status === 'COMPLETED') {
+      navigation.navigate('WorkCompleted', { job, worker });
+    } else if (completedStatuses.includes(job.status) && !job.rating?.score) {
+      navigation.navigate('RateExperience', { job, jobId: job._id });
+    } else {
+      navigation.navigate('PastJobDetails', { job, jobId: job._id });
+    }
+  };
 
   const activeStatuses = ['BROADCASTING', 'QUOTES_RECEIVED', 'ALLOCATED', 'ARRIVING', 'IN_PROGRESS'];
   const completedStatuses = ['COMPLETED', 'PAID', 'CLOSED'];
@@ -95,7 +118,7 @@ const QuotesScreen = ({ navigation }) => {
 
   const filteredOrders = orders.filter(o => {
     if (filter === 'All') return true;
-    if (filter === 'Active') return ['PENDING', 'ACCEPTED', 'OUT_FOR_DELIVERY'].includes(o.status);
+    if (filter === 'Active') return ['NEW', 'CONFIRMED', 'PACKING', 'PENDING', 'ACCEPTED', 'OUT_FOR_DELIVERY'].includes(o.status);
     if (filter === 'Completed') return o.status === 'DELIVERED';
     if (filter === 'Cancelled') return o.status === 'CANCELLED';
     return true;
@@ -148,7 +171,7 @@ const QuotesScreen = ({ navigation }) => {
         <ScrollView
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.content}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={fetchData} tintColor={theme.colors.primary} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={theme.colors.primary} />}
         >
           {/* Service Jobs Section */}
           <Text style={styles.sectionHeader}>Service Bookings</Text>
@@ -165,14 +188,7 @@ const QuotesScreen = ({ navigation }) => {
               <TouchableOpacity
                 key={job._id}
                 style={[styles.card, hasQuotes && styles.cardHighlight]}
-                onPress={() => navigation.navigate('LiveBids', {
-                  jobId: job._id,
-                  category: { name: job.category || 'Service' },
-                  subcategory: job.subcategory || '',
-                  address: job.addressDetails || '',
-                  timeSlot: job.timeSlot || 'ASAP',
-                  budget: job.payment?.amount || 0
-                })}
+                onPress={() => openJob(job)}
               >
                 <View style={styles.cardRow}>
                   <View style={[styles.iconBox, { backgroundColor: color + '20' }]}>
@@ -191,7 +207,7 @@ const QuotesScreen = ({ navigation }) => {
                   </View>
                   <View>
                     <View style={[styles.statusPill, { backgroundColor: color + '20' }]}>
-                      <Text style={[styles.statusText, { color }]}>{statusLabel[job.status] || job.status}</Text>
+                      <Text style={[styles.statusText, { color }]}>{statusLabel[job.status] || formatStatus(job.status)}</Text>
                     </View>
                     {hasQuotes && <Text style={styles.tapHint}>Tap to accept →</Text>}
                   </View>

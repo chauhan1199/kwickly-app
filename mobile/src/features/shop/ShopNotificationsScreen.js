@@ -7,6 +7,7 @@ import LinearGradient from 'react-native-linear-gradient';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import { useTheme } from '../../context/ThemeContext';
+import { useNotifications } from '../../context/NotificationContext';
 import { shopService } from '../../services/shopService';
 import { Bell, CheckCheck, ChevronLeft, CircleAlert } from 'lucide-react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -27,6 +28,8 @@ export default function ShopNotificationsScreen({ navigation }) {
     }, [])
   );
 
+  const { refreshUnread } = useNotifications();
+
   const fetchNotifications = async () => {
     setLoading(true);
     try {
@@ -44,6 +47,7 @@ export default function ShopNotificationsScreen({ navigation }) {
   const markAsRead = async (id) => {
     try {
       await shopService.markNotificationRead(id);
+      refreshUnread();
       setNotifications(prev => prev.map(n => 
         n._id === id ? { ...n, readBy: [...(n.readBy || []), user?._id] } : n
       ));
@@ -55,6 +59,7 @@ export default function ShopNotificationsScreen({ navigation }) {
   const markAllAsRead = async () => {
     try {
       await shopService.markAllNotificationsRead();
+      refreshUnread();
       setNotifications(prev => prev.map(n => ({
         ...n,
         readBy: [...(n.readBy || []), user?._id]

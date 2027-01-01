@@ -38,6 +38,9 @@ export default function LeafletMapPicker({
   const initialLng = Number(initialCoordinate?.longitude ?? initialCoordinate?.lng ?? longitude) || 72.5714;
 
   const [coords, setCoords] = useState({ lat: initialLat, lng: initialLng });
+  // The point this picker last told the parent, or last got from it
+  const syncedRef = useRef({ lat: initialLat, lng: initialLng });
+  const geocodeRef = useRef(0);
   const [addressDetails, setAddressDetails] = useState({
     street: '',
     area: '',
@@ -62,6 +65,13 @@ export default function LeafletMapPicker({
 
   // Perform reverse geocode
   const reverseGeocode = useCallback(async (cLat, cLng) => {
+    const request = ++geocodeRef.current;
+    // The user may have moved on while this address was loading
+    const report = (details) => {
+      if (request !== geocodeRef.current || !onLocationSelect) return;
+      syncedRef.current = { lat: cLat, lng: cLng };
+      onLocationSelect({ latitude: cLat, longitude: cLng, lat: cLat, lng: cLng, details }, cLng);
+    };
     setIsGeocoding(true);
     try {
       // 1. Nominatim
@@ -83,16 +93,8 @@ export default function LeafletMapPicker({
           pincode,
           displayName: data.display_name || `${street ? street + ', ' : ''}${area}, ${city}`
         };
-        setAddressDetails(details);
-        if (onLocationSelect) {
-          onLocationSelect({
-            latitude: cLat,
-            longitude: cLng,
-            lat: cLat,
-            lng: cLng,
-            details
-          }, cLng);
-        }
+        if (request === geocodeRef.current) setAddressDetails(details);
+        report(details);
         return;
       }
 
@@ -108,27 +110,11 @@ export default function LeafletMapPicker({
           pincode: (props.postcode || '').replace(/\D/g, '').slice(0, 6),
           displayName: [props.name, props.street, props.district, props.city].filter(Boolean).join(', ')
         };
-        setAddressDetails(details);
-        if (onLocationSelect) {
-          onLocationSelect({
-            latitude: cLat,
-            longitude: cLng,
-            lat: cLat,
-            lng: cLng,
-            details
-          }, cLng);
-        }
+        if (request === geocodeRef.current) setAddressDetails(details);
+        report(details);
       }
     } catch (err) {
-      if (onLocationSelect) {
-        onLocationSelect({
-          latitude: cLat,
-          longitude: cLng,
-          lat: cLat,
-          lng: cLng,
-          details: addressDetails
-        }, cLng);
-      }
+      report(addressDetails);
     } finally {
       setIsGeocoding(false);
     }
@@ -272,17 +258,19 @@ export default function LeafletMapPicker({
     }
   };
 
-  // Keep map centered if external coordinate prop updates
+  // Move the map when the parent sets another point (for example its own GPS button). The point this
+  // picker reported comes back in the same props and must not pull the map back while it is dragged.
   useEffect(() => {
     if (latitude && longitude && webViewRef.current) {
       const nLat = Number(latitude);
       const nLng = Number(longitude);
-      if (!isNaN(nLat) && !isNaN(nLng) && (nLat !== coords.lat || nLng !== coords.lng)) {
+      if (!isNaN(nLat) && !isNaN(nLng) && (nLat !== syncedRef.current.lat || nLng !== syncedRef.current.lng)) {
+        syncedRef.current = { lat: nLat, lng: nLng };
         setCoords({ lat: nLat, lng: nLng });
         webViewRef.current.injectJavaScript(`if (window.centerToCoords) { window.centerToCoords(${nLat}, ${nLng}); } true;`);
       }
     }
-  }, [latitude, longitude, coords.lat, coords.lng]);
+  }, [latitude, longitude]);
 
   // Leaflet HTML Canvas: built once from the initial centre. Later moves go through
   // injectJavaScript (centerToCoords) so dragging never reloads the WebView or resets zoom.

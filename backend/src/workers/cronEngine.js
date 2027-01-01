@@ -10,6 +10,7 @@ const { delCache, acquireLock, releaseLock } = require('../helpers/redis.helper'
 const { notifyUser, notifyNewJob } = require('../helpers/notifyUser.helper');
 const Quote = require('../modules/quote/quote.model');
 const mongoose = require('mongoose');
+const { SLOT_HOURS, HOUR, indiaDayStart, slotTimes } = require('../helpers/jobTime.helper');
 const { supportsTransactions } = require('../helpers/transaction.helper');
 
 const startCronEngine = () => {
@@ -68,6 +69,20 @@ const startCronEngine = () => {
             logger.error('[Cron Engine] Worker sweep error: ' + err.message);
         } finally {
             await releaseLock('cron:worker_sweep', holderId);
+        }
+    });
+
+    // Run every 5 minutes (one hour before a booked job)
+    cron.schedule('*/5 * * * *', async () => {
+        const holderId = await acquireLock('cron:booking_reminders', 290);
+        if (!holderId) return;
+
+        try {
+            await sendBookingReminders();
+        } catch (err) {
+            logger.error('[Cron Engine] Booking reminder error: ' + err.message);
+        } finally {
+            await releaseLock('cron:booking_reminders', holderId);
         }
     });
 
@@ -194,6 +209,42 @@ const sweepBroadcastingJobs = async () => {
         } catch (jobErr) {
             logger.error(`[Cron] Error processing job ${job._id}: ${jobErr.message}`);
         }
+    }
+};
+
+/** Reminds the customer and the worker once, in the hour before the booked slot begins. */
+const sendBookingReminders = async (now = new Date()) => {
+    const dayStart = indiaDayStart(now);
+    const timeSlot = Object.keys(SLOT_HOURS).find(slot => {
+        const wait = slotTimes(now, slot).start - now;
+        return wait > 0 && wait <= HOUR;
+    });
+    if (!timeSlot) return; // nothing starts within the hour: no query
+
+    const jobs = await Job.find({
+        status: 'ALLOCATED',
+        timeSlot,
+        preferredDate: { $gte: dayStart, $lt: new Date(dayStart.getTime() + 24 * HOUR) },
+        reminderSentAt: null
+    }).select('_id').lean();
+
+    for (const { _id } of jobs) {
+        // Claimed first, so that a second server cannot remind again
+        const job = await Job.findOneAndUpdate(
+            { _id, status: 'ALLOCATED', timeSlot, reminderSentAt: null },
+            { $set: { reminderSentAt: now } },
+            { returnDocument: 'after' }
+        ).select('customerId workerId category addressDetails').lean();
+        if (!job) continue;
+
+        const hour = SLOT_HOURS[timeSlot][0];
+        const at = `${hour > 12 ? hour - 12 : hour} ${hour < 12 ? 'AM' : 'PM'}`;
+        const common = { title: 'Booking Reminder', action: 'JOB_UPDATED', entityType: 'JOB', entityId: job._id };
+        const place = job.addressDetails?.fullAddress || job.addressDetails?.city;
+        await Promise.all([
+            notifyUser({ ...common, userId: job.customerId, targetRole: 'CUSTOMER', message: `Your ${job.category} booking starts at ${at} today. Please keep your phone with you.` }),
+            notifyUser({ ...common, userId: job.workerId, targetRole: 'WORKER', message: `Your ${job.category} job starts at ${at} today${place ? `: ${place}` : ''}.` })
+        ]);
     }
 };
 
@@ -539,6 +590,7 @@ const reconcilePendingUpiPayments = async () => {
 module.exports = {
     startCronEngine,
     sweepBroadcastingJobs,
+    sendBookingReminders,
     sweepGhostQuotes,
     sweepGhostOrders,
     sweepExpiredSubscriptions,

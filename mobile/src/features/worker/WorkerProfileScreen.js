@@ -16,6 +16,8 @@ import {
 import Modal from '../../components/ui/Modal';
 import { Text } from '../../components/ui/Text';
 import { LanguageRow } from '../../components/LanguageSwitch';
+import BiometricRow from '../../components/BiometricRow';
+import DeleteAccount from '../../components/DeleteAccount';
 import { Stagger } from '../../components/ui/Reveal';
 import IsoIcon from '../../components/iso/IsoIcon';
 import { TouchableOpacity } from '../../components/ui/Touchable';
@@ -58,7 +60,8 @@ import {
   Lock
 } from 'lucide-react-native';
 import LinearGradient from 'react-native-linear-gradient';
-import { getImageUrl, formatDate, countOf } from '../../utils/helpers';
+import { getSubscriptionState } from '../../utils/subscription';
+import { getImageUrl, formatDate, countOf, requestCameraPermission } from '../../utils/helpers';
 
 const ADDR_LABELS = ['Home', 'Work', 'Office', 'Shop', 'Other'];
 const DOC_TYPES = ['AADHAR', 'PAN', 'LICENSE', 'VOTER_ID', 'PASSPORT'];
@@ -73,6 +76,7 @@ const WorkerProfileScreen = ({ navigation }) => {
   const styles = createStyles(theme, isDarkMode);
 
   const [profile, setProfile] = useState(null);
+  const subscription = getSubscriptionState(profile || user);
   const [headerGone, setHeaderGone] = useState(false); // the header scrolls away: keep the clock readable
 
   const primaryAddress = user?.addresses?.find(a => a.isPrimary) || user?.addresses?.[0];
@@ -200,6 +204,10 @@ const WorkerProfileScreen = ({ navigation }) => {
         {
           text: 'Take Photo (Camera)',
           onPress: async () => {
+            if (!(await requestCameraPermission())) {
+              Alert.alert('Permission Denied', 'Camera permission is required to take photos.');
+              return;
+            }
             const options = { mediaType: 'photo', quality: 0.8, includeBase64: true, maxWidth: 1024, maxHeight: 1024 };
             const response = await launchCamera(options);
             processPickedImage(response);
@@ -520,6 +528,10 @@ const WorkerProfileScreen = ({ navigation }) => {
         {
           text: 'Take Photo (Camera)',
           onPress: async () => {
+            if (!(await requestCameraPermission())) {
+              Alert.alert('Permission Denied', 'Camera permission is required to take photos.');
+              return;
+            }
             const options = { mediaType: 'photo', quality: 0.8, includeBase64: true, maxWidth: 1200, maxHeight: 1200 };
             const response = await launchCamera(options);
             if (!response.didCancel && !response.errorCode && response.assets?.length > 0) {
@@ -702,7 +714,7 @@ const WorkerProfileScreen = ({ navigation }) => {
               <View style={styles.headerBadgesRow}>
                 <View style={styles.badgePill}>
                   <Text style={styles.badgePillText}>
-                    {profile?.subscription?.expiryDate ? 'PRO Active' : 'Free Trial'}
+                    {subscription.isPaidActive ? 'PRO Active' : subscription.isTrialActive ? 'Free Trial' : 'Plan Expired'}
                   </Text>
                 </View>
                 <View style={[
@@ -849,6 +861,7 @@ const WorkerProfileScreen = ({ navigation }) => {
             <View style={styles.divider} />
             <LanguageRow style={styles.languageItem} />
             <View style={styles.divider} />
+            <BiometricRow style={[styles.languageItem, { borderBottomWidth: 1, borderBottomColor: isDarkMode ? '#334155' : '#EEF2F6' }]} />
             {renderMenuItem(
               <IsoIcon name="chat" size={28} />,
               'Help & Support',
@@ -873,6 +886,8 @@ const WorkerProfileScreen = ({ navigation }) => {
               false,
               true
             )}
+            <View style={styles.divider} />
+            <DeleteAccount style={styles.languageItem} />
           </View>
         </View>
         </Stagger>
@@ -1012,7 +1027,7 @@ const WorkerProfileScreen = ({ navigation }) => {
               </TouchableOpacity>
             </View>
 
-            <ScrollView showsVerticalScrollIndicator={false}>
+            <ScrollView showsVerticalScrollIndicator={false} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled">
               {/* Section A: Bank Details */}
               <View style={styles.modalSectionBox}>
                 <View style={styles.modalSectionHeader}>
@@ -1115,7 +1130,7 @@ const WorkerProfileScreen = ({ navigation }) => {
               </TouchableOpacity>
             </View>
 
-            <ScrollView showsVerticalScrollIndicator={false}>
+            <ScrollView showsVerticalScrollIndicator={false} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled">
               {addressList.map((addr) => {
                 const isPrimary = addr.isPrimary;
                 const hasCoords = addr.location?.coordinates?.length === 2;
@@ -1208,7 +1223,7 @@ const WorkerProfileScreen = ({ navigation }) => {
               </TouchableOpacity>
             </View>
 
-            <ScrollView showsVerticalScrollIndicator={false}>
+            <ScrollView showsVerticalScrollIndicator={false} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled">
               {/* Uber-Style Map Pin Selector */}
               <View style={styles.mapSectionBox}>
                 <View style={styles.mapSectionHeader}>
@@ -1352,7 +1367,7 @@ const WorkerProfileScreen = ({ navigation }) => {
               </TouchableOpacity>
             </View>
 
-            <ScrollView showsVerticalScrollIndicator={false}>
+            <ScrollView showsVerticalScrollIndicator={false} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled">
               {/* KYC Status Banner */}
               <View style={[
                 styles.kycStatusCard,
@@ -1370,9 +1385,9 @@ const WorkerProfileScreen = ({ navigation }) => {
                   )}
                   <Text style={[
                     styles.kycStatusTitle,
-                    isKycApproved && { color: '#065F46' },
-                    isKycRejected && { color: '#991B1B' },
-                    (!isKycApproved && !isKycRejected) && { color: '#92400E' }
+                    isKycApproved && { color: isDarkMode ? '#6EE7B7' : '#065F46' },
+                    isKycRejected && { color: isDarkMode ? '#FCA5A5' : '#991B1B' },
+                    (!isKycApproved && !isKycRejected) && { color: isDarkMode ? '#FCD34D' : '#92400E' }
                   ]}>
                     {isKycApproved 
                       ? 'Identity Verified & Approved' 
@@ -1383,9 +1398,9 @@ const WorkerProfileScreen = ({ navigation }) => {
                 </View>
                 <Text style={[
                   styles.kycStatusMsg,
-                  isKycApproved && { color: '#047857' },
-                  isKycRejected && { color: '#B91C1C' },
-                  (!isKycApproved && !isKycRejected) && { color: '#B45309' }
+                  isKycApproved && { color: isDarkMode ? '#6EE7B7' : '#047857' },
+                  isKycRejected && { color: isDarkMode ? '#FCA5A5' : '#B91C1C' },
+                  (!isKycApproved && !isKycRejected) && { color: isDarkMode ? '#FCD34D' : '#B45309' }
                 ]}>
                   {isKycApproved 
                     ? 'Your official ID proofs have been verified by the admin. Your account is active.' 

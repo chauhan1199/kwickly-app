@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { getSubscriptionState } from '../../utils/subscription';
 import { 
@@ -73,7 +73,8 @@ import {
   generateAndSharePdfReceipt, 
   printReceiptPdf, 
   formatReceiptData,
-  paymentModeFor
+  paymentModeFor,
+  isCreditTxn,
 } from '../../utils/receiptGenerator';
 
 import { walletService } from '../../services/walletService';
@@ -209,7 +210,7 @@ const WorkerEarningsScreen = ({ navigation }) => {
           balance: t.balance,
           description: t.description,
           refId: t.gatewayTransactionId || t.razorpayPaymentId || (t.refId ? String(t.refId).slice(-8).toUpperCase() : t._id.slice(-8).toUpperCase()),
-          type: ['TOPUP', 'ORDER_CREDIT', 'ADJUSTMENT', 'JOB_CREDIT', 'REFERRAL_BONUS'].includes(t.type) ? 'credit' : 'debit',
+          type: isCreditTxn(t) ? 'credit' : 'debit',
           status: t.status
         }));
         setTransactions(mappedTxns);
@@ -291,7 +292,10 @@ const WorkerEarningsScreen = ({ navigation }) => {
     }
   });
 
+  const payBusyRef = useRef(false); // a second tap must not create a second payment record
+
   const handlePayViaUpiApp = async (appKey = 'generic') => {
+    if (payBusyRef.current) return;
     setSelectedUpiApp(appKey);
     const upiId = adminUpiConfig?.upiId;
     if (!upiId) {
@@ -304,6 +308,8 @@ const WorkerEarningsScreen = ({ navigation }) => {
     // 1. Create the server record first (intent mode: no UTR) so the payment is
     //    tracked, then open UPI, then submit the UTR against this record.
     let createdTxnId = null;
+    let paidUtr = null;
+    payBusyRef.current = true;
     try {
       const intentRes = await walletService.topupWallet(
         Number(pendingPaymentContext.amount),
@@ -313,6 +319,8 @@ const WorkerEarningsScreen = ({ navigation }) => {
       createdTxnId = intentRes?.data?.data?.txnId || null;
     } catch (e) {
       return Alert.alert('Payment Error', e?.response?.data?.message || e?.message || 'Could not start the payment. Please try again.');
+    } finally {
+      payBusyRef.current = false;
     }
     if (!createdTxnId) {
       return Alert.alert('Payment Error', 'Could not start the payment. Please try again.');
@@ -339,6 +347,7 @@ const WorkerEarningsScreen = ({ navigation }) => {
       // 1. If intent returned UTR
       const utr = (result?.approvalRefNo || result?.txnId || '').trim();
       if (utr && /^\d{12}$/.test(utr)) {
+        paidUtr = utr;
         const subRes = await handleManualUtrSubmission(utr, {
           pendingTxnId: createdTxnId,
           isIntentVerified: true,
@@ -360,6 +369,13 @@ const WorkerEarningsScreen = ({ navigation }) => {
       setWaitingModalVisible(true);
     } catch (e) {
       console.warn('[Worker UPI] App launch:', e.message);
+      if (paidUtr) {
+        // Paid, but the reference did not reach the server: let the user send it again
+        Alert.alert('Reference not sent', `Enter UTR ${paidUtr} on the next screen so that your payment can be checked.`);
+        setWaitingModalVisible(true);
+        return;
+      }
+      Alert.alert('UPI app did not open', 'Choose another UPI app, or copy the UPI ID and pay from your bank app.');
       setWaitingModalVisible(false);
       setUpiPaymentModalVisible(false);
     }
@@ -703,8 +719,8 @@ const WorkerEarningsScreen = ({ navigation }) => {
                   <Text style={[styles.txAmount, { color }]}>
                     {amountPrefix}₹{Number(t.amount || 0).toFixed(2)}
                   </Text>
-                  <View style={[styles.txStatusPill, { backgroundColor: t.status === 'PENDING' ? '#FFFBEB' : (t.status === 'REJECTED' ? '#FEF2F2' : '#ECFDF5') }]}>
-                    <Text style={[styles.txStatusText, { color: t.status === 'PENDING' ? '#F59E0B' : (t.status === 'REJECTED' ? '#EF4444' : '#10B981') }]}>
+                  <View style={[styles.txStatusPill, { backgroundColor: t.status === 'PENDING' ? '#FFFBEB' : (['REJECTED', 'FAILED'].includes(t.status) ? '#FEF2F2' : '#ECFDF5') }]}>
+                    <Text style={[styles.txStatusText, { color: t.status === 'PENDING' ? '#F59E0B' : (['REJECTED', 'FAILED'].includes(t.status) ? '#EF4444' : '#10B981') }]}>
                       {t.status || 'SUCCESS'}
                     </Text>
                   </View>

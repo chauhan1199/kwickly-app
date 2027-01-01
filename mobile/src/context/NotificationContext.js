@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 import notificationService from '../services/notificationService';
 import { useAuth } from './AuthContext';
 import useSocket from '../hooks/useSocket';
+import { openChat } from '../utils/openChat';
 import NotificationBanner from '../components/NotificationBanner';
 
 const NotificationContext = createContext({ unreadCount: 0, refreshUnread: () => {}, liveTick: 0 });
@@ -48,9 +49,16 @@ export const NotificationProvider = ({ children }) => {
         clearTimeout(tickTimerRef.current);
         tickTimerRef.current = setTimeout(() => setLiveTick(t => t + 1), 400);
       }
-      if (event === 'NEW_NOTIFICATION') {
+      if (event === 'NEW_MESSAGE') {
+        const from = data?.senderId?._id || data?.senderId || 'admin';
+        if (String(openChat.partnerId) === String(from)) return;
+        setNotice({
+          title: data?.senderId?.name || 'Kwickly Support',
+          message: data?.text || 'Sent you a photo',
+        });
+      } else if (event === 'NEW_NOTIFICATION') {
         setUnreadCount(prev => prev + 1);
-        if (data.targetRole && data.targetRole !== 'ALL' && data.targetRole !== userRole) {
+        if (data.targetRole && data.targetRole !== 'ALL' && data.targetRole.replace('SHOP_OWNER', 'SHOP') !== userRole) {
           return;
         }
         setNotice({

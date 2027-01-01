@@ -776,7 +776,7 @@ exports.confirmJobUpiPayment = confirmJobUpiPayment;
 // OTP already checked). The job waits in payment PENDING_VERIFICATION until a bank
 // credit with this UTR and amount is found, or an admin approves it.
 const submitUpiJobPayment = async (req, res, job) => {
-    const { promoCode } = req.body;
+    const promoCode = req.user.role === 'CUSTOMER' ? req.body.promoCode : undefined;
     const { isValidUtr, findUtrUsage } = require('../../helpers/upi.helper');
     const ShopOrder = require('../shoporder/shoporder.model');
     const BankCredit = require('../payment/bankCredit.model');
@@ -833,7 +833,7 @@ const submitUpiJobPayment = async (req, res, job) => {
     // The bank SMS may already be here: claim the matching credit and settle now.
     const bankCredit = await BankCredit.findOneAndUpdate(
         { utr, isClaimed: false, amount: { $gte: upiAmount - 0.5, $lte: upiAmount + 0.5 } },
-        { $set: { isClaimed: true, claimedBy: req.user._id, claimedAt: new Date() } },
+        { $set: { isClaimed: true, claimedBy: job.customerId, claimedAt: new Date() } },
         { returnDocument: 'after' }
     );
     if (bankCredit) {
@@ -865,8 +865,12 @@ const submitUpiJobPayment = async (req, res, job) => {
 exports.payJob = catchAsync(async (req, res) => {
     const { id } = req.params;
     const { method, completionOtp, promoCode } = req.body;
+    // The worker may only send the UPI reference after the customer scanned the QR on the worker's
+    // phone. It counts as paid only once the bank credit is found or an admin approves it.
+    const isWorker = req.user.role === 'WORKER';
+    if (isWorker && method !== 'UPI') return errorResponse(res, 'Only the customer can pay this way', StatusCodes.FORBIDDEN);
 
-    const job = await Job.findOne({ _id: id, customerId: req.user._id });
+    const job = await Job.findOne({ _id: id, ...(isWorker ? { workerId: req.user._id } : { customerId: req.user._id }) });
     if (!job) return errorResponse(res, 'Job not found', StatusCodes.NOT_FOUND);
     if (job.status !== 'COMPLETED') return errorResponse(res, 'Job is not completed yet', StatusCodes.BAD_REQUEST);
     if (job.payment?.status === 'PENDING_VERIFICATION') {
@@ -1240,6 +1244,30 @@ exports.rateCustomer = catchAsync(async (req, res) => {
 
 
 // ─── PATCH /api/v1/jobs/:id/cancel ───────────────────────────────────
+const notifyWorkersOfCancel = async (job, reason) => {
+    const tell = (workerId, which) => {
+        emitToRoom(`worker_${workerId}`, 'JOB_STATUS_CHANGED', { jobId: job._id, status: 'CANCELLED', reason });
+        notifyUser({
+            userId: workerId,
+            title: 'Job Cancelled',
+            message: `Job #${String(job._id).slice(-6)} (${job.category || 'Service'}) ${which} was cancelled by the customer.`,
+            action: 'JOB_UPDATED',
+            entityType: 'JOB',
+            entityId: job._id,
+            targetRole: 'WORKER'
+        });
+    };
+    if (job.workerId) { // ALLOCATED or ARRIVING
+        tell(job.workerId, 'assigned to you');
+        return;
+    }
+    // Still open for quotes: everyone who quoted
+    const Quote = require('../quote/quote.model');
+    const quotes = await Quote.find({ jobId: job._id }).lean();
+    quotes.forEach(q => tell(q.workerId, 'you bid on'));
+};
+exports.notifyWorkersOfCancel = notifyWorkersOfCancel;
+
 exports.cancelJob = catchAsync(async (req, res) => {
     const job = await Job.findById(req.params.id);
     if (!job) return errorResponse(res, 'Job not found', StatusCodes.NOT_FOUND);
@@ -1253,7 +1281,6 @@ exports.cancelJob = catchAsync(async (req, res) => {
         return errorResponse(res, `Job cannot be cancelled because it is already ${job.status.toLowerCase()}`, StatusCodes.BAD_REQUEST);
     }
 
-    const previousStatus = job.status;
     job.status = 'CANCELLED';
     job.cancelReason = req.body?.reason || (req.user.role === 'CUSTOMER' ? 'Cancelled by customer' : 'Cancelled by admin');
     await job.save();
@@ -1275,43 +1302,7 @@ exports.cancelJob = catchAsync(async (req, res) => {
         });
     }
 
-    if (job.workerId) { // ALLOCATED or ARRIVING
-        emitToRoom(`worker_${job.workerId}`, 'JOB_STATUS_CHANGED', { 
-            jobId: job._id, 
-            status: 'CANCELLED', 
-            reason: req.user.role === 'CUSTOMER' ? 'Cancelled by customer' : 'Cancelled by admin'
-        });
-
-        notifyUser({
-            userId: job.workerId,
-            title: 'Job Cancelled',
-            message: `Job #${String(job._id).slice(-6)} (${job.category || 'Service'}) assigned to you was cancelled by the customer.`,
-            action: 'JOB_UPDATED',
-            entityType: 'JOB',
-            entityId: job._id,
-            targetRole: 'WORKER'
-        });
-    } else if (previousStatus === 'QUOTES_RECEIVED' || previousStatus === 'BROADCASTING') {
-        // Find if anyone quoted and notify them
-        const Quote = require('../quote/quote.model');
-        const quotes = await Quote.find({ jobId: job._id }).lean();
-        quotes.forEach(q => {
-            emitToRoom(`worker_${q.workerId}`, 'JOB_STATUS_CHANGED', { 
-                jobId: job._id, 
-                status: 'CANCELLED', 
-                reason: req.user.role === 'CUSTOMER' ? 'Cancelled by customer' : 'Cancelled by admin'
-            });
-            notifyUser({
-                userId: q.workerId,
-                title: 'Job Cancelled',
-                message: `Job #${String(job._id).slice(-6)} (${job.category || 'Service'}) you bid on was cancelled by the customer.`,
-                action: 'JOB_UPDATED',
-                entityType: 'JOB',
-                entityId: job._id,
-                targetRole: 'WORKER'
-            });
-        });
-    }
+    await notifyWorkersOfCancel(job, req.user.role === 'CUSTOMER' ? 'Cancelled by customer' : 'Cancelled by admin');
 
     return successResponse(res, hideOtpsFor(job, req.user.role), 'Job cancelled successfully');
 });
@@ -1337,6 +1328,8 @@ exports.reassignWorker = catchAsync(async (req, res) => {
     job.workerId = workerId;
     job.status   = 'ALLOCATED';
     job.security = { arrivalOtp: newArrivalOtp, completionOtp: newCompletionOtp };
+    job.reschedule = undefined;      // was agreed with the previous worker
+    job.reminderSentAt = undefined;  // the new worker has to be reminded too
     await job.save();
 
     await delCache(`job:${job._id}:assigned_worker`);
@@ -1776,6 +1769,9 @@ exports.confirmCashPayment = catchAsync(async (req, res) => {
     if (job.status !== 'COMPLETED') return errorResponse(res, 'Only completed jobs can be settled', StatusCodes.BAD_REQUEST);
     if (job.payment?.status === 'PAID') return errorResponse(res, 'Job has already been paid', StatusCodes.CONFLICT);
 
+    // Same as the partial payment report: settling in cash too would charge this job twice
+    if (job.payment?.status === 'PENDING_VERIFICATION') return errorResponse(res, "The customer's UPI payment for this job is being verified", StatusCodes.CONFLICT);
+
     // If customer hadn't initiated handshake with OTP, worker must supply the 4-digit completionOtp
     if (!job.payment?.cashPending) {
         if (!completionOtp || !job.security?.completionOtp || !timingSafeEqual(job.security.completionOtp, completionOtp)) {
@@ -1785,7 +1781,7 @@ exports.confirmCashPayment = catchAsync(async (req, res) => {
 
     // Atomic status transition claim
     const claimed = await Job.findOneAndUpdate(
-        { _id: job._id, status: 'COMPLETED', 'payment.status': { $ne: 'PAID' } },
+        { _id: job._id, status: 'COMPLETED', 'payment.status': { $nin: ['PAID', 'PENDING_VERIFICATION'] } },
         { status: 'PAID' },
         { returnDocument: 'after' }
     );

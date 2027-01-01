@@ -53,6 +53,9 @@ exports.getCart = catchAsync(async (req, res) => {
         return successResponse(res, null, 'Cart has expired');
     }
 
+    // A product the shop has deleted cannot be ordered any more
+    cart.items = cart.items.filter(item => item.productId);
+
     // Refresh prices from the DB (placeOrder charges the DB price), so the cart
     // total the app shows matches what the server will charge.
     for (const item of cart.items) {

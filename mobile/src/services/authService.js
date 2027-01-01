@@ -97,6 +97,9 @@ export const authService = {
     }
   },
 
+  deleteAccount: (mpin) =>
+    withErrorHandling(() => api.delete('/auth/account', { data: { password: mpin } })),
+
   resetPasswordWithOtp: (phone, code, newPassword, role) =>
     authService.resetPassword(phone, code, newPassword, role),
 

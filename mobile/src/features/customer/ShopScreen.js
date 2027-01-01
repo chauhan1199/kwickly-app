@@ -220,10 +220,7 @@ const ShopScreen = ({ navigation }) => {
       if (searchQuery && searchQuery.trim().length > 0) {
         const q = searchQuery.toLowerCase().trim();
         matchesSearch =
-          shop.name.toLowerCase().includes(q) ||
-          shop.category.toLowerCase().includes(q) ||
-          shop.description.toLowerCase().includes(q) ||
-          shop.address.toLowerCase().includes(q);
+          [shop.name, shop.category, shop.description, shop.address].some(v => String(v || '').toLowerCase().includes(q));
       }
 
       return matchesCategory && matchesSearch;

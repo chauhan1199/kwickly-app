@@ -22,6 +22,13 @@ export const getImageUrl = (url) => {
   return `${serverUrl}/${url}`;
 };
 
+// One line with the whole saved address. "B-204, Sector 62" already names its area: it is not written twice.
+export const addressLine = (a) => {
+  const street = a?.street || a?.address || '';
+  const area = a?.area && !street.includes(a.area) ? a.area : '';
+  return [street, area, `${a?.city || ''} ${a?.pincode || ''}`.trim()].filter(Boolean).join(', ');
+};
+
 export const requestCameraPermission = async () => {
   if (Platform.OS === 'android') {
     try {

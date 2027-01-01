@@ -7,6 +7,7 @@ import {
   Platform
 } from 'react-native';
 import { Text } from '../../components/ui/Text';
+import { goToDashboard } from '../../utils/workerNavigation';
 import IsoScene from '../../components/iso/IsoScene';
 import { TouchableOpacity } from '../../components/ui/Touchable';
 import { ChevronLeft } from 'lucide-react-native';
@@ -53,7 +54,7 @@ const WorkerJobCanceledScreen = ({ route, navigation }) => {
         <View style={styles.actionsContainer}>
           <TouchableOpacity 
             style={styles.doneBtn} 
-            onPress={() => navigation.navigate('Dashboard')}
+            onPress={() => goToDashboard(navigation)}
           >
             <Text style={styles.doneBtnText}>Back to Home</Text>
           </TouchableOpacity>

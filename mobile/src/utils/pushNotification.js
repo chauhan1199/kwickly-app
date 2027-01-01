@@ -102,6 +102,9 @@ const NOTIFICATION_SCREENS = {
 export const openPush = (navigation, data, role) => {
   const target = NOTIFICATION_SCREENS[role];
   if (!target || (data.targetRole && data.targetRole.replace('SHOP_OWNER', 'SHOP') !== role)) return undefined;
+  if (data.action === 'CHAT_MESSAGE' && data.partnerId) {
+    return navigation.navigate('Chat', { partnerId: data.partnerId, partnerName: data.partnerName, partnerRole: data.partnerRole, jobId: data.jobId });
+  }
   if (role === 'WORKER' && ['NEW_JOB', 'DIRECT_JOB_REQUEST'].includes(data.action) && data.entityId) {
     return openWorkerJob(navigation, data.entityId);
   }

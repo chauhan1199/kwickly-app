@@ -5,7 +5,8 @@ import {
   FlatList, 
   StatusBar,
   Alert,
-  BackHandler
+  BackHandler,
+  ActivityIndicator,
 } from 'react-native';
 import Modal from '../../components/ui/Modal';
 import { Text } from '../../components/ui/Text';
@@ -39,6 +40,8 @@ const ShopDetailScreen = ({ route, navigation }) => {
   const [qtyModalVisible, setQtyModalVisible] = useState(false);
   const [selectedProductForQty, setSelectedProductForQty] = useState(null);
 
+  const [productsState, setProductsState] = useState('loading'); // 'loading' | 'ready' | 'failed'
+
   const fetchShopAndProducts = useCallback(async () => {
     if (!shopId) return;
     try {
@@ -54,6 +57,9 @@ const ShopDetailScreen = ({ route, navigation }) => {
       if (productsRes.status === 'fulfilled' && productsRes.value?.data?.status === 'success') {
         const prodData = productsRes.value.data.data;
         setProducts(Array.isArray(prodData) ? prodData : (prodData?.products || []));
+        setProductsState('ready');
+      } else {
+        setProductsState('failed');
       }
     } catch (e) {
       // Handled gracefully
@@ -77,9 +83,9 @@ const ShopDetailScreen = ({ route, navigation }) => {
   };
 
   const getProductCartInfo = (productId) => {
-    const cid = typeof globalCart?.shopId === 'object' ? globalCart.shopId._id : globalCart?.shopId;
+    const cid = globalCart?.shopId?._id ?? globalCart?.shopId;
     if (!globalCart || cid !== shopId) return null;
-    return globalCart.items?.find(i => (typeof i.productId === 'object' ? i.productId._id : i.productId) === productId);
+    return globalCart.items?.find(i => (i.productId?._id ?? i.productId) === productId);
   };
 
   const handleUpdate = async (product, newQty) => {
@@ -111,19 +117,21 @@ const ShopDetailScreen = ({ route, navigation }) => {
     }
   };
 
-  const selectQtyFromModal = async (qty) => {
-    if (selectedProductForQty) {
-      await handleUpdate(selectedProductForQty, qty);
-    }
+  const selectQtyFromModal = (qty) => {
+    const product = selectedProductForQty;
+    // Close first: a second tap while the request runs would add the quantity twice
     setQtyModalVisible(false);
     setSelectedProductForQty(null);
+    if (product) handleUpdate(product, qty);
   };
 
-  const isSameShop = (typeof globalCart?.shopId === 'object' ? globalCart.shopId._id : globalCart?.shopId) === shopId;
+  const isSameShop = (globalCart?.shopId?._id ?? globalCart?.shopId) === shopId;
   const totalItems = isSameShop ? globalCart?.items?.reduce((sum, item) => sum + item.qty, 0) || 0 : 0;
 
+  // "Branded Substitute": only the products for which the shop entered a brand
+  const brandedOnly = selectedFilter === 'Branded Substitute';
   const filteredProducts = products.filter(p => 
-    p.name.toLowerCase().includes(searchQuery.toLowerCase())
+    p.name.toLowerCase().includes(searchQuery.toLowerCase()) && (!brandedOnly || String(p.brand || '').trim())
   );
 
   const styles = createStyles(theme, isDarkMode);
@@ -290,7 +298,15 @@ const ShopDetailScreen = ({ route, navigation }) => {
         contentContainerStyle={[styles.listContent, totalItems > 0 && styles.listAboveCart]}
         columnWrapperStyle={styles.rowWrapper}
         ListEmptyComponent={
-          <Text style={styles.emptyText}>No products found.</Text>
+          productsState === 'loading' ? (
+            <ActivityIndicator style={{ marginTop: 40 }} color="#6C47FF" />
+          ) : productsState === 'failed' ? (
+            <TouchableOpacity onPress={() => { setProductsState('loading'); fetchShopAndProducts(); }}>
+              <Text style={styles.emptyText}>Could not load the products. Tap to try again.</Text>
+            </TouchableOpacity>
+          ) : (
+            <Text style={styles.emptyText}>{brandedOnly && !searchQuery ? 'This shop has no branded products.' : 'No products found.'}</Text>
+          )
         }
       />
 

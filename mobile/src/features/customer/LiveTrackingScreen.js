@@ -6,7 +6,6 @@ import {
   StatusBar,
   ActivityIndicator,
   Alert,
-  Linking,
   Platform
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -24,6 +23,10 @@ import { useAuth } from '../../context/AuthContext';
 import useSocket from '../../hooks/useSocket';
 import { jobService } from '../../services/jobService';
 import { distanceKm, estimateEtaMinutes, formatDistance, getRealRating } from '../../utils/geo';
+import { callNumber } from '../../utils/openLink';
+import { isForLater, jobTimeText } from '../../utils/jobTime';
+import RescheduleCard from '../../components/RescheduleCard';
+import WorkPhotos from '../../components/WorkPhotos';
 
 const LiveTrackingScreen = ({ route, navigation }) => {
   const { theme, isDarkMode } = useTheme();
@@ -82,7 +85,8 @@ const LiveTrackingScreen = ({ route, navigation }) => {
 
   // Don't mock a worker. Get worker either directly from route or from job object
   const workerObj = typeof job?.workerId === 'object' ? job.workerId : null;
-  const w = { ...(workerObj || {}), ...(routeWorker || {}) };
+  // The reloaded job is newer than what the previous screen passed on
+  const w = { ...(routeWorker || {}), ...(workerObj || {}) };
   const workerName = w.name || (typeof job?.workerName === 'string' ? job.workerName : 'Technician');
 
   // Job coordinates: the job's own pin. The fallback only centres the map, it is never used for distance.
@@ -109,6 +113,9 @@ const LiveTrackingScreen = ({ route, navigation }) => {
   const isInProgress = status === 'IN_PROGRESS';
   const isCompleted = status === 'COMPLETED';
   const isSettled = status === 'PAID' || status === 'CLOSED';
+  const isCancelled = status === 'CANCELLED';
+  const isDisputed = status === 'DISPUTED';
+  const hasArrived = isInProgress || isCompleted || isSettled || isDisputed;
 
   const otp = job?.security?.arrivalOtp || null;
 
@@ -125,6 +132,15 @@ const LiveTrackingScreen = ({ route, navigation }) => {
   let appBarSub = `${workerName} is on the way`;
   let mapPillText = etaMins ? `ETA ~${formatMinutes(etaMins)} · ${distLabel}` : 'Waiting for live location';
 
+  // Booked for later: the worker has not started travelling
+  const isBookedLater = status === 'ALLOCATED' && isForLater(job);
+  const bookedFor = isBookedLater ? jobTimeText(job.preferredDate || job.createdAt, job.timeSlot) : '';
+  if (isBookedLater) {
+    appBarTitle = 'Booking Confirmed';
+    appBarSub = `${workerName} · ${bookedFor}`;
+    mapPillText = bookedFor;
+  }
+
   if (isInProgress) {
     appBarTitle = 'Service In Progress';
     appBarSub = `${workerName} is at your location`;
@@ -137,11 +153,19 @@ const LiveTrackingScreen = ({ route, navigation }) => {
     appBarTitle = 'Job Closed';
     appBarSub = 'Service finished & paid';
     mapPillText = '✓ Completed & Paid';
+  } else if (isCancelled) {
+    appBarTitle = 'Job Cancelled';
+    appBarSub = job?.cancelReason || 'This job was cancelled';
+    mapPillText = 'Job Cancelled';
+  } else if (isDisputed) {
+    appBarTitle = 'Job Disputed';
+    appBarSub = 'Our support team is checking this job';
+    mapPillText = 'Under review';
   }
 
   // Built once per map mode / job pin; the worker pin is moved later through window.setWorker,
   // so live updates never reload the map.
-  const mapMode = isInProgress ? 'onsite' : (isCompleted || isSettled) ? 'done' : 'route';
+  const mapMode = isInProgress ? 'onsite' : (isCompleted || isSettled || isDisputed) ? 'done' : isCancelled ? 'cancelled' : 'route';
   const mapHTML = useMemo(
     () => buildTrackingMapHtml({ dest: { lat: jobLat, lng: jobLng }, mode: mapMode, dark: isDarkMode }),
     [mapMode, jobLat, jobLng, isDarkMode]
@@ -174,7 +198,7 @@ const LiveTrackingScreen = ({ route, navigation }) => {
 
   const handleCall = () => {
     if (w.phone) {
-      Linking.openURL(`tel:${w.phone}`);
+      callNumber(w.phone);
     } else {
       Alert.alert('Call unavailable', `${workerName}'s phone number is not available yet. Try chat instead.`);
     }
@@ -258,6 +282,8 @@ const LiveTrackingScreen = ({ route, navigation }) => {
           </View>
         </View>
 
+        <RescheduleCard job={job} role="CUSTOMER" onChanged={(patch) => setCurrentJob((prev) => ({ ...(prev || job), ...patch }))} />
+
         {/* Status Specific Cards */}
         {isEnRoute && (
           <View style={styles.card}>
@@ -313,6 +339,8 @@ const LiveTrackingScreen = ({ route, navigation }) => {
           </View>
         )}
 
+        <WorkPhotos photos={job?.workPhotos} />
+
         {/* Job Progress Timeline */}
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Job Progress</Text>
@@ -341,12 +369,12 @@ const LiveTrackingScreen = ({ route, navigation }) => {
             <View style={styles.tlItem}>
               <View style={[
                 styles.tlDot, 
-                (!isEnRoute) ? styles.tlDotDone : styles.tlDotActive
+                hasArrived ? styles.tlDotDone : isEnRoute && !isBookedLater ? styles.tlDotActive : {}
               ]} />
-              <View style={(!isEnRoute) ? styles.tlLineDone : styles.tlLine} />
+              <View style={hasArrived ? styles.tlLineDone : styles.tlLine} />
               <View style={styles.tlContent}>
                 <Text style={[styles.tlTitle, isEnRoute ? {color: theme.colors.primary} : {}]}>On the Way</Text>
-                <Text style={styles.tlSub}>{isEnRoute ? (etaMins ? `ETA ~${formatMinutes(etaMins)}` : 'Waiting for live location') : 'Completed'}</Text>
+                <Text style={styles.tlSub}>{isBookedLater ? 'Not started yet' : isEnRoute ? (etaMins ? `ETA ~${formatMinutes(etaMins)}` : 'Waiting for live location') : isCancelled ? 'Cancelled' : 'Completed'}</Text>
               </View>
             </View>
 
@@ -354,12 +382,12 @@ const LiveTrackingScreen = ({ route, navigation }) => {
             <View style={styles.tlItem}>
               <View style={[
                 styles.tlDot, 
-                (!isEnRoute) ? styles.tlDotDone : {}
+                hasArrived ? styles.tlDotDone : {}
               ]} />
-              <View style={(!isEnRoute) ? styles.tlLineDone : styles.tlLine} />
+              <View style={hasArrived ? styles.tlLineDone : styles.tlLine} />
               <View style={styles.tlContent}>
-                <Text style={(!isEnRoute) ? styles.tlTitle : styles.tlTitleMuted}>Arrived (OTP)</Text>
-                <Text style={styles.tlSub}>{(!isEnRoute) ? 'OTP Verified' : 'Pending arrival'}</Text>
+                <Text style={hasArrived ? styles.tlTitle : styles.tlTitleMuted}>Arrived (OTP)</Text>
+                <Text style={styles.tlSub}>{hasArrived ? 'OTP Verified' : isCancelled ? 'Cancelled' : 'Pending arrival'}</Text>
               </View>
             </View>
 
@@ -397,7 +425,7 @@ const LiveTrackingScreen = ({ route, navigation }) => {
           </TouchableOpacity>
         )}
 
-        {isSettled && (
+        {(isSettled || isCancelled) && (
           <Button 
             title="Back to Home" 
             onPress={() => navigation.navigate('Home', { screen: 'HomeMain', params: { refresh: Date.now() } })}

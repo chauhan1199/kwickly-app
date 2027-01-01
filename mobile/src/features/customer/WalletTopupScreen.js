@@ -84,6 +84,7 @@ const WalletTopupScreen = ({ navigation }) => {
   const handleOpenUpiApp = async (appKey = 'generic') => {
     if (!upiOrderData) return;
     setSelectedUpiApp(appKey);
+    let paidUtr = null;
 
     try {
       // Close checkout selector
@@ -101,6 +102,7 @@ const WalletTopupScreen = ({ navigation }) => {
       // 1. If the UPI app returned a real 12-digit bank RRN / UTR
       const utr = (result?.approvalRefNo || result?.txnId || '').trim();
       if (utr && /^\d{12}$/.test(utr)) {
+        paidUtr = utr;
         const verifyRes = await handleManualUtrVerification(utr, {
           isIntentVerified: true,
           intentStatus: result?.status || 'SUCCESS',
@@ -127,6 +129,13 @@ const WalletTopupScreen = ({ navigation }) => {
       setWaitingModalVisible(true);
     } catch (err) {
       console.warn('[UPI] App launch warning:', err.message);
+      if (paidUtr) {
+        // Paid, but the reference did not reach the server: let the user send it again
+        Alert.alert('Reference not sent', `Enter UTR ${paidUtr} on the next screen so that your payment can be checked.`);
+        setWaitingModalVisible(true);
+        return;
+      }
+      Alert.alert('UPI app did not open', 'Choose another UPI app, or copy the UPI ID and pay from your bank app.');
       setWaitingModalVisible(false);
       setUpiCheckoutModal(false);
     }

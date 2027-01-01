@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import {
   View,
   StyleSheet,
@@ -16,6 +17,8 @@ import {
 import Modal from '../../components/ui/Modal';
 import { Text } from '../../components/ui/Text';
 import { LanguageRow } from '../../components/LanguageSwitch';
+import BiometricRow from '../../components/BiometricRow';
+import DeleteAccount from '../../components/DeleteAccount';
 import { Stagger } from '../../components/ui/Reveal';
 import IsoIcon from '../../components/iso/IsoIcon';
 import { TouchableOpacity } from '../../components/ui/Touchable';
@@ -215,7 +218,8 @@ const ShopSettingsScreen = ({ navigation }) => {
     }
   }, []);
 
-  useEffect(() => { loadShop(); }, [loadShop]);
+  // Again on every visit: the Dashboard has the same online switch
+  useFocusEffect(useCallback(() => { loadShop(); }, [loadShop]));
 
   /* ════════════════════════════
      ANALYTICS (100% DYNAMIC)
@@ -223,15 +227,13 @@ const ShopSettingsScreen = ({ navigation }) => {
   const loadAnalytics = useCallback(async () => {
     setAnalyticsLoading(true);
     try {
-      const res = await shopService.getShopOrders();
-      if (res.data?.status === 'success') {
-        const list = res.data.data.orders || res.data.data;
-        const orders = Array.isArray(list) ? list : [];
+      const orders = await shopService.getAllShopOrders();
+      if (orders) {
         const now = Date.now();
 
         // Filter valid orders by selected timeframe
         const filtered = orders.filter(o => {
-          if (o.status && o.status.toUpperCase() === 'CANCELLED') return false;
+          if ((o.status || '').toUpperCase() !== 'DELIVERED') return false; // only finished orders earn money
           if (analyticsFilter === 'ALL') return true;
           const d = new Date(o.createdAt).getTime();
           if (analyticsFilter === 'WEEK') return now - d < 7 * 864e5;
@@ -304,6 +306,18 @@ const ShopSettingsScreen = ({ navigation }) => {
   };
 
   const pickLogo = () => {
+    // The camera badge has no Save button next to it, so the new logo is saved at once
+    const saveLogo = async (asset) => {
+      const previous = editLogo;
+      setEditLogo(asset);
+      try {
+        await shopService.updateMyShop({ logoBase64: `data:${asset.type || 'image/jpeg'};base64,${asset.base64}` });
+        Alert.alert('Success', 'Shop logo updated');
+      } catch (e) {
+        setEditLogo(previous);
+        Alert.alert('Error', e?.response?.data?.message || 'Could not save the logo. Please try again.');
+      }
+    };
     Alert.alert(
       'Upload Logo',
       'Choose an option to upload shop logo',
@@ -317,8 +331,8 @@ const ShopSettingsScreen = ({ navigation }) => {
                 Alert.alert('Permission Denied', 'Camera permission is required to take photos.');
                 return;
               }
-              const r = await launchCamera({ mediaType: 'photo', quality: 0.8, includeBase64: true, saveToPhotos: true });
-              if (!r.didCancel && r.assets?.length) setEditLogo(r.assets[0]);
+              const r = await launchCamera({ mediaType: 'photo', quality: 0.8, includeBase64: true, saveToPhotos: true, maxWidth: 1024, maxHeight: 1024 });
+              if (!r.didCancel && r.assets?.length) saveLogo(r.assets[0]);
             } catch (err) {
               Alert.alert('Error', 'Camera unavailable or failed');
             }
@@ -328,8 +342,8 @@ const ShopSettingsScreen = ({ navigation }) => {
           text: 'Choose from Gallery',
           onPress: async () => {
             try {
-              const r = await launchImageLibrary({ mediaType: 'photo', quality: 0.8, includeBase64: true });
-              if (!r.didCancel && r.assets?.length) setEditLogo(r.assets[0]);
+              const r = await launchImageLibrary({ mediaType: 'photo', quality: 0.8, includeBase64: true, maxWidth: 1024, maxHeight: 1024 });
+              if (!r.didCancel && r.assets?.length) saveLogo(r.assets[0]);
             } catch (err) {
               Alert.alert('Error', 'Failed to open gallery');
             }
@@ -352,16 +366,12 @@ const ShopSettingsScreen = ({ navigation }) => {
         // Only a pin the owner actually placed is saved; without one the stored location is left as is
         ...(editLocation ? { location: { type: 'Point', coordinates: [editLocation.lng, editLocation.lat] } } : {}),
       };
-      if (editLogo?.base64) payload.logoBase64 = `data:${editLogo.type || 'image/jpeg'};base64,${editLogo.base64}`;
-      await shopService.updateMyShop(payload);
-      if (editDetails.phone.trim()) {
-        try { await shopService.updateOwner({ name: editDetails.name.trim(), phone: editDetails.phone.trim() }); } catch {}
-      }
+      await shopService.updateMyShop({ ...payload, phone: editDetails.phone.trim() });
       setDetailsOpen(false);
       loadShop();
       Alert.alert('Success', 'Shop details updated successfully');
-    } catch {
-      Alert.alert('Error', 'Failed to update shop details');
+    } catch (e) {
+      Alert.alert('Error', e?.response?.data?.message || 'Failed to update shop details');
     } finally {
       setSaving(false);
     }
@@ -512,7 +522,7 @@ const ShopSettingsScreen = ({ navigation }) => {
 
   const setPrimary = async (id) => {
     try {
-      await shopService.setPrimaryPayout(id);
+      await shopService.setPrimaryPayoutMethod(id);
       loadShop();
     } catch {
       Alert.alert('Error', 'Failed to set primary method');
@@ -736,6 +746,7 @@ const ShopSettingsScreen = ({ navigation }) => {
             </View>
 
             <LanguageRow style={[s.menuItem, s.languageItem]} />
+            <BiometricRow style={s.menuItem} />
 
             <Pressable
               style={({ pressed }) => [s.menuItem, pressed && { opacity: 0.65 }, { borderBottomWidth: 0 }]}
@@ -772,7 +783,7 @@ const ShopSettingsScreen = ({ navigation }) => {
 
             {/* Delete Shop */}
             <Pressable
-              style={({ pressed }) => [s.menuItem, pressed && { opacity: 0.65 }, { borderBottomWidth: 0 }]}
+              style={({ pressed }) => [s.menuItem, pressed && { opacity: 0.65 }]}
               onPress={deleteShop}
             >
               <View style={[s.menuIcon, { backgroundColor: 'rgba(239, 68, 68, 0.1)' }]}>
@@ -784,6 +795,7 @@ const ShopSettingsScreen = ({ navigation }) => {
               </View>
               <ChevronRight size={18} color={c.border} />
             </Pressable>
+            <DeleteAccount style={[s.menuItem, { borderBottomWidth: 0 }]} />
           </View>
 
           <View style={{ height: 8 }} />

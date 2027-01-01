@@ -528,11 +528,9 @@ const RoleSelection = ({ navigation, route }) => {
           setAlertConfig(p => ({ ...p, visible: false, onConfirm: null }));
           if (cb) cb();
         }}
-        onRequestClose={() => {
-          const cb = alertConfig.onConfirm;
-          setAlertConfig(p => ({ ...p, visible: false, onConfirm: null }));
-          if (cb) cb();
-        }}
+        showCancel={Boolean(alertConfig.onConfirm)}
+        onCancel={() => setAlertConfig(p => ({ ...p, visible: false, onConfirm: null }))}
+        onRequestClose={() => setAlertConfig(p => ({ ...p, visible: false, onConfirm: null }))}
       />
 
       {/* Legal Modal */}

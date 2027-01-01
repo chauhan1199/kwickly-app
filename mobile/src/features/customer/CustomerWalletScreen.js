@@ -19,6 +19,8 @@ import { Wallet, ArrowDown, ArrowUp, Plus, TrendingUp, Copy, CheckCircle2, Build
 import LinearGradient from 'react-native-linear-gradient';
 import AppBar from '../../components/AppBar';
 import CustomAlert from '../../components/ui/CustomAlert';
+import ShowMore from '../../components/ui/ShowMore';
+import { mergePages } from '../../utils/mergePages';
 import { GooglePayIcon, PhonePeIcon, PaytmIcon, CredIcon, BhimIcon } from '../../components/ui/UpiBrandIcons';
 import { shareOfficialReceipt, printReceiptPdf, paymentModeFor } from '../../utils/receiptGenerator';
 import { KwicklyIcon } from '../../components/ui/KwicklyBrand';
@@ -44,6 +46,9 @@ const CustomerWalletScreen = ({ navigation }) => {
   const [balance, setBalance] = useState(user?.wallet?.balance || 0);
   const [summary, setSummary] = useState(null);
   const [transactions, setTransactions] = useState([]);
+  const [totalTxns, setTotalTxns] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const pagesRef = useRef(1);
   const [searchQuery, setSearchQuery] = useState('');
   
   const [addMoneyModal, setAddMoneyModal] = useState(false);
@@ -130,7 +135,9 @@ const CustomerWalletScreen = ({ navigation }) => {
       if (res?.data?.status === 'success') {
         const wallet = res.data.data;
         setBalance(wallet?.balance ?? user?.wallet?.balance ?? 0);
-        setTransactions(Array.isArray(wallet?.transactions) ? wallet.transactions : []);
+        const latest = Array.isArray(wallet?.transactions) ? wallet.transactions : [];
+        setTransactions(prev => mergePages(prev, latest));
+        setTotalTxns(wallet?.total ?? latest.length);
         setSummary(wallet?.summary || null);
       }
     } catch (e) {
@@ -149,6 +156,23 @@ const CustomerWalletScreen = ({ navigation }) => {
       if (fetchUser) fetchUser();
     }, [fetchWallet, fetchUser])
   );
+
+  const loadMore = async () => {
+    if (loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const res = await walletService.getTransactions(pagesRef.current + 1);
+      pagesRef.current += 1;
+      const older = res?.data?.data?.txns;
+      if (Array.isArray(older)) setTransactions(prev => mergePages(prev, older));
+      // An empty page is the end, whatever the count says
+      setTotalTxns(older?.length ? res.data.data.total : 0);
+    } catch (e) {
+      showAlert({ type: 'danger', title: 'Could not load', message: 'Please check your connection and try again.' });
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   const isCredit = (t) => ['JOB_CREDIT', 'ORDER_CREDIT', 'REFUND', 'REFERRAL_BONUS', 'TOPUP', 'TRANSFER_RECEIVED'].includes(t.type)
     || (t.type === 'ADJUSTMENT' && !/debit|deduct/i.test(t.description || ''));
@@ -521,6 +545,7 @@ const CustomerWalletScreen = ({ navigation }) => {
             </View>
           )}
         />
+        {transactions.length < totalTxns ? <ShowMore onPress={loadMore} loading={loadingMore} /> : null}
         </Stagger>
       </ScrollView>
 

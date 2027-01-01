@@ -258,8 +258,9 @@ const UpiPaymentWaitingModal = ({
       const nativeClip = await nativeUpiService.getClipboardUtr();
       let clipText = nativeClip?.text || '';
 
-      // 3. Check React Native Clipboard directly as fallback
-      if (!clipText) {
+      // 3. Check React Native Clipboard directly as fallback. Not on iPhone: every read there
+      // can show an "Allow Paste" question, and this runs every 2 seconds.
+      if (!clipText && Platform.OS === 'android') {
         try {
           clipText = await Clipboard.getString();
         } catch (e) {}
@@ -661,7 +662,7 @@ const UpiPaymentWaitingModal = ({
                   {submittingUtr ? (
                     <ActivityIndicator size="small" color="#fff" />
                   ) : (
-                    <Text style={styles.primaryBtnText}>Verify & Credit ₹{amount} to Wallet →</Text>
+                    <Text style={styles.primaryBtnText}>{purpose === 'wallet_topup' ? `Verify & Credit ₹${amount} to Wallet →` : `Verify Payment of ₹${amount} →`}</Text>
                   )}
                 </TouchableOpacity>
 

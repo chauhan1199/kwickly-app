@@ -216,7 +216,7 @@ const WorkerJobDetailsScreen = ({ route, navigation }) => {
         showBack={true}
       />
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled">
         
         {/* Customer & Location Card */}
         <View style={styles.customerCard}>

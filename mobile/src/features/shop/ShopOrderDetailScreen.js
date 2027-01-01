@@ -222,7 +222,7 @@ const ShopOrderDetailScreen = ({ route, navigation }) => {
     : 'Awaiting payment confirmation';
   const paymentColor = payStatus === 'PAID' ? '#10b981' : isCash ? '#0284C7' : (payStatus === 'FAILED' || payStatus === 'REFUNDED') ? '#EF4444' : '#F59E0B';
 
-  const platformVpa = (adminUpiConfig?.upiId || 'kwickly@upi').trim();
+  const platformVpa = (adminUpiConfig?.upiId || '').trim();
   const platformPayee = (adminUpiConfig?.payeeName || order?.shopId?.name || 'Kwickly PVT LTD').trim();
   const shortOrderNum = String(order?.orderNumber || order?._id || '').slice(-6).toUpperCase();
   const shopUpiIntentUri = `upi://pay?pa=${platformVpa}&pn=${encodeURIComponent(platformPayee)}&am=${Number(order?.total || 0).toFixed(2)}&cu=INR&tn=${encodeURIComponent('Order #' + shortOrderNum)}&tr=ORD${shortOrderNum}${Date.now().toString().slice(-4)}`;
@@ -638,11 +638,15 @@ const ShopOrderDetailScreen = ({ route, navigation }) => {
             </Text>
 
             <View style={styles.qrCard}>
-              <Image 
-                source={{ uri: shopQrImageUrl }}
-                style={styles.qrImage}
-                resizeMode="contain"
-              />
+              {platformVpa ? (
+                <Image 
+                  source={{ uri: shopQrImageUrl }}
+                  style={styles.qrImage}
+                  resizeMode="contain"
+                />
+              ) : (
+                <Text style={styles.modalDesc}>UPI payment is not available right now. Please collect cash.</Text>
+              )}
               <View style={styles.amountPill}>
                 <Text style={styles.amountPillLabel}>Total to Collect</Text>
                 <Text style={styles.amountPillValue}>₹{order?.total}</Text>
@@ -654,7 +658,7 @@ const ShopOrderDetailScreen = ({ route, navigation }) => {
               onPress={() => handleCopyUpi(platformVpa)}
               activeOpacity={0.7}
             >
-              <Text style={styles.upiIdText} numberOfLines={1}>UPI: {platformVpa}</Text>
+              <Text style={styles.upiIdText} numberOfLines={1}>UPI: {platformVpa || '-'}</Text>
               <View style={styles.copyBtnBadge}>
                 {copiedUpi ? (
                   <Check size={14} color="#10B981" />

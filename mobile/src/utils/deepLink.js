@@ -17,10 +17,10 @@ export const PENDING_DEEP_LINK_KEY = 'pendingDeepLink';
 // path -> { app, screen, role } (role must match the logged-in user's role)
 export const DEEP_LINK_ROUTES = {
   'home': { app: 'CustomerApp', screen: 'Home', role: 'CUSTOMER' },
-  'orders': { app: 'CustomerApp', screen: 'Orders', role: 'CUSTOMER' },
+  'orders': { app: 'CustomerApp', screen: 'Profile', params: { screen: 'OrderHistory', initial: false }, role: 'CUSTOMER' },
   'profile': { app: 'CustomerApp', screen: 'Profile', role: 'CUSTOMER' },
-  'worker/map': { app: 'WorkerApp', screen: 'Map', role: 'WORKER' },
-  'worker/jobs': { app: 'WorkerApp', screen: 'Jobs', role: 'WORKER' },
+  'worker/map': { app: 'WorkerApp', screen: 'Dashboard', role: 'WORKER' },
+  'worker/jobs': { app: 'WorkerApp', screen: 'Quotes', role: 'WORKER' },
   'shop/dashboard': { app: 'ShopApp', screen: 'Dashboard', role: 'SHOP' },
   'shop/orders': { app: 'ShopApp', screen: 'Orders', role: 'SHOP' },
 };

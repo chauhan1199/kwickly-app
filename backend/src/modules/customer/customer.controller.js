@@ -1,4 +1,5 @@
 const { StatusCodes } = require('http-status-codes');
+const mongoose = require('mongoose');
 const Customer = require('./customer.model');
 const Job = require('../job/job.model');
 const catchAsync = require('../../helpers/async.helper');
@@ -131,27 +132,38 @@ exports.updateProfile = catchAsync(async (req, res) => {
 
 exports.deleteAccount = catchAsync(async (req, res) => {
     const { password } = req.body;
-    const bcrypt = require('bcryptjs');
+    const { mpinProblem, closeAccount } = require('../../helpers/accountDeletion.helper');
     const user = await Customer.findById(req.user._id).select('+password');
     if (!user) return errorResponse(res, 'User not found', StatusCodes.NOT_FOUND);
+    const wrong = await mpinProblem(user, password);
+    if (wrong) return errorResponse(res, wrong.message, wrong.status);
 
-    if (user.password) {
-        if (!password || typeof password !== 'string') {
-            return errorResponse(res, 'Password / MPIN is required to delete account', StatusCodes.BAD_REQUEST);
-        }
-        const isMatch = await bcrypt.compare(password, user.password);
-        if (!isMatch) return errorResponse(res, 'Invalid password', StatusCodes.UNAUTHORIZED);
+    // Work already begun has to be finished and paid: the worker or shop would lose the money
+    const ShopOrder = require('../shoporder/shoporder.model');
+    const [openJob, openOrder] = await Promise.all([
+        Job.exists({ customerId: user._id, status: { $in: ['IN_PROGRESS', 'COMPLETED', 'DISPUTED'] } }),
+        ShopOrder.exists({ customerId: user._id, status: 'OUT_FOR_DELIVERY' })
+    ]);
+    if (openJob) return errorResponse(res, 'You still have a job that is not finished and paid. Please complete it first.', StatusCodes.CONFLICT);
+    if (openOrder) return errorResponse(res, 'An order is on its way to you. Please receive it first.', StatusCodes.CONFLICT);
+
+    // Cancel the jobs that have not started, and tell the workers
+    const { notifyWorkersOfCancel } = require('../job/job.controller');
+    const activeJobStatuses = ['BROADCASTING', 'QUOTES_RECEIVED', 'ALLOCATED', 'ARRIVING'];
+    const activeJobs = await Job.find({ customerId: user._id, status: { $in: activeJobStatuses } }).select('_id').lean();
+    for (const { _id } of activeJobs) {
+        const cancelled = await Job.findOneAndUpdate(
+            { _id, status: { $in: activeJobStatuses } },
+            { status: 'CANCELLED', cancelReason: 'Cancelled by customer' },
+            { returnDocument: 'after' }
+        ).lean();
+        if (!cancelled) continue;
+        await delCache(`job:${_id}:assigned_worker`);
+        await delCache(`job:${_id}:eligible_workers`);
+        await notifyWorkersOfCancel(cancelled, 'Cancelled by customer');
     }
 
-    // Cancel all active jobs for this customer
-    const activeJobStatuses = ['BROADCASTING', 'QUOTES_RECEIVED', 'ALLOCATED', 'IN_PROGRESS'];
-    await Job.updateMany(
-        { customerId: req.user._id, status: { $in: activeJobStatuses } },
-        { status: 'CANCELLED', $push: { statusHistory: { status: 'CANCELLED', timestamp: new Date(), note: 'Cancelled due to account deletion' } } }
-    );
-
     // Cancel all pending shop orders cleanly (restore stock, promo usage, and refund PAID orders)
-    const ShopOrder = require('../shoporder/shoporder.model');
     const Product = require('../product/product.model');
     const WalletTxn = require('../wallet/wallet.model');
     const { restorePromoUsage } = require('../shoporder/shoporder.controller');
@@ -209,12 +221,7 @@ exports.deleteAccount = catchAsync(async (req, res) => {
     }
 
     // Properly soft-delete the account
-    user.isDeleted = true;
-    user.deletedAt = new Date();
-    user.isVerified = false;
-    user.isOnline = false;
-    await user.save();
-    await delCache(`session:${user._id}`);
+    await closeAccount(user);
     return successResponse(res, null, 'Account deleted successfully');
 });
 
@@ -283,6 +290,52 @@ exports.getWorkerProfile = catchAsync(async (req, res) => {
 
     await setCache(cacheKey, responseData, 120); // 2 min TTL for zero latency
     return successResponse(res, responseData, 'Worker profile fetched');
+});
+
+// ─── Favourite workers ────────────────────────────────────────────────────────
+const MAX_FAVOURITES = 50;
+
+exports.getFavouriteWorkers = catchAsync(async (req, res) => {
+    const me = await Customer.findById(req.user._id).select('favouriteWorkers').lean();
+    const ids = me?.favouriteWorkers || [];
+    const workers = await Customer.find({ _id: { $in: ids }, role: 'WORKER', isDeleted: { $ne: true }, isSuspended: { $ne: true } })
+        .select('name profileImage rating services city kyc.status isOnline isVerified')
+        .populate('services.category', 'name icon basePrice imageUrl')
+        .lean();
+
+    const counts = await Job.aggregate([
+        { $match: { workerId: { $in: workers.map(w => w._id) }, status: { $in: ['COMPLETED', 'PAID', 'CLOSED'] } } },
+        { $group: { _id: '$workerId', n: { $sum: 1 } } }
+    ]);
+    const jobsOf = new Map(counts.map(c => [String(c._id), c.n]));
+    const byId = new Map(workers.map(w => [String(w._id), { ...w, completedJobs: jobsOf.get(String(w._id)) || 0, verified: w.kyc?.status === 'APPROVED' }]));
+    // The one saved last comes first
+    return successResponse(res, ids.map(id => byId.get(String(id))).filter(Boolean).reverse(), 'Favourite workers fetched');
+});
+
+exports.addFavouriteWorker = catchAsync(async (req, res) => {
+    const { workerId } = req.params;
+    const worker = mongoose.isValidObjectId(workerId)
+        && await Customer.findOne({ _id: workerId, role: 'WORKER', isDeleted: { $ne: true } }).select('_id').lean();
+    if (!worker) return errorResponse(res, 'Worker not found', StatusCodes.NOT_FOUND);
+
+    const user = await Customer.findOneAndUpdate(
+        { _id: req.user._id, [`favouriteWorkers.${MAX_FAVOURITES - 1}`]: { $exists: false } },
+        { $addToSet: { favouriteWorkers: worker._id } },
+        { returnDocument: 'after' }
+    ).select('favouriteWorkers').lean();
+    if (!user) return errorResponse(res, `You can save up to ${MAX_FAVOURITES} workers. Please remove one first.`, StatusCodes.BAD_REQUEST);
+    return successResponse(res, user.favouriteWorkers, 'Worker saved');
+});
+
+exports.removeFavouriteWorker = catchAsync(async (req, res) => {
+    if (!mongoose.isValidObjectId(req.params.workerId)) return errorResponse(res, 'Worker not found', StatusCodes.NOT_FOUND);
+    const user = await Customer.findByIdAndUpdate(
+        req.user._id,
+        { $pull: { favouriteWorkers: req.params.workerId } },
+        { returnDocument: 'after' }
+    ).select('favouriteWorkers').lean();
+    return successResponse(res, user?.favouriteWorkers || [], 'Worker removed');
 });
 
 exports.updateNotificationPreferences = catchAsync(async (req, res) => {

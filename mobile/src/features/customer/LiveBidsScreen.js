@@ -20,8 +20,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
+import { useNotifications } from '../../context/NotificationContext';
 import useSocket from '../../hooks/useSocket';
 import { jobService } from '../../services/jobService';
+import RescheduleCard from '../../components/RescheduleCard';
 import { settingsService } from '../../services/settingsService';
 import { formatDistance, getRealRating } from '../../utils/geo';
 import LinearGradient from 'react-native-linear-gradient';
@@ -31,6 +33,7 @@ import { Bell, ChevronLeft, Radio, MapPin, Calendar, Clock, Image as ImageIcon, 
 const LiveBidsScreen = ({ route, navigation }) => {
   const { theme, isDarkMode } = useTheme();
   const insets = useSafeAreaInsets();
+  const { unreadCount } = useNotifications();
 
   const routeParams = route.params || {};
   const jobId = routeParams.jobId || (typeof routeParams.job === 'object' ? routeParams.job?._id : routeParams.job);
@@ -48,16 +51,23 @@ const LiveBidsScreen = ({ route, navigation }) => {
   // Quotes can only be accepted while the job is still looking for a worker
   const isHired = !['BROADCASTING', 'QUOTES_RECEIVED'].includes(jobStatus);
 
+  const loadBids = useCallback(async () => {
+    if (!jobId) return;
+    try {
+      const res = await jobService.getQuotesForJob(jobId);
+      if (res.data?.status === 'success') setBids(Array.isArray(res.data.data) ? res.data.data : []);
+    } catch (e) {
+      console.warn('Failed to load bids');
+    }
+  }, [jobId]);
+
   const handleSocketEvent = useCallback((event, data) => {
     if (!data) return;
     if (event === 'NEW_QUOTE') {
       const incomingJobId = data.jobId || data.job?._id || data.job;
       if (String(incomingJobId) === String(jobId)) {
-        setBids(prev => {
-          const exists = prev.some(b => String(b._id || b.quoteId) === String(data._id || data.quoteId));
-          if (exists) return prev;
-          return [...prev, data];
-        });
+        // The event has no quote _id and no fees: load the full quote, so its price and Accept are right
+        loadBids();
       }
     } else if (event === 'JOB_STATUS_CHANGED') {
       if (String(data.jobId) === String(jobId) && data.status === 'CANCELLED') {
@@ -69,7 +79,7 @@ const LiveBidsScreen = ({ route, navigation }) => {
         setCurrentRadius(data.radiusKm);
       }
     }
-  }, [jobId]);
+  }, [jobId, loadBids]);
 
   const { socket } = useSocket({
     role: 'CUSTOMER',
@@ -100,12 +110,8 @@ const LiveBidsScreen = ({ route, navigation }) => {
           }
         }
       }).catch(() => {});
-      jobService.getQuotesForJob(jobId).then(res => {
-        if (res.data?.status === 'success' && Array.isArray(res.data.data)) {
-          setBids(Array.isArray(res.data.data) ? res.data.data : []);
-        }
-      }).catch(() => {});
-    }, [jobId, navigation])
+      loadBids();
+    }, [jobId, navigation, loadBids])
   );
 
   const [anims] = useState(() => [
@@ -199,32 +205,8 @@ const LiveBidsScreen = ({ route, navigation }) => {
     };
     fetchJobAndSettings();
 
-    // 2. Fetch any existing bids for this job
-    const fetchBids = async () => {
-      try {
-        const res = await jobService.getQuotesForJob(jobId);
-        if (res.data?.status === 'success') {
-          setBids(Array.isArray(res.data.data) ? res.data.data : []);
-        }
-      } catch (e) {
-        console.warn('Failed to load bids');
-      }
-    };
-    fetchBids();
-
-    // 3. Listen for real-time bids and status changes
+    // 2. Listen for real-time status changes (bids: handleSocketEvent)
     if (socket) {
-      const handleNewQuote = (newBid) => {
-        const incomingJobId = newBid?.jobId || newBid?.job?._id || newBid?.job;
-        if (String(incomingJobId) === String(jobId)) {
-          setBids(prev => {
-            const exists = prev.some(b => String(b._id || b.quoteId) === String(newBid._id || newBid.quoteId));
-            if (exists) return prev;
-            return [...prev, newBid];
-          });
-        }
-      };
-
       const handleJobStatus = (data) => {
         if (String(data?.jobId) === String(jobId) && data?.status === 'CANCELLED') {
           setJobStatus('CANCELLED');
@@ -238,12 +220,10 @@ const LiveBidsScreen = ({ route, navigation }) => {
         }
       };
 
-      socket.on('NEW_QUOTE', handleNewQuote);
       socket.on('JOB_STATUS_CHANGED', handleJobStatus);
       socket.on('JOB_RADIUS_EXPANDED', handleRadiusExpanded);
 
       return () => {
-        socket.off('NEW_QUOTE', handleNewQuote);
         socket.off('JOB_STATUS_CHANGED', handleJobStatus);
         socket.off('JOB_RADIUS_EXPANDED', handleRadiusExpanded);
       };
@@ -302,7 +282,7 @@ const LiveBidsScreen = ({ route, navigation }) => {
   const displaySubcategory = jobData?.subcategory || routeParams.subcategory || 'General';
   const displayBudget = (jobData?.budget || routeParams.budget) ? `Budget ₹${jobData?.budget || routeParams.budget}` : 'Open to Bids';
   const displayTimeSlot = slotName(jobData?.timeSlot || routeParams.timeSlot);
-  const displayAddress = jobData?.addressDetails?.fullAddress || jobData?.addressDetails?.address || (typeof jobData?.addressDetails === 'string' ? jobData.addressDetails : '') || routeParams.address || 'Address not provided';
+  const displayAddress = jobData?.addressDetails?.fullAddress || jobData?.addressDetails?.address || (typeof jobData?.addressDetails === 'string' ? jobData.addressDetails : '') || (typeof routeParams.address === 'string' ? routeParams.address : '') || 'Address not provided';
   const displayDate = jobData?.preferredDate ? new Date(jobData.preferredDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : null;
   const displayDescription = jobData?.description || routeParams.description || '';
   const displayMedia = jobData?.media || [];
@@ -324,7 +304,7 @@ const LiveBidsScreen = ({ route, navigation }) => {
           </View>
           <TouchableOpacity style={styles.bellBtn} onPress={() => navigation.navigate('Notifications')}>
             <Bell size={18} color="#fff" />
-            <View style={styles.badge} />
+            {unreadCount > 0 ? <View style={styles.badge} /> : null}
           </TouchableOpacity>
         </View>
       </LinearGradient>
@@ -368,6 +348,8 @@ const LiveBidsScreen = ({ route, navigation }) => {
             </View>
           ) : null}
 
+          <RescheduleCard job={jobData} role="CUSTOMER" style={{ marginTop: 12, marginBottom: 0 }} onChanged={(patch) => setJobData((prev) => ({ ...prev, ...patch }))} />
+
           {/* Customer Media Thumbnails if attached */}
           {displayMedia.length > 0 && (
             <View style={styles.summaryMediaRow}>
@@ -387,7 +369,7 @@ const LiveBidsScreen = ({ route, navigation }) => {
           )}
         </View>
 
-        {bids.length === 0 ? (
+        {bids.length === 0 || jobStatus === 'CANCELLED' ? (
           <View style={styles.waitingCard}>
             {jobStatus === 'CANCELLED' ? (
               <>
@@ -531,6 +513,15 @@ const LiveBidsScreen = ({ route, navigation }) => {
             </View>
           );
         })}
+
+        {bids.length > 0 && !isHired ? (
+          <TouchableOpacity
+            style={{ alignSelf: 'center', marginTop: 12, borderWidth: 1, borderColor: '#ef4444', paddingVertical: 10, paddingHorizontal: 24, borderRadius: 100 }}
+            onPress={handleCancelJob}
+          >
+            <Text style={{ color: '#ef4444', fontWeight: 'bold' }}>Cancel Request</Text>
+          </TouchableOpacity>
+        ) : null}
 
         {/* Photo Preview Modal */}
         <Modal visible={!!selectedPhoto} transparent animationType="fade" onRequestClose={() => setSelectedPhoto(null)}>

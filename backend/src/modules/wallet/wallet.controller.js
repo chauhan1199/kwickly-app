@@ -573,7 +573,7 @@ exports.requestWithdrawal = catchAsync(async (req, res) => {
             action: 'WITHDRAWAL',
             entityType: 'WALLET',
             entityId: txn[0]._id,
-            targetRole: (user.role === 'SHOP' || user.role === 'SHOP_OWNER') ? 'SHOP_OWNER' : 'CUSTOMER'
+            targetRole: (user.role === 'SHOP' || user.role === 'SHOP_OWNER') ? 'SHOP_OWNER' : user.role === 'WORKER' ? 'WORKER' : 'CUSTOMER'
         });
 
         return successResponse(res, { txn: txn[0], newBalance: result.newBalance }, 'Withdrawal request submitted successfully', StatusCodes.CREATED);

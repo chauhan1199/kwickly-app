@@ -55,6 +55,7 @@ const DashboardStack = () => (
 const QuotesStack = () => (
   <Stack.Navigator screenOptions={useStackOptions()}>
     <Stack.Screen name="WorkerMyQuotes"    component={WorkerMyQuotesScreen} />
+    <Stack.Screen name="Notifications"     component={NotificationsScreen} />
     <Stack.Screen name="WorkerJobDetails"  component={WorkerJobDetailsScreen} />
     <Stack.Screen name="WorkerNavigateJob" component={WorkerNavigateJobScreen} />
     <Stack.Screen name="WorkerArrivalOTP"  component={WorkerArrivalOTPScreen} />

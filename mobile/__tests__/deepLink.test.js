@@ -74,7 +74,7 @@ describe('deepLink guard', () => {
       const saved = await savePendingDeepLink('kwickly://worker/jobs');
       expect(saved).toBe(true);
       const target = await consumePendingDeepLink();
-      expect(target).toMatchObject({ app: 'WorkerApp', screen: 'Jobs', role: 'WORKER' });
+      expect(target).toMatchObject({ app: 'WorkerApp', screen: 'Quotes', role: 'WORKER' });
       // Consumed once — not replayed on next read.
       expect(await consumePendingDeepLink()).toBeNull();
     });

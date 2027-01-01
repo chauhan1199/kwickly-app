@@ -28,6 +28,7 @@ import { launchImageLibrary } from 'react-native-image-picker';
 import io from 'socket.io-client';
 import { SOCKET_URL, API_BASE_URL } from '../../config/env';
 import { getImageUrl } from '../../utils/helpers';
+import { openChat } from '../../utils/openChat';
 import { TypedText } from '../../components/ui/TypedText';
 
 // ─── Upload helper — base64 JSON ─────────────────────────────────────────────
@@ -59,6 +60,7 @@ const ChatScreen = ({ route, navigation }) => {
 
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [inputText, setInputText] = useState('');
   const [selectedImage, setSelectedImage] = useState(null);
   const [sending, setSending] = useState(false);
@@ -71,9 +73,9 @@ const ChatScreen = ({ route, navigation }) => {
   // ─── Load history ───────────────────────────────────────────────────────────
   const fetchHistory = useCallback(async () => {
     try {
-      setLoading(true);
       const res = await chatService.getChatHistory({ partnerId, jobId });
       setMessages(res.data?.data || []);
+      setLoadFailed(false);
       
       try {
         await chatService.markRead(partnerId);
@@ -82,6 +84,7 @@ const ChatScreen = ({ route, navigation }) => {
       }
     } catch (err) {
       console.log('[ChatScreen] Load error:', err?.message);
+      setLoadFailed(true);
     } finally {
       setLoading(false);
     }
@@ -91,11 +94,16 @@ const ChatScreen = ({ route, navigation }) => {
   const setupSocket = useCallback(() => {
     const socket = io(SOCKET_URL, {
       auth: { token },
-      transports: ['websocket'],
+      transports: ['websocket', 'polling'], // some mobile networks block websockets
       reconnection: true,
     });
 
-    socket.on('connect', () => {});
+    // Messages sent while the phone was offline or locked are not repeated by the server
+    let connectedBefore = false;
+    socket.on('connect', () => {
+      if (connectedBefore) fetchHistory();
+      connectedBefore = true;
+    });
 
     socket.on('NEW_MESSAGE', (message) => {
       const fromAdmin = !message.senderId;
@@ -103,7 +111,12 @@ const ChatScreen = ({ route, navigation }) => {
         message.senderId &&
         (message.senderId === partnerId || message.senderId?._id === partnerId);
 
-      if (fromAdmin || fromPartner) {
+      // Same rule as the history: a job chat shows that job only, support and direct chats their own partner
+      const belongsHere = jobId
+        ? String(message.jobId) === String(jobId)
+        : partnerId === 'admin' ? fromAdmin : fromPartner;
+
+      if (belongsHere) {
         setMessages((prev) => {
           if (prev.find((m) => m._id === message._id)) return prev;
           return [...prev, message];
@@ -114,7 +127,12 @@ const ChatScreen = ({ route, navigation }) => {
 
     socketRef.current = socket;
     return socket;
-  }, [token, partnerId]);
+  }, [token, partnerId, jobId, fetchHistory]);
+
+  useEffect(() => {
+    openChat.partnerId = partnerId;
+    return () => { openChat.partnerId = null; };
+  }, [partnerId]);
 
   useEffect(() => {
     fetchHistory();
@@ -162,12 +180,12 @@ const ChatScreen = ({ route, navigation }) => {
           mediaUrl = await uploadImageBase64(imageFile, api);
         } catch (uploadErr) {
           Alert.alert('Upload Failed', `Could not upload image: ${uploadErr.message}`);
+          setInputText(current => current || textToSend);
           setSending(false);
           setUploadProgress(null);
           return;
         }
         setUploadProgress(null);
-        setImageFile(null);
       }
 
       const payload = {
@@ -179,6 +197,7 @@ const ChatScreen = ({ route, navigation }) => {
 
       const res = await chatService.sendMessage(payload);
       const newMsg = res.data?.data;
+      setImageFile(null);
 
       if (newMsg) {
         setMessages((prev) => {
@@ -188,6 +207,8 @@ const ChatScreen = ({ route, navigation }) => {
         setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 100);
       }
     } catch (err) {
+      // Nothing typed is lost: it goes back into the box to send again
+      setInputText(current => current || textToSend);
       const errMsg = err?.response?.data?.message || err.message;
       Alert.alert('Error', `Failed to send: ${errMsg}`);
     } finally {
@@ -284,7 +305,13 @@ const ChatScreen = ({ route, navigation }) => {
             }
             ListEmptyComponent={
               <View style={styles.center}>
-                <Text style={styles.emptyText}>No messages yet. Send a message to get assistance!</Text>
+                {loadFailed ? (
+                  <TouchableOpacity onPress={fetchHistory}>
+                    <Text style={styles.emptyText}>Could not load the messages. Tap to try again.</Text>
+                  </TouchableOpacity>
+                ) : (
+                  <Text style={styles.emptyText}>No messages yet. Send a message to get assistance!</Text>
+                )}
               </View>
             }
           />

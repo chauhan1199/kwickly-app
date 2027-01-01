@@ -20,8 +20,10 @@ const formatReceiptDate = (raw) => {
 };
 
 const CREDIT_TYPES = ['JOB_CREDIT', 'REFUND', 'ORDER_CREDIT', 'REFERRAL_BONUS', 'TOPUP', 'TRANSFER_RECEIVED', 'CREDIT'];
-export const isCreditTxn = (txn) => CREDIT_TYPES.includes(txn?.type)
-  || (txn?.type === 'ADJUSTMENT' && !/debit/i.test(txn?.description || ''));
+export const isCreditTxn = (txn) => {
+  if (txn?.direction) return txn.direction === 'CREDIT'; // the server says it itself on newer entries
+  return CREDIT_TYPES.includes(txn?.type) || (txn?.type === 'ADJUSTMENT' && !/debit/i.test(txn?.description || ''));
+};
 
 export const paymentModeFor = (txn) => {
   if (txn?.type === 'TOPUP') return 'UPI (direct bank transfer)';

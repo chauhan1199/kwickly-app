@@ -14,6 +14,7 @@ import { ChevronLeft } from 'lucide-react-native';
 import { TextInput } from '../../components/ui/TextField';
 import { useTheme } from '../../context/ThemeContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { replaceJobSteps } from '../../utils/workerNavigation';
 import { jobService } from '../../services/jobService';
 import { getCurrentCoordinates } from '../../utils/currentLocation';
 
@@ -57,7 +58,7 @@ const WorkerArrivalOTPScreen = ({ route, navigation }) => {
       const currentCoordinates = await getCurrentCoordinates();
       const res = await jobService.startJob(jobId, { arrivalOtp: fullOtp, currentCoordinates });
       if (res.data.status === 'success') {
-        navigation.replace('WorkerActiveJob', { jobId, job: res.data.data });
+        replaceJobSteps(navigation, 'WorkerActiveJob', { jobId, job: res.data.data });
       }
     } catch (e) {
       // Wrong code: empty the boxes, a full box takes no new digit

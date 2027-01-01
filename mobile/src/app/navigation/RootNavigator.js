@@ -23,14 +23,14 @@ const linking = {
       CustomerApp: {
         screens: {
           Home: 'home',
-          Orders: 'orders',
-          Profile: 'profile'
+          // The orders list is a page inside the Profile tab; Back leads to the profile
+          Profile: { initialRouteName: 'ProfileMain', screens: { ProfileMain: 'profile', OrderHistory: 'orders' } }
         }
       },
       WorkerApp: {
         screens: {
-          Map: 'worker/map',
-          Jobs: 'worker/jobs'
+          Dashboard: 'worker/map',
+          Quotes: 'worker/jobs'
         }
       },
       ShopApp: {
@@ -39,7 +39,7 @@ const linking = {
           Orders: 'shop/orders'
         }
       },
-      Chat: 'chat/:id',
+      Chat: 'chat/:partnerId',
     },
   },
 };
@@ -70,6 +70,7 @@ const RootNavigator = () => {
     if (navigationRef.isReady() && pendingDeepLink.role === userRole) {
       navigationRef.navigate(pendingDeepLink.app, {
         screen: pendingDeepLink.screen,
+        params: pendingDeepLink.params,
       });
     }
     clearPendingDeepLink();

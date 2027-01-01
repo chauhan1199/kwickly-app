@@ -1,16 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { Text } from './ui/Text';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import NetInfo from '@react-native-community/netinfo';
 
 const OfflineBanner = () => {
+  const insets = useSafeAreaInsets();
   const [isOffline, setIsOffline] = useState(false);
 
   useEffect(() => {
     // Fetch the current state once (the listener only fires on changes).
     NetInfo.fetch().then(state => setIsOffline(state.isConnected === false)).catch(() => {});
     const unsubscribe = NetInfo.addEventListener(state => {
-      setIsOffline(!state.isConnected);
+      setIsOffline(state.isConnected === false); // null only means "not known yet"
     });
     return () => unsubscribe();
   }, []);
@@ -18,7 +20,7 @@ const OfflineBanner = () => {
   if (!isOffline) return null;
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { paddingTop: insets.top + 6 }]}>
       <Text style={styles.text}>No Internet Connection</Text>
     </View>
   );

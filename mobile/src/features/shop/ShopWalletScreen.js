@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { 
   ScrollView, 
   View, 
@@ -62,7 +62,8 @@ import {
   generateAndSharePdfReceipt, 
   printReceiptPdf, 
   formatReceiptData,
-  paymentModeFor
+  paymentModeFor,
+  isCreditTxn,
 } from '../../utils/receiptGenerator';
 import { shopService } from '../../services/shopService';
 import { utrValidationError, isValidUtr } from '../../utils/upiValidation';
@@ -116,7 +117,8 @@ const ShopWalletScreen = ({ navigation }) => {
   const [refreshing, setRefreshing] = useState(false);
 
   const [submittingAction, setSubmittingAction] = useState(false);
-  const [balance, setBalance] = useState(0);
+  const [balance, setBalance] = useState(null); // null until the server has said it
+  const [loadFailed, setLoadFailed] = useState(false);
   const [txns, setTxns] = useState([]);
   const [accounts, setAccounts] = useState([]);
   const [selectedAccountId, setSelectedAccountId] = useState(null);
@@ -163,6 +165,7 @@ const ShopWalletScreen = ({ navigation }) => {
         shopService.getWalletBalance().catch(() => null),
         walletService.getAdminUpiConfig().catch(() => null)
       ]);
+      setLoadFailed(!shopRes && !balanceRes);
 
       if (upiRes?.data?.status === 'success' && upiRes.data.data?.upiId) {
         setAdminUpiConfig(upiRes.data.data);
@@ -244,7 +247,7 @@ const ShopWalletScreen = ({ navigation }) => {
             rawDate: t?.createdAt,
             amount: `₹${numAmt.toFixed(2)}`,
             amountNum: numAmt,
-            type: ['TOPUP', 'ORDER_CREDIT', 'ADJUSTMENT', 'REFUND'].includes(t?.type) ? 'credit' : 'debit',
+            type: isCreditTxn(t) ? 'credit' : 'debit',
             rawType: t?.type || 'TRANSACTION',
             balance: t?.balance,
             refId: safeRef,
@@ -314,7 +317,10 @@ const ShopWalletScreen = ({ navigation }) => {
     }
   };
 
+  const payBusyRef = useRef(false); // a second tap must not create a second payment record
+
   const handlePayViaUpiApp = async (appKey = 'generic') => {
+    if (payBusyRef.current) return;
     setSelectedUpiApp(appKey);
     const upiId = adminUpiConfig?.upiId;
     if (!upiId) {
@@ -322,14 +328,17 @@ const ShopWalletScreen = ({ navigation }) => {
     }
     const amt = parseFloat(topUpAmount) || 100;
     const payee = adminUpiConfig?.payeeName || 'Kwickly Admin';
+    payBusyRef.current = true;
     const pendingTxnId = await createPendingIntent(amt, null);
+    payBusyRef.current = false;
     if (!pendingTxnId) return;
+    let paidUtr = null;
     const orderId = String(pendingTxnId);
     const shortTr = `KWIK${Date.now().toString().slice(-6)}${Math.random().toString(36).slice(-4)}`.replace(/[^a-zA-Z0-9]/g, '').substring(0, 30);
     
     // Close modal & open real-time waiting modal
     setUpiPaymentModalVisible(false);
-    setWaitingContext({
+    const context = {
       amount: amt,
       orderId,
       txnId: pendingTxnId,
@@ -338,7 +347,8 @@ const ShopWalletScreen = ({ navigation }) => {
       planTitle: '',
       payeeName: payee,
       upiVpa: upiId
-    });
+    };
+    setWaitingContext(context);
 
     try {
       const result = await nativeUpiService.startUpiPayment({
@@ -353,6 +363,7 @@ const ShopWalletScreen = ({ navigation }) => {
       // 1. If intent returned UTR
       const utr = (result?.approvalRefNo || result?.txnId || '').trim();
       if (utr && /^\d{12}$/.test(utr)) {
+        paidUtr = utr;
         const subRes = await handleManualUtrSubmission(utr, {
           pendingTxnId,
           isIntentVerified: true,
@@ -360,9 +371,9 @@ const ShopWalletScreen = ({ navigation }) => {
           responseCode: result?.responseCode || '00',
           rawResponse: result?.rawResponse || '',
           txnId: result?.txnId || ''
-        });
+        }, context);
         if (subRes?.verified === true || subRes?.status === 'COMPLETED') {
-          Alert.alert('Payment Successful', `₹${waitingContext.amount} has been added to your wallet.`);
+          Alert.alert('Payment Successful', `₹${amt} has been added to your wallet.`);
         } else {
           Alert.alert('Verification In Progress', `UTR ${utr} submitted. Your wallet will update once confirmed by the bank.`);
         }
@@ -374,15 +385,23 @@ const ShopWalletScreen = ({ navigation }) => {
       setWaitingModalVisible(true);
     } catch (e) {
       console.warn('[Shop UPI] App launch:', e.message);
+      if (paidUtr) {
+        // Paid, but the reference did not reach the server: let the user send it again
+        Alert.alert('Reference not sent', `Enter UTR ${paidUtr} on the next screen so that your payment can be checked.`);
+        setWaitingModalVisible(true);
+        return;
+      }
+      Alert.alert('UPI app did not open', 'Choose another UPI app, or copy the UPI ID and pay from your bank app.');
       setWaitingModalVisible(false);
       setUpiPaymentModalVisible(false);
     }
   };
 
-  const handleManualUtrSubmission = async (utr, extraMeta = {}) => {
-    if (waitingContext.purpose === 'subscription') {
+  // `context` is passed right after a payment, when the new waitingContext is not in this render yet
+  const handleManualUtrSubmission = async (utr, extraMeta = {}, context = waitingContext) => {
+    if (context.purpose === 'subscription') {
       const res = await shopService.subscribePlan({
-        planId: selectedPlan,
+        planId: context.planId || selectedPlan,
         paymentMethod: 'UPI',
         utrNumber: utr,
         targetRole: 'SHOP'
@@ -390,12 +409,12 @@ const ShopWalletScreen = ({ navigation }) => {
       return res?.data?.data;
     } else {
       const res = await walletService.topupWallet(
-        waitingContext.amount,
+        context.amount,
         { method: 'UPI', txnId: utr },
         null,
         utr,
         null,
-        { pendingTxnId: waitingContext.txnId, ...extraMeta }
+        { pendingTxnId: context.txnId, ...extraMeta }
       );
       return res?.data?.data;
     }
@@ -619,6 +638,7 @@ const ShopWalletScreen = ({ navigation }) => {
   };
 
   const handlePaySubscriptionUpi = async (appKey = 'generic') => {
+    if (payBusyRef.current) return;
     setSelectedSubUpiApp(appKey);
     const upiId = adminUpiConfig?.upiId;
     if (!upiId) {
@@ -628,15 +648,18 @@ const ShopWalletScreen = ({ navigation }) => {
     const amt = planConfig?.priceNum || 0;
     const payee = adminUpiConfig?.payeeName || 'Kwickly Admin';
     // Pending plan-purchase record first; subscribe() later attaches the UTR to it
+    payBusyRef.current = true;
     const pendingTxnId = await createPendingIntent(amt, selectedPlan);
+    payBusyRef.current = false;
     if (!pendingTxnId) return;
+    let paidUtr = null;
     const orderId = String(pendingTxnId);
     const shortTr = `KWIK${Date.now().toString().slice(-6)}${Math.random().toString(36).slice(-4)}`.replace(/[^a-zA-Z0-9]/g, '').substring(0, 30);
     
     // Close subscription modal & open real-time waiting modal
     setSubscriptionModalVisible(false);
     setSubPaymentStep(false);
-    setWaitingContext({
+    const context = {
       amount: amt,
       orderId,
       txnId: pendingTxnId,
@@ -645,7 +668,8 @@ const ShopWalletScreen = ({ navigation }) => {
       planTitle: planConfig?.title || 'Shop Subscription',
       payeeName: payee,
       upiVpa: upiId
-    });
+    };
+    setWaitingContext(context);
 
     try {
       const result = await nativeUpiService.startUpiPayment({
@@ -660,6 +684,7 @@ const ShopWalletScreen = ({ navigation }) => {
       // 1. Intent UTR check
       const utr = (result?.approvalRefNo || result?.txnId || '').trim();
       if (utr && /^\d{12}$/.test(utr)) {
+        paidUtr = utr;
         const subRes = await handleManualUtrSubmission(utr, {
           pendingTxnId,
           isIntentVerified: true,
@@ -667,7 +692,7 @@ const ShopWalletScreen = ({ navigation }) => {
           responseCode: result?.responseCode || '00',
           rawResponse: result?.rawResponse || '',
           txnId: result?.txnId || ''
-        });
+        }, context);
         if (subRes?.status === 'ACTIVE' || subRes?.verified === true || subRes?.status === 'COMPLETED') {
           Alert.alert('Subscription Activated', 'Your subscription has been activated successfully!');
         } else {
@@ -681,6 +706,13 @@ const ShopWalletScreen = ({ navigation }) => {
       setWaitingModalVisible(true);
     } catch (e) {
       console.warn('[Shop Sub UPI] App launch:', e.message);
+      if (paidUtr) {
+        // Paid, but the reference did not reach the server: let the user send it again
+        Alert.alert('Reference not sent', `Enter UTR ${paidUtr} on the next screen so that your payment can be checked.`);
+        setWaitingModalVisible(true);
+        return;
+      }
+      Alert.alert('UPI app did not open', 'Choose another UPI app, or copy the UPI ID and pay from your bank app.');
     }
   };
 
@@ -750,7 +782,16 @@ const ShopWalletScreen = ({ navigation }) => {
               </View>
             </View>
 
-            <CountUp style={styles.heroBalance} numberOfLines={1} adjustsFontSizeToFit value={numBalance} format={(n) => `₹${n.toFixed(2)}`} />
+            {balance === null ? (
+              <Text style={styles.heroBalance}>₹ –</Text>
+            ) : (
+              <CountUp style={styles.heroBalance} numberOfLines={1} adjustsFontSizeToFit value={numBalance} format={(n) => `₹${n.toFixed(2)}`} />
+            )}
+            {loadFailed ? (
+              <TouchableOpacity onPress={() => fetchWallet()} accessibilityRole="button">
+                <Text style={styles.heroFailed}>Could not load your balance. Tap to try again.</Text>
+              </TouchableOpacity>
+            ) : null}
 
             {/* Reserve breakdown */}
             <View style={styles.heroBreakdown}>
@@ -1598,6 +1639,7 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
   },
+  heroFailed: { fontSize: 13, fontWeight: '700', color: '#FDE68A', marginBottom: 10 },
   heroBalance: {
     fontSize: 38,
     fontWeight: '900',

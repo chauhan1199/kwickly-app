@@ -7,7 +7,6 @@ import {
   Alert, 
   ActivityIndicator,
   Image,
-  Linking,
   Platform,
   KeyboardAvoidingView
 } from 'react-native';
@@ -18,7 +17,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Clipboard from '@react-native-clipboard/clipboard';
 import { useTheme } from '../../context/ThemeContext';
 import { jobService } from '../../services/jobService';
-import { launchImageLibrary } from 'react-native-image-picker';
+import { callNumber, openDirections } from '../../utils/openLink';
+import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
+import { requestCameraPermission } from '../../utils/helpers';
 import { 
   ArrowLeft,
   Clock, 
@@ -89,15 +90,24 @@ const WorkerActiveJobScreen = ({ route, navigation }) => {
         .then(res => {
           if (isMounted && res?.data?.status === 'success' && res.data.data) {
             setJob(res.data.data);
+            // Photos taken earlier, also before the app was closed
+            const saved = res.data.data.workPhotos || {};
+            setMediaUrls(prev => ({ ...prev, before: prev.before || saved.before || null, after: prev.after || saved.after || null }));
           }
         })
-        .catch(() => {})
+        .catch((e) => {
+          // From a notification about a job this worker only quoted on, or that went to someone else
+          if (isMounted && [403, 404].includes(e?.response?.status)) {
+            navigation.goBack();
+            navigation.navigate('Quotes', { screen: 'WorkerMyQuotes' });
+          }
+        })
         .finally(() => {
           if (isMounted) setLoadingJob(false);
         });
     }
     return () => { isMounted = false; };
-  }, [jobId]);
+  }, [jobId, navigation]);
 
   // This screen is only for a job that has started. A worker can open it from My Quotes or a
   // notification at any stage, so send them to the step the job is actually at.
@@ -140,18 +150,33 @@ const WorkerActiveJobScreen = ({ route, navigation }) => {
   const completedCount = checklist.filter(c => c.checked).length;
   const progressPercent = Math.round((completedCount / checklist.length) * 100);
 
-  const pickAndUploadMedia = async (slot, mediaType) => {
+  const chooseMedia = (slot, mediaType) => {
+    if (uploadingSlot) return;
+    Alert.alert(mediaType === 'video' ? 'Add video' : 'Add photo', '', [
+      { text: 'Camera', onPress: () => pickAndUploadMedia(slot, mediaType, true) },
+      { text: 'Gallery', onPress: () => pickAndUploadMedia(slot, mediaType, false) },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  };
+
+  const pickAndUploadMedia = async (slot, mediaType, useCamera) => {
     try {
-      setUploadingSlot(slot);
-      const result = await launchImageLibrary({
-        mediaType: mediaType === 'video' ? 'video' : 'photo',
-        quality: 0.8,
-      });
-      
-      if (result.didCancel || !result.assets?.length) {
-        setUploadingSlot(null);
+      if (useCamera && !(await requestCameraPermission())) {
+        Alert.alert('Camera not allowed', 'Please allow the camera in the phone settings, or choose from the gallery.');
         return;
       }
+      setUploadingSlot(slot);
+      // Smaller pictures: a full camera photo takes minutes to send on a slow connection
+      const options = mediaType === 'video'
+        ? { mediaType: 'video', quality: 0.8, videoQuality: 'medium', durationLimit: 60 }
+        : { mediaType: 'photo', quality: 0.8, maxWidth: 1600, maxHeight: 1600 };
+      const result = await (useCamera ? launchCamera(options) : launchImageLibrary(options));
+
+      if (result.errorCode) {
+        Alert.alert('Could not open', result.errorMessage || 'Please try again.');
+        return;
+      }
+      if (result.didCancel || !result.assets?.length) return;
 
       const file = result.assets[0];
       const formData = new FormData();
@@ -163,7 +188,10 @@ const WorkerActiveJobScreen = ({ route, navigation }) => {
 
       const res = await jobService.uploadMedia(formData);
       if (res.data?.status === 'success' && res.data.data?.url) {
-        setMediaUrls(prev => ({ ...prev, [slot]: res.data.data.url }));
+        const url = res.data.data.url;
+        setMediaUrls(prev => ({ ...prev, [slot]: url }));
+        // Kept with the job at once. If this fails the photo is still sent when the job is completed.
+        if (slot !== 'video') await jobService.saveWorkPhotos(jobId, { [slot]: url }).catch(() => {});
       }
     } catch (e) {
       Alert.alert('Upload Failed', e.response?.data?.message || 'Could not upload media.');
@@ -238,7 +266,7 @@ const WorkerActiveJobScreen = ({ route, navigation }) => {
 
   const handleCall = () => {
     if (customerPhone) {
-      Linking.openURL(`tel:${customerPhone}`);
+      callNumber(customerPhone);
     } else {
       Alert.alert('Notice', 'Customer contact number is not provided.');
     }
@@ -249,7 +277,7 @@ const WorkerActiveJobScreen = ({ route, navigation }) => {
     if (coords && coords.length >= 2) {
       const lat = coords[1];
       const lng = coords[0];
-      Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`);
+      openDirections(lat, lng);
     } else {
       Alert.alert('Notice', 'Exact coordinates are not available for navigation.');
     }
@@ -479,7 +507,7 @@ const WorkerActiveJobScreen = ({ route, navigation }) => {
             {/* Before Photo */}
             <TouchableOpacity
               style={[styles.mediaSlot, mediaUrls.before && styles.mediaSlotDone]}
-              onPress={() => pickAndUploadMedia('before', 'photo')}
+              onPress={() => chooseMedia('before', 'photo')}
               activeOpacity={0.8}
             >
               {uploadingSlot === 'before' ? (
@@ -504,7 +532,7 @@ const WorkerActiveJobScreen = ({ route, navigation }) => {
             {/* After Photo */}
             <TouchableOpacity
               style={[styles.mediaSlot, mediaUrls.after && styles.mediaSlotDone]}
-              onPress={() => pickAndUploadMedia('after', 'photo')}
+              onPress={() => chooseMedia('after', 'photo')}
               activeOpacity={0.8}
             >
               {uploadingSlot === 'after' ? (
@@ -529,7 +557,7 @@ const WorkerActiveJobScreen = ({ route, navigation }) => {
             {/* Work Video */}
             <TouchableOpacity
               style={[styles.mediaSlot, mediaUrls.video && styles.mediaSlotDone]}
-              onPress={() => pickAndUploadMedia('video', 'video')}
+              onPress={() => chooseMedia('video', 'video')}
               activeOpacity={0.8}
             >
               {uploadingSlot === 'video' ? (

@@ -93,6 +93,8 @@ const CustomerSchema = new mongoose.Schema({
         jobUpdates: { type: Boolean, default: true },
         promotions: { type: Boolean, default: true }
     },
+    // Workers this customer saved, to book them again
+    favouriteWorkers: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Customer' }], default: undefined },
     isSuspended: { type: Boolean, default: false },
     isDeleted: { type: Boolean, default: false },
     deletedAt: { type: Date }

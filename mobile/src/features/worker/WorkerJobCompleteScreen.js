@@ -5,6 +5,7 @@ import {
   StyleSheet, 
   StatusBar,
   Platform,
+  KeyboardAvoidingView,
   Alert,
   Image,
   ActivityIndicator
@@ -14,6 +15,7 @@ import { Text } from '../../components/ui/Text';
 import IsoScene from '../../components/iso/IsoScene';
 import { TouchableOpacity } from '../../components/ui/Touchable';
 import { TextInput } from '../../components/ui/TextField';
+import { goToDashboard } from '../../utils/workerNavigation';
 import Clipboard from '@react-native-clipboard/clipboard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
@@ -61,6 +63,7 @@ const WorkerJobCompleteScreen = ({ route, navigation }) => {
   const completionPin = activeJob?.security?.completionOtp ? String(activeJob.security.completionOtp) : '';
   const isPaid = activeJob?.status === 'PAID' || activeJob?.status === 'CLOSED' || activeJob?.payment?.status === 'PAID';
   const isCashPending = activeJob?.payment?.cashPending === true || activeJob?.payment?.status === 'PENDING_CONFIRMATION';
+  const isCashJob = activeJob?.payment?.method === 'CASH';
   const earning = quotePayout;
 
   const promoDiscount = activeJob?.promoDiscount || 0;
@@ -101,15 +104,20 @@ const WorkerJobCompleteScreen = ({ route, navigation }) => {
     }
   });
 
+  const [upiLoading, setUpiLoading] = useState(false);
+
   // Fetch admin UPI configuration for Digital COD QR
   const loadUpiConfig = async () => {
     try {
+      setUpiLoading(true);
       const res = await walletService.getAdminUpiConfig();
       if (res?.data?.status === 'success') {
         setAdminUpiConfig(res.data.data);
       }
     } catch (e) {
       console.warn('[WorkerJobComplete] upi config error:', e?.message);
+    } finally {
+      setUpiLoading(false);
     }
   };
 
@@ -143,7 +151,7 @@ const WorkerJobCompleteScreen = ({ route, navigation }) => {
               });
               if (res?.data?.status === 'success') {
                 setCurrentJob(res.data.data);
-                Alert.alert('Payment Received!', `₹${earning} has been settled and credited to your wallet.`);
+                Alert.alert('Cash Payment Confirmed', 'The platform fee and GST are taken from your wallet.');
               }
             } catch (err) {
               Alert.alert('Could Not Confirm', err?.response?.data?.message || err?.message || 'Failed to confirm cash payment.');
@@ -182,7 +190,7 @@ const WorkerJobCompleteScreen = ({ route, navigation }) => {
     }
   };
 
-  const platformVpa = (adminUpiConfig?.upiId || 'kwickly@upi').trim();
+  const platformVpa = (adminUpiConfig?.upiId || '').trim();
   const platformPayee = (adminUpiConfig?.payeeName || 'Kwickly PVT LTD').trim();
   const shortId = String(jobId || '').slice(-6).toUpperCase();
   const upiIntentUri = `upi://pay?pa=${platformVpa}&pn=${encodeURIComponent(platformPayee)}&am=${totalPayable.toFixed(2)}&cu=INR&tn=${encodeURIComponent('Job #' + shortId)}&tr=KWIK${shortId}${Date.now().toString().slice(-4)}`;
@@ -208,7 +216,7 @@ const WorkerJobCompleteScreen = ({ route, navigation }) => {
           </View>
           <Text style={styles.mainTitle}>{isPaid ? 'Job Settled!' : 'Job Complete!'}</Text>
           <Text style={styles.mainSub}>
-            {isPaid ? 'Your earning has been settled and credited to your wallet' : (isCashPending ? 'Customer is paying cash. Collect and confirm receipt.' : 'Share the completion PIN with the customer so they can pay')}
+            {isPaid ? (isCashJob ? 'You received this payment in cash' : 'Your earning has been settled and credited to your wallet') : (isCashPending ? 'Customer is paying cash. Collect and confirm receipt.' : 'Share the completion PIN with the customer so they can pay')}
           </Text>
         </View>
 
@@ -286,7 +294,7 @@ const WorkerJobCompleteScreen = ({ route, navigation }) => {
           <Text style={styles.congratsText}>Great job, partner!</Text>
           <Text style={styles.congratsSub}>
             {isPaid 
-              ? 'Your earning has been settled into your Kwickly wallet' 
+              ? (isCashJob ? 'You received this payment in cash' : 'Your earning has been settled into your Kwickly wallet')
               : 'Share the completion PIN with the customer or confirm cash payment'}
           </Text>
         </View>
@@ -317,7 +325,7 @@ const WorkerJobCompleteScreen = ({ route, navigation }) => {
           <View style={styles.priceRow}>
             <View style={{ flex: 1, marginRight: 10 }}>
               <Text style={styles.earningLabel}>Your Net Earning</Text>
-              <Text style={styles.earningNote}>100% credited directly to your wallet</Text>
+              <Text style={styles.earningNote}>{isCashJob ? 'Paid to you in cash' : '100% credited directly to your wallet'}</Text>
             </View>
             <Text style={styles.earningVal}>₹{earning}</Text>
           </View>
@@ -327,7 +335,7 @@ const WorkerJobCompleteScreen = ({ route, navigation }) => {
         <View style={styles.actionsContainer}>
           <TouchableOpacity 
             style={styles.doneBtn} 
-            onPress={() => navigation.navigate('Dashboard')}
+            onPress={() => goToDashboard(navigation)}
             activeOpacity={0.88}
           >
             <LinearGradient
@@ -364,7 +372,7 @@ const WorkerJobCompleteScreen = ({ route, navigation }) => {
         animationType="slide"
         onRequestClose={() => setShowQrModal(false)}
       >
-        <View style={styles.modalBackdrop}>
+        <KeyboardAvoidingView style={styles.modalBackdrop} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={styles.qrModalCard}>
             <View style={styles.qrModalHeader}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -381,11 +389,17 @@ const WorkerJobCompleteScreen = ({ route, navigation }) => {
             </Text>
 
             <View style={styles.qrImageWrapper}>
-              <Image 
-                source={{ uri: qrImageUrl }}
-                style={styles.qrImage}
-                resizeMode="contain"
-              />
+              {platformVpa ? (
+                <Image 
+                  source={{ uri: qrImageUrl }}
+                  style={styles.qrImage}
+                  resizeMode="contain"
+                />
+              ) : upiLoading ? (
+                <ActivityIndicator color="#6C47FF" />
+              ) : (
+                <Text style={styles.qrModalSub}>UPI payment is not available right now. Please collect cash.</Text>
+              )}
             </View>
 
             <View style={styles.qrAmountBox}>
@@ -393,7 +407,7 @@ const WorkerJobCompleteScreen = ({ route, navigation }) => {
               <Text style={styles.qrAmountValue}>₹{totalPayable.toFixed(2)}</Text>
             </View>
 
-            <TouchableOpacity 
+            {platformVpa ? <TouchableOpacity 
               style={styles.vpaRow}
               onPress={() => handleCopyUpi(platformVpa)}
               activeOpacity={0.7}
@@ -407,7 +421,7 @@ const WorkerJobCompleteScreen = ({ route, navigation }) => {
               ) : (
                 <Copy size={18} color="#6C47FF" />
               )}
-            </TouchableOpacity>
+            </TouchableOpacity> : null}
 
             <View style={styles.utrSection}>
               <Text style={styles.utrLabel}>Customer Paid? Enter 12-digit UTR:</Text>
@@ -434,7 +448,7 @@ const WorkerJobCompleteScreen = ({ route, navigation }) => {
               </View>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );

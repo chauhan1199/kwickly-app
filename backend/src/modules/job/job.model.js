@@ -69,6 +69,21 @@ const JobSchema = new mongoose.Schema({
 
     startedAt: { type: Date },   // set when the arrival OTP is verified (IN_PROGRESS)
 
+    // Another time asked for by one side of a hired job; the other side has to accept it
+    reschedule: {
+        requestedBy: { type: String, enum: ['CUSTOMER', 'WORKER'] },
+        preferredDate: { type: Date },
+        timeSlot: { type: String, enum: ['urgent', 'morning', 'afternoon', 'evening'] },
+        requestedAt: { type: Date }
+    },
+    reminderSentAt: { type: Date }, // "your job starts in an hour" was sent
+
+    // Taken by the worker during the job, and shown to the customer
+    workPhotos: {
+        before: { type: String },
+        after: { type: String }
+    },
+
     completionDetails: {
         media: [{ type: String }],
         report: { type: String },

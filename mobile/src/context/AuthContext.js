@@ -86,12 +86,12 @@ export const AuthProvider = ({ children }) => {
 
     // Listen for unauthorized access events from api interceptor
     let alertShown = false;
-    const subscription = DeviceEventEmitter.addListener('UNAUTHORIZED_ACCESS', () => {
+    const subscription = DeviceEventEmitter.addListener('UNAUTHORIZED_ACCESS', (reason) => {
       signOut();
       // Several requests can fail at once; tell the user only once why they were signed out
       if (!alertShown) {
         alertShown = true;
-        Alert.alert('Session expired', 'Please sign in again to continue.', [{ text: 'OK', onPress: () => { alertShown = false; } }]);
+        Alert.alert(reason ? 'Account blocked' : 'Session expired', reason || 'Please sign in again to continue.', [{ text: 'OK', onPress: () => { alertShown = false; } }]);
       }
     });
 

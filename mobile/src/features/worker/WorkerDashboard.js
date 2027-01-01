@@ -70,9 +70,9 @@ const WorkerDashboard = ({ navigation }) => {
 
       if (jobsRes.status === 'fulfilled' && jobsRes.value?.data?.status === 'success') {
         setAvailableJobs(jobsRes.value.data.data || []);
-      } else if (jobsRes.status === 'fulfilled' && (jobsRes.value?.response?.status === 403 || jobsRes.value?.response?.status === 402)) {
+      } else if (jobsRes.status === 'rejected' && [402, 403].includes(jobsRes.reason?.response?.status)) {
         setAvailableJobs([]);
-        setErrorMsg(jobsRes.value.response?.data?.message || 'Subscription required to view incoming jobs.');
+        setErrorMsg(jobsRes.reason.response.data?.message || 'Subscription required to view incoming jobs.');
       }
 
       if (userRes.status === 'fulfilled' && userRes.value?.data?.data) {
@@ -173,17 +173,27 @@ const WorkerDashboard = ({ navigation }) => {
 
   const { socket } = useSocket({
     role: 'WORKER',
-    userId: user?._id
+    userId: user?._id,
+    onEvent: (event, data) => {
+      // The plan ended or the wallet went below zero: the server has switched this worker off
+      if (event !== 'FORCED_OFFLINE') return;
+      setIsOnline(false);
+      setAvailableJobs([]);
+      if (data?.reason) setErrorMsg(data.reason);
+      fetchUser('WORKER');
+    }
   });
 
   useFocusEffect(
     useCallback(() => {
       fetchData();
-    }, [fetchData])
+      fetchUser('WORKER'); // KYC approval or a top-up may have come in while the app was open
+    }, [fetchData, fetchUser])
   );
 
   useEffect(() => {
     if (socket) {
+      let reloadTimer = null;
       const handleNewJob = (jobAlert) => {
         if (!isOnline || !jobAlert) return;
         // Backend alert payload is keyed `jobId`; local list items use `_id`
@@ -193,6 +203,13 @@ const WorkerDashboard = ({ navigation }) => {
           if (prev.find(j => (j._id || j.jobId) === String(id))) return prev;
           return [{ ...jobAlert, _id: id }, ...prev];
         });
+        // The alert has no customer name or photos: load the full jobs, once for alerts that come together
+        clearTimeout(reloadTimer);
+        reloadTimer = setTimeout(() => {
+          jobService.getAvailableJobsForWorker().then(res => {
+            if (res.data?.status === 'success' && Array.isArray(res.data.data)) setAvailableJobs(res.data.data);
+          }).catch(() => {});
+        }, 800);
       };
 
       socket.on('NEW_JOB_ALERT', handleNewJob);
@@ -203,6 +220,7 @@ const WorkerDashboard = ({ navigation }) => {
       });
 
       return () => {
+        clearTimeout(reloadTimer);
         socket.off('NEW_JOB_ALERT', handleNewJob);
         socket.off('JOB_TAKEN');
       };

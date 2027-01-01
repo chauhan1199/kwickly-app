@@ -29,7 +29,7 @@ export const useStackOptions = () => {
 /** For screens that replace each other instead of going deeper. */
 export const fadeOptions = { cardStyleInterpolator: CardStyleInterpolators.forFadeFromCenter };
 
-const TabFade = ({ children }) => {
+const TabFade = ({ route, navigation, children }) => {
   const shown = useRef(new Animated.Value(0)).current;
   const reduceMotion = useReduceMotion();
 
@@ -39,17 +39,20 @@ const TabFade = ({ children }) => {
       return undefined;
     }
     Animated.timing(shown, { toValue: 1, duration: 200, easing: EASE, useNativeDriver: true }).start();
-    // Runs once the tab is already hidden, so the next visit starts from the beginning
     return () => {
+      // Chat opens above the tabs and also takes the focus: the tab is still seen behind it then.
+      // Only a tab that is hidden starts its next visit from the beginning.
+      const { routes, index } = navigation.getState();
+      if (routes[index].key === route.key) return;
       shown.stopAnimation();
       shown.setValue(0);
     };
-  }, [reduceMotion, shown]));
+  }, [reduceMotion, shown, navigation, route.key]));
 
   return <Animated.View style={[styles.fill, { opacity: shown }]}>{children}</Animated.View>;
 };
 
 /** `screenLayout` for the tab navigators: the tab that opens fades in softly. */
-export const tabFadeLayout = ({ children }) => <TabFade>{children}</TabFade>;
+export const tabFadeLayout = ({ route, navigation, children }) => <TabFade route={route} navigation={navigation}>{children}</TabFade>;
 
 const styles = StyleSheet.create({ fill: { flex: 1 } });

@@ -8,7 +8,9 @@ import {
 import { Text } from './Text';
 import { TouchableOpacity } from './Touchable';
 import IsoIcon from '../iso/IsoIcon';
+import { useIsFocused } from '@react-navigation/native';
 import LinearGradient from 'react-native-linear-gradient';
+import { useReduceMotion } from '../../hooks/useReduceMotion';
 
 const GRADIENTS = [
   ['#6C47FF', '#9575FF'],
@@ -31,6 +33,10 @@ export const PromoCarousel = ({
   const [currentIndex, setCurrentIndex] = useState(0);
   const currentIndexRef = useRef(0);
   const directionRef = useRef(1);
+  // Stands still behind other screens, and when the phone is set to reduce motion
+  const isFocused = useIsFocused();
+  const reduceMotion = useReduceMotion();
+  const autoPlay = isFocused && !reduceMotion;
 
   // Only real, admin-created promotions — no placeholder code that would fail at checkout
   const displayPromos = Array.isArray(promos) ? promos : [];
@@ -40,7 +46,7 @@ export const PromoCarousel = ({
   }, [currentIndex]);
 
   useEffect(() => {
-    if (displayPromos.length <= 1) return;
+    if (!autoPlay || displayPromos.length <= 1) return;
 
     const interval = setInterval(() => {
       let nextIndex = currentIndexRef.current + directionRef.current;
@@ -62,7 +68,7 @@ export const PromoCarousel = ({
     }, autoPlayInterval);
 
     return () => clearInterval(interval);
-  }, [displayPromos.length, autoPlayInterval, cardWidth]);
+  }, [displayPromos.length, autoPlayInterval, cardWidth, autoPlay]);
 
   const handleScroll = (event) => {
     const offsetX = event.nativeEvent.contentOffset.x;

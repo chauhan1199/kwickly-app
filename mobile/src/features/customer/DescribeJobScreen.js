@@ -24,7 +24,9 @@ import { useTheme } from '../../context/ThemeContext';
 import { getSafeTopInset } from '../../utils/safeInsets';
 import LinearGradient from 'react-native-linear-gradient';
 import { useAuth } from '../../context/AuthContext';
+import { useNotifications } from '../../context/NotificationContext';
 import { jobService } from '../../services/jobService';
+import { TIME_SLOTS, isSlotOver as slotOver } from '../../utils/jobTime';
 import { getCurrentCoordinates } from '../../utils/currentLocation';
 import {
   ChevronLeft,
@@ -94,6 +96,7 @@ const locationFromAddress = (addr) => {
 const DescribeJobScreen = ({ route, navigation }) => {
   const { theme, isDarkMode } = useTheme();
   const insets = useSafeAreaInsets();
+  const { unreadCount } = useNotifications();
 
   const {
     category    = { name: 'Service' },
@@ -112,6 +115,8 @@ const DescribeJobScreen = ({ route, navigation }) => {
   const [address,          setAddress]          = useState('');
   const [addressError,     setAddressError]     = useState('');
   const [location,         setLocation]         = useState(null);
+  const [addressEdited,    setAddressEdited]    = useState(false); // typed by hand after its pin was set
+  const [pinChecked,       setPinChecked]       = useState(false);
   const [preferredDate,    setPreferredDate]    = useState(new Date());
   const [showDatePicker,   setShowDatePicker]   = useState(false);
   const [timeSlot,         setTimeSlot]         = useState('urgent');
@@ -123,6 +128,13 @@ const DescribeJobScreen = ({ route, navigation }) => {
   const [showMediaSheet, setShowMediaSheet] = useState(false);
 
   const hasInitializedAddressRef = React.useRef(false);
+  const uploadedRef = React.useRef({}); // file uri -> url, for files that are already uploaded
+
+  // A new pin belongs to the address that is shown now
+  React.useEffect(() => {
+    setAddressEdited(false);
+    setPinChecked(false);
+  }, [location]);
 
   // ── Populate address from user profile on mount ──────────────────────────
   React.useEffect(() => {
@@ -430,7 +442,8 @@ const DescribeJobScreen = ({ route, navigation }) => {
   };
 
   // ── Submit ────────────────────────────────────────────────────────────
-  const handleSubmit = async () => {
+  // pinOk: the user said the pin still fits the edited address. skipFailed: post without files that did not upload.
+  const handleSubmit = async ({ pinOk = false, skipFailed = false } = {}) => {
     if (isSubmitting) return;
     setSubmitError('');
     if (!validateForm()) return;
@@ -465,6 +478,20 @@ const DescribeJobScreen = ({ route, navigation }) => {
       return;
     }
 
+    // Workers go to the pin, so a retyped address must not keep the pin of the old one unnoticed
+    if (addressEdited && !pinOk) {
+      Alert.alert(
+        'Is the map pin still right?',
+        'You changed the address by hand. The worker will come to the map pin you chose before.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Pick on map', onPress: handlePickMap },
+          { text: 'Pin is right', onPress: () => { setPinChecked(true); handleSubmit({ pinOk: true, skipFailed }); } },
+        ]
+      );
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       const categoryName = typeof category === 'string'
@@ -478,6 +505,7 @@ const DescribeJobScreen = ({ route, navigation }) => {
       const mediaUrls = [];
       if (Array.isArray(media) && media.length > 0) {
         const uploadPromises = media.map(async (m) => {
+          if (uploadedRef.current[m.uri]) return uploadedRef.current[m.uri];
           try {
             const formData = new FormData();
             const cleanUri = Platform.OS === 'android' ? m.uri : m.uri.replace('file://', '');
@@ -491,7 +519,9 @@ const DescribeJobScreen = ({ route, navigation }) => {
             });
 
             const uploadRes = await jobService.uploadMedia(formData);
-            return uploadRes?.data?.data?.url || uploadRes?.data?.url || null;
+            const url = uploadRes?.data?.data?.url || uploadRes?.data?.url || null;
+            if (url) uploadedRef.current[m.uri] = url; // a retry sends only what failed
+            return url;
           } catch (e) {
             console.warn('Failed to upload media item:', e?.message || e);
             return null;
@@ -500,6 +530,20 @@ const DescribeJobScreen = ({ route, navigation }) => {
 
         const uploadedResults = await Promise.all(uploadPromises);
         mediaUrls.push(...uploadedResults.filter(Boolean));
+
+        const failed = uploadedResults.length - mediaUrls.length;
+        if (failed > 0 && !skipFailed) {
+          Alert.alert(
+            'Photos not uploaded',
+            `${failed} of ${uploadedResults.length} files could not be uploaded. Check your internet and try again.`,
+            [
+              { text: 'Cancel', style: 'cancel' },
+              { text: 'Post without them', onPress: () => handleSubmit({ pinOk: true, skipFailed: true }) },
+              { text: 'Try again', onPress: () => handleSubmit({ pinOk: true }) },
+            ]
+          );
+          return;
+        }
       }
 
       const payload = {
@@ -538,19 +582,8 @@ const DescribeJobScreen = ({ route, navigation }) => {
     }
   };
 
-  const timeSlots = [
-    { id: 'urgent',    icon: 'bolt', label: 'Urgent / ASAP', sub: 'Within 1-2 hrs' },
-    { id: 'morning',   icon: 'sunrise', label: 'Morning',       sub: '8 AM – 12 PM', endHour: 12 },
-    { id: 'afternoon', icon: 'sun',  label: 'Afternoon',     sub: '12 PM – 4 PM', endHour: 16 },
-    { id: 'evening',   icon: 'moon', label: 'Evening',        sub: '4 PM – 8 PM',  endHour: 20 },
-  ];
-
-  // A slot that has already ended today can't be booked for today
-  const isSlotOver = (slot, date = preferredDate) => {
-    if (!slot.endHour) return false;
-    const now = new Date();
-    return date.toDateString() === now.toDateString() && now.getHours() >= slot.endHour;
-  };
+  const timeSlots = TIME_SLOTS;
+  const isSlotOver = (slot, date = preferredDate) => slotOver(slot, date);
 
   const getNext7Days = () => {
     return Array.from({ length: 7 }, (_, i) => {
@@ -591,7 +624,7 @@ const DescribeJobScreen = ({ route, navigation }) => {
             activeOpacity={0.8}
           >
             <Bell size={20} color="#fff" />
-            <View style={styles.badge} />
+            {unreadCount > 0 ? <View style={styles.badge} /> : null}
           </TouchableOpacity>
         </View>
       </LinearGradient>
@@ -788,7 +821,7 @@ const DescribeJobScreen = ({ route, navigation }) => {
             <TextInput
               style={[styles.addressInput, addressError ? styles.inputError : null]}
               translated value={address}
-              onChangeText={t => { setAddress(t); if (addressError) setAddressError(''); }}
+              onChangeText={t => { setAddress(t); setAddressEdited(true); setPinChecked(false); if (addressError) setAddressError(''); }}
               placeholder="Enter service address…"
               multiline
             />
@@ -871,7 +904,7 @@ const DescribeJobScreen = ({ route, navigation }) => {
         {/* ── Submit Button ── */}
         <TouchableOpacity
           activeOpacity={0.85}
-          onPress={handleSubmit}
+          onPress={() => handleSubmit({ pinOk: pinChecked })}
           disabled={isSubmitting || submitSuccess}
           style={{ marginBottom: 20, borderRadius: 14, overflow: 'hidden', opacity: isSubmitting ? 0.8 : 1 }}
         >
@@ -1031,10 +1064,10 @@ const DescribeJobScreen = ({ route, navigation }) => {
                     }}
                     activeOpacity={0.8}
                   >
-                    <Text style={[styles.dateCardDay, isSelected && { color: PURPLE }]}>
+                    <Text style={[styles.dateCardDay, isSelected && { color: '#fff' }]}>
                       {idx === 0 ? 'Today' : idx === 1 ? 'Tmrw' : date.toLocaleDateString('en-US', { weekday: 'short' })}
                     </Text>
-                    <Text style={[styles.dateCardNum, isSelected && { color: PURPLE }]}>
+                    <Text style={[styles.dateCardNum, isSelected && { color: '#fff' }]}>
                       {date.getDate()}
                     </Text>
                     <Text style={[styles.dateMon, isSelected && { color: 'rgba(255,255,255,0.8)' }]}>

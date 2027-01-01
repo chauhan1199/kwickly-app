@@ -65,7 +65,7 @@ const HomeScreen = ({ navigation }) => {
   const cardW = Math.floor((Math.min(windowWidth, 800) - 32 - (cardCols - 1) * 12) / cardCols);
   const { theme, isDarkMode } = useTheme();
   const { userToken, user } = useAuth();
-  const { liveTick } = useNotifications();
+  const { liveTick, unreadCount } = useNotifications();
   const [refreshing, setRefreshing] = useState(false);
   // True from mount until the first data fetch settles, so the screen never
   // renders an empty-content state while its data is still loading.
@@ -272,7 +272,9 @@ const HomeScreen = ({ navigation }) => {
             j.status === 'BROADCASTING' ? 20 :
             j.status === 'QUOTES_RECEIVED' ? 45 :
             j.status === 'ALLOCATED' ? 60 :
-            j.status === 'IN_PROGRESS' ? 80 : 50,
+            j.status === 'ARRIVING' ? 70 :
+            j.status === 'IN_PROGRESS' ? 80 :
+            j.status === 'COMPLETED' ? 90 : 50,
           isIP: ['IN_PROGRESS', 'ARRIVING', 'ALLOCATED'].includes(j.status),
           isCompleted: j.status === 'COMPLETED',
           hasQuotes: j.status === 'QUOTES_RECEIVED',
@@ -378,7 +380,7 @@ const HomeScreen = ({ navigation }) => {
               </TouchableOpacity>
               <TouchableOpacity style={styles.bellBtn} activeOpacity={0.8} onPress={() => navigation.navigate('Notifications')}>
                 <Bell size={22} color="#fff" />
-                <View style={styles.bellBadge} />
+                {unreadCount > 0 ? <View style={styles.bellBadge} /> : null}
               </TouchableOpacity>
             </View>
           </View>
@@ -425,7 +427,7 @@ const HomeScreen = ({ navigation }) => {
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 20 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={fetchData} tintColor={PURPLE} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchData(true)} tintColor={PURPLE} />}
       >
         {/* ═══════════════════════════════════════
             BODY
@@ -757,7 +759,7 @@ const HomeScreen = ({ navigation }) => {
                     </View>
                   </TouchableOpacity>
                 )) : (
-                  <Text style={{ color: theme.colors.textDim, padding: 20 }}>No approved shops found near you.</Text>
+                  <Text style={{ color: theme.colors.textDim, padding: 20 }}>{initialLoading ? 'Loading...' : 'No approved shops found near you.'}</Text>
                 )}
               </ScrollView>
 

@@ -87,6 +87,7 @@ const WorkCompletedScreen = ({ route, navigation }) => {
     : (workerPayout > 0 ? (workerPayout + platformFee + gst) : 0);
   const workerEarning = workerPayout;
   const jobAmount = totalAmount;
+  const paidAmount = Math.max(0, totalAmount - (Number(activeJob?.promoDiscount) || 0));
 
   const isPaidOrClosed = activeJob?.status === 'PAID' || activeJob?.status === 'CLOSED' || activeJob?.payment?.status === 'PAID';
   const isPendingVerification = activeJob?.payment?.status === 'PENDING_VERIFICATION';
@@ -169,10 +170,10 @@ const WorkCompletedScreen = ({ route, navigation }) => {
     try {
       const res = await api.post('/promotions/validate', {
         code: promoInput.trim(),
-        totalAmount: jobAmount
+        orderAmount: jobAmount
       });
       if (res.data?.status === 'success') {
-        const discount = Number(res.data.data.discountAmount) || 0;
+        const discount = Number(res.data.data.discount) || 0;
         setPromoCode(promoInput.trim().toUpperCase());
         setPromoDiscount(discount);
         showAlert({
@@ -477,7 +478,7 @@ const WorkCompletedScreen = ({ route, navigation }) => {
                       resizeMode="cover"
                     />
                     <View style={styles.zoomPill}>
-                      <Text style={styles.zoomText}>Photo #{index + 1}</Text>
+                      <Text style={styles.zoomText}>{item === activeJob?.workPhotos?.before ? 'Before' : item === activeJob?.workPhotos?.after ? 'After' : `Photo #${index + 1}`}</Text>
                     </View>
                   </TouchableOpacity>
                 );
@@ -610,7 +611,7 @@ const WorkCompletedScreen = ({ route, navigation }) => {
               <Text style={[styles.cardTitle, { color: '#10B981', marginLeft: 8 }]}>Payment Completed</Text>
             </View>
             <Text style={[styles.cardSub, { textAlign: 'center', marginBottom: 16 }]}>
-              ₹{totalAmount} has been paid and credited to {workerName}.
+              ₹{paidAmount} has been paid and credited to {workerName}.
             </Text>
             <TouchableOpacity 
               style={[styles.onlineBtnWrap, { width: '100%' }]}

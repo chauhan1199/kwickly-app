@@ -21,6 +21,7 @@ import {
   Copy, FileText, MessageCircle, ChevronRight, XCircle
 } from 'lucide-react-native';
 
+import { callNumber } from '../../utils/openLink';
 
 const STATUS_STEPS = [
   { key: 'NEW',            label: 'Order Placed',     icon: Package,    description: 'Your order has been received' },
@@ -32,7 +33,7 @@ const STATUS_STEPS = [
 
 const STATUS_MESSAGES = {
   NEW: 'Waiting for shop to confirm...',
-  CONFIRMED: 'Shop is confirming your order',
+  CONFIRMED: 'Shop accepted your order',
   PACKING: 'Your items are being prepared',
   OUT_FOR_DELIVERY: 'Your order is on the way!',
   DELIVERED: 'Order delivered! Thank you!',
@@ -208,7 +209,7 @@ const OrderTrackingScreen = ({ route, navigation }) => {
               <Text style={styles.staffRole}>Delivery Partner</Text>
             </View>
             {order.deliveryStaffPhone && (
-              <TouchableOpacity style={styles.callBtn}>
+              <TouchableOpacity style={styles.callBtn} onPress={() => callNumber(order.deliveryStaffPhone)} accessibilityRole="button" accessibilityLabel="Call">
                 <Phone size={18} color={theme.colors.primary} />
               </TouchableOpacity>
             )}
