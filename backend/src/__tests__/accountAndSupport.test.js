@@ -56,6 +56,66 @@ describe('worker sends the UPI reference', () => {
     });
 });
 
+describe('deleting an account erases the photo and saved addresses', () => {
+    const { v2: cloudinary } = require('cloudinary');
+    const photo = (name) => `https://res.cloudinary.com/demo/image/upload/v1700000000/kwickly/customers/${name}.webp`;
+    const address = { label: 'Home', street: 'B-204', city: 'Ahmedabad', location: { type: 'Point', coordinates: [72.5, 23] } };
+    let destroy;
+    beforeEach(() => { destroy = jest.spyOn(cloudinary.uploader, 'destroy').mockResolvedValue({ result: 'ok' }); });
+    afterEach(() => destroy.mockRestore());
+    const remove = (user, password = 'password123') => request(app).delete('/api/v1/auth/account').set(auth(user)).send({ password });
+    const give = (user, name) => Customer.findByIdAndUpdate(user._id, { profileImage: photo(name), addresses: [address], 'kyc.documents': [{ type: 'PAN', url: photo('pan') }] });
+    const settle = () => new Promise((r) => setTimeout(r, 150));
+
+    it.each(['CUSTOMER', 'WORKER', 'SHOP'])('%s: gone from the database and the image store; the rest stays', async (role) => {
+        const user = await createTestUser({ role, email: 'x@t.com', phone: '9600000021' });
+        await give(user, 'mine');
+        await give(worker, 'other');
+        const past = await job({ customerId: user._id, status: 'PAID', addressDetails: { fullAddress: 'B-204, Ahmedabad' } });
+        expect((await remove(user)).status).toBe(200);
+        await settle();
+        const after = await Customer.findById(user._id).lean();
+        expect(after.profileImage).toBeUndefined();
+        expect(after.addresses).toEqual([]);
+        expect(after).toMatchObject({ isDeleted: true, name: user.name, phone: user.phone });
+        expect(after.kyc.documents).toHaveLength(1);
+        expect((await Job.findById(past._id).lean()).addressDetails.fullAddress).toBe('B-204, Ahmedabad');
+        expect(destroy.mock.calls).toEqual([['kwickly/customers/mine', { invalidate: true }]]);
+        expect(await Customer.findById(worker._id).lean()).toMatchObject({ profileImage: photo('other'), addresses: [{ street: 'B-204' }] });
+    });
+
+    it('a refused deletion erases nothing', async () => {
+        await give(customer, 'mine');
+        expect((await remove(customer, 'wrong')).status).toBe(401);
+        await job({ status: 'IN_PROGRESS' });
+        expect((await remove(customer)).status).toBe(409);
+        await settle();
+        expect(destroy).not.toHaveBeenCalled();
+        expect(await Customer.findById(customer._id).lean()).toMatchObject({ profileImage: photo('mine'), addresses: [{ street: 'B-204' }] });
+    });
+
+    it('keeps a picture that someone else, or a job, still shows', async () => {
+        await give(customer, 'shared');
+        await give(worker, 'work');
+        await job({ status: 'PAID', workPhotos: { after: photo('work') } });
+        await createTestUser({ role: 'CUSTOMER', email: 'y@t.com', phone: '9600000022' }).then((u) => give(u, 'shared'));
+        expect((await remove(customer)).status).toBe(200);
+        expect((await remove(worker)).status).toBe(200);
+        await settle();
+        expect(destroy).not.toHaveBeenCalled();
+        expect((await Customer.findById(customer._id).lean()).profileImage).toBeUndefined();
+    });
+
+    it('the account is closed also when the image store does not answer, or there is no photo', async () => {
+        destroy.mockRejectedValue(new Error('down'));
+        await give(customer, 'mine');
+        expect((await remove(customer)).status).toBe(200);
+        expect((await remove(worker)).status).toBe(200);
+        await settle();
+        expect((await Customer.findById(customer._id).lean())).toMatchObject({ isDeleted: true, addresses: [] });
+    });
+});
+
 describe('deleting an account', () => {
     const remove = (user, password = 'password123') => request(app).delete('/api/v1/auth/account').set(auth(user)).send({ password });
 

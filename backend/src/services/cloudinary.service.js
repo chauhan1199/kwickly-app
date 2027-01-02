@@ -79,7 +79,7 @@ const uploadImage = async (fileBuffer, folderPath = 'kwickly/misc') => {
 const deleteImage = async (publicId) => {
     try {
         if (!publicId) return;
-        await cloudinary.uploader.destroy(publicId);
+        await cloudinary.uploader.destroy(publicId, { invalidate: true }); // also the copies its delivery network keeps
     } catch (error) {
         logger.error(`[Cloudinary Service] Delete failed for ${publicId}: ${error.message}`);
         // Do not throw, deletion failures shouldn't break the main flow usually
@@ -96,7 +96,7 @@ const isUsedElsewhere = async (publicId, ownerDocId) => {
         [require('../modules/shop/shop.model'), [{ logoUrl: url }, { bannerUrl: url }, ...kyc]],
         [require('../modules/product/product.model'), [{ imageUrl: url }]],
         [require('../modules/category/category.model'), [{ imageUrl: url }, { 'subcategories.imageUrl': url }]],
-        [require('../modules/job/job.model'), [{ media: url }, { 'completionDetails.media': url }]],
+        [require('../modules/job/job.model'), [{ media: url }, { 'completionDetails.media': url }, { 'workPhotos.before': url }, { 'workPhotos.after': url }]],
         [require('../modules/chat/message.model'), [{ mediaUrl: url }]],
         [require('../modules/settings/settings.model'), [{ 'branding.logoUrl': url }, { 'branding.iconUrl': url }]],
         [Banner, [{ imageUrl: url }]],

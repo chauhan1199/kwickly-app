@@ -240,6 +240,6 @@ describe('image clean-up', () => {
 
         await Customer.updateOne({ _id: customer._id }, { profileImage: link('kwickly/customers/mine') });
         await cleanupImage(link('kwickly/customers/mine'), customer._id);
-        expect(destroy).toHaveBeenCalledWith('kwickly/customers/mine');
+        expect(destroy).toHaveBeenCalledWith('kwickly/customers/mine', { invalidate: true });
     });
 });

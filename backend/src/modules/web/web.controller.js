@@ -86,8 +86,9 @@ ${problem ? `<p class="note" role="alert">${escape(problem)}</p>` : ''}
 <ul>
 <li>Your account is closed at once. You can no longer sign in with this number, and you get no more notifications.</li>
 <li>Bookings and orders that have not started are cancelled.</li>
-<li>We keep your name, mobile number, identity documents (workers and shops), and the records of past jobs, orders and payments. They are needed for accounts, legal duties and fraud checks.</li>
-<li>To have other details erased, such as your photo and saved addresses, write to <a href="mailto:${supportEmail(settings)}">${supportEmail(settings)}</a>.</li>
+<li>Your profile photo and saved addresses are erased for good.</li>
+<li>We keep your name, mobile number, shop details, identity documents (workers and shops), and the records of past jobs, orders and payments with the address they were for. They are needed for accounts, legal duties and fraud checks.</li>
+<li>To have other details erased, write to <a href="mailto:${supportEmail(settings)}">${supportEmail(settings)}</a>.</li>
 </ul>
 <footer><a href="/privacy-policy">Privacy Policy</a></footer>`);
 
