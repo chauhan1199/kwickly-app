@@ -3744,5 +3744,6 @@
 "Used by \"Call Us\" in the app. Leave it empty to hide the call button.":"ઍપના \"Call Us\" બટનમાં આ જ નંબર વપરાય છે. કૉલ બટન છુપાવવા માટે તેને ખાલી રાખો.",
 "Shown on the Help & Support page of the app.":"ઍપના Help & Support પેજ પર દેખાય છે.",
 "Please enter a valid phone number":"કૃપા કરીને સાચો ફોન નંબર નાખો",
-"Enter a valid phone number":"સાચો ફોન નંબર નાખો"
+"Enter a valid phone number":"સાચો ફોન નંબર નાખો",
+"The customer has not sent a UTR number for this order, so there is nothing to confirm yet.":"ગ્રાહકે આ ઓર્ડરનો UTR નંબર મોકલ્યો નથી, એટલે હમણાં પાકું કરવા માટે કંઈ નથી."
 }

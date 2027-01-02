@@ -56,6 +56,7 @@ const CustomerWalletScreen = ({ navigation }) => {
   const [waitingModalVisible, setWaitingModalVisible] = useState(false);
   const [waitingStep, setWaitingStep] = useState('CONFIRM_PAID');
   const [unfinishedTopup, setUnfinishedTopup] = useState(null);
+  const [waitingPurpose, setWaitingPurpose] = useState('wallet_topup');
   const [copiedUpi, setCopiedUpi] = useState(false);
   const [upiOrderData, setUpiOrderData] = useState(null);
   const [selectedUpiApp, setSelectedUpiApp] = useState('generic');
@@ -306,6 +307,7 @@ const CustomerWalletScreen = ({ navigation }) => {
       // - "✕ No, I Cancelled / Didn't Pay": Asks if the bank cut the money, then cancels the order
       // - "✓ Yes, I Completed Payment": Allows entering / pasting the fresh 12-digit UTR
       setWaitingStep('CONFIRM_PAID');
+      setWaitingPurpose('wallet_topup');
       setWaitingModalVisible(true);
     } catch (err) {
       console.warn('[UPI] App launch notice:', err?.message);
@@ -351,7 +353,7 @@ const CustomerWalletScreen = ({ navigation }) => {
       txnId: extraMeta?.txnId || undefined
     });
     const data = res?.data?.data;
-    return data;
+    return data?.status === 'PAID' ? { ...data, verified: true } : data;
   };
 
   const handlePaymentSuccess = async () => {
@@ -368,14 +370,15 @@ const CustomerWalletScreen = ({ navigation }) => {
   };
 
 
-  // Back to an earlier top-up: one left unfinished, or one marked cancelled that was paid after all
-  const resumeTopup = (orderId, amount, step) => {
+  // Back to an earlier payment: one left unfinished, or one marked cancelled that was paid after all
+  const resumeTopup = (orderId, amount, step, purpose = 'wallet_topup') => {
     setTxnModal(false);
+    setWaitingPurpose(purpose);
     setUpiOrderData({ razorpayOrderId: orderId, upiOrderId: orderId, amount });
     setWaitingStep(step);
     setWaitingModalVisible(true);
   };
-  const canStillClaim = (t) => t.type === 'TOPUP' && t.status === 'FAILED' && !t.razorpayPaymentId
+  const canStillClaim = (t) => ['TOPUP', 'ORDER_PAYMENT'].includes(t.type) && t.status === 'FAILED' && !t.razorpayPaymentId
     && String(t.refId || '').startsWith('upi_ord_') && Date.now() - new Date(t.createdAt).getTime() < 7 * 24 * 60 * 60 * 1000;
 
   const openTxn = (t) => { setSelectedTxn(t); setTxnModal(true); };
@@ -527,11 +530,11 @@ const CustomerWalletScreen = ({ navigation }) => {
 
         {unfinishedTopup ? (
           <View style={styles.unfinishedCard}>
-            <Text style={styles.unfinishedTitle}>₹{unfinishedTopup.amount} top-up is not finished</Text>
-            <Text style={styles.unfinishedText}>If money was cut from your bank, enter the UTR number to get it in your wallet.</Text>
+            <Text style={styles.unfinishedTitle}>{unfinishedTopup.forOrder ? `₹${unfinishedTopup.amount} order payment is not finished` : `₹${unfinishedTopup.amount} top-up is not finished`}</Text>
+            <Text style={styles.unfinishedText}>{unfinishedTopup.shopOrderOpen ? 'If money was cut from your bank, enter the UTR number to confirm your order.' : 'If money was cut from your bank, enter the UTR number to get it in your wallet.'}</Text>
             <TouchableOpacity
               style={styles.unfinishedBtn}
-              onPress={() => resumeTopup(unfinishedTopup.orderId, unfinishedTopup.amount, 'CONFIRM_PAID')}
+              onPress={() => resumeTopup(unfinishedTopup.orderId, unfinishedTopup.amount, 'CONFIRM_PAID', unfinishedTopup.shopOrderOpen ? 'shop_order' : 'wallet_topup')}
               activeOpacity={0.85}
             >
               <Text style={styles.unfinishedBtnText}>Check this payment</Text>
@@ -856,7 +859,7 @@ const CustomerWalletScreen = ({ navigation }) => {
           orderId={upiOrderData?.razorpayOrderId}
           payeeName={upiOrderData?.payeeName}
           upiVpa={upiOrderData?.upiVpa}
-          purpose="wallet_topup"
+          purpose={waitingPurpose}
           onSubmitManualUtr={handleManualUtrVerification}
         />
       )}

@@ -120,6 +120,68 @@ describe('Direct-UPI payment fixes', () => {
         });
     });
 
+    describe('a shop order paid by UPI whose UTR comes after the order was closed', () => {
+        const ShopOrder = require('../modules/shoporder/shoporder.model');
+        const { sweepGhostOrders } = require('../workers/cronEngine');
+        const Notification = require('../modules/notification/notification.model');
+        const UTR = '700212345678';
+        let order;
+        const verify = () => request(app).post('/api/v1/payments/verify').set('Authorization', `Bearer ${customerToken}`).send({ razorpayOrderId: 'upi_ord_so', orderId: String(order._id), utrNumber: UTR, purpose: 'shop_order', amount: 212 });
+
+        beforeEach(async () => {
+            const shop = await Shop.findOne({ ownerId: shopOwner._id });
+            order = await ShopOrder.create({ customerId: customer._id, shopId: shop._id, orderNumber: 'KW1', items: [], total: 212, subtotal: 200, deliveryAddress: '1 Road', payment: { method: 'UPI', status: 'PENDING', amount: 212 } });
+            await Payment.create({ userId: customer._id, orderId: order._id, amount: 212, status: 'CREATED', razorpayOrderId: 'upi_ord_so', metadata: { notes: { purpose: 'shop_order' } } });
+            await ShopOrder.collection.updateOne({ _id: order._id }, { $set: { createdAt: new Date(Date.now() - 31 * 60 * 1000) } });
+            await sweepGhostOrders();
+            expect((await ShopOrder.findById(order._id)).status).toBe('CANCELLED');
+        });
+
+        it('tells the customer where to enter the UTR', async () => {
+            await new Promise((r) => setTimeout(r, 200));
+            expect(await Notification.countDocuments({ userId: customer._id, title: 'Order Payment Not Received' })).toBe(1);
+            const wallet = (await request(app).get('/api/v1/wallet/balance').set('Authorization', `Bearer ${customerToken}`)).body.data;
+            expect(wallet.unfinishedTopup).toMatchObject({ orderId: 'upi_ord_so', forOrder: true, shopOrderOpen: false });
+        });
+
+        it('waits for the bank, then credits the wallet once', async () => {
+            expect((await verify()).body.data.status).toBe('PENDING_VERIFICATION');
+            expect(await balanceOf(customer._id)).toBe(100);
+            await handleWalletTopupWebhook({ amount: 212, utr: UTR }, UTR);
+            await handleWalletTopupWebhook({ amount: 212, utr: UTR }, UTR);
+            expect(await balanceOf(customer._id)).toBe(312);
+        });
+
+        it('credits at once when the bank SMS is already here, and never twice', async () => {
+            await BankCredit.create({ utr: UTR, amount: 212, source: 'BANK_SMS' });
+            expect((await verify()).body.data.status).toBe('COMPLETED');
+            await verify();
+            expect(await balanceOf(customer._id)).toBe(312);
+        });
+    });
+
+    describe('a top-up window opened by a worker or shop', () => {
+        const post = (path, body, token) => request(app).post(`/api/v1/${path}`).set('Authorization', `Bearer ${token}`).send(body);
+
+        it('leaves no pending entry behind once its UTR is credited, and cannot be approved without a UTR', async () => {
+            const { AdminWallet } = require('../modules/adminWallet/adminWallet.model');
+            await AdminWallet.create({ upiId: 'kwickly@upi' });
+            const { txnId } = (await post('wallet/topup', { amount: 200 }, shopToken)).body.data;
+            expect((await post(`wallet/pending-topups/${txnId}/approve`, {}, adminToken)).status).toBe(400);
+            await BankCredit.create({ utr: '700298761234', amount: 200, source: 'BANK_SMS' });
+            await post('wallet/topup', { amount: 200, utrNumber: '700298761234', pendingTxnId: txnId }, shopToken);
+            expect(await WalletTxn.countDocuments({ userId: shopOwner._id, status: 'PENDING' })).toBe(0);
+            expect((await Shop.findOne({ ownerId: shopOwner._id })).wallet.balance).toBe(700);
+        });
+
+        it('"I did not pay" closes it', async () => {
+            const txn = await WalletTxn.create({ userId: shopOwner._id, type: 'TOPUP', amount: 200, balance: 0, status: 'PENDING' });
+            expect((await post('payments/cancel', { razorpayOrderId: String(txn._id) }, customerToken)).status).toBe(404);
+            expect((await post('payments/cancel', { razorpayOrderId: String(txn._id) }, shopToken)).status).toBe(200);
+            expect((await WalletTxn.findById(txn._id)).status).toBe('FAILED');
+        });
+    });
+
     it('a worker or shop top-up matched to a bank SMS is booked in the admin wallet too', async () => {
         const { AdminWallet, AdminWalletTxn } = require('../modules/adminWallet/adminWallet.model');
         const before = (await AdminWallet.findOne().lean())?.balance || 0;

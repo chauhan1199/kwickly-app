@@ -10,7 +10,7 @@ public class ForwardJobService extends JobService {
         String message = params.getExtras().getString("message");
         if (message == null) return false;
         new Thread(() -> {
-            int code = Forwarder.post(message);
+            int code = Forwarder.post(this, message);
             boolean retry = code == -1 || code >= 500;
             if (code >= 200 && code < 300) {
                 Forwarder.record(this, "Sent OK: " + Forwarder.preview(message));

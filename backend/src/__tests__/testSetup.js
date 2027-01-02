@@ -60,7 +60,9 @@ const setup = async () => {
     const mongoUri = mongoServer.getUri();
     await mongoose.connect(mongoUri, {
         serverSelectionTimeoutMS: 30000,
-        connectTimeoutMS: 30000
+        connectTimeoutMS: 30000,
+        // The MongoDB driver loads "os" with import(), which Jest cannot run
+        runtimeAdapters: { os: require('os') }
     });
 };
 

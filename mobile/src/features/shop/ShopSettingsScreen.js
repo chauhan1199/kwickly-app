@@ -487,6 +487,12 @@ const ShopSettingsScreen = ({ navigation }) => {
       if (!newPayout.name.trim() || !newPayout.accountNumber.trim() || !newPayout.ifscCode.trim()) {
         return Alert.alert('Error', 'Please fill in all bank details');
       }
+      if (!/^\d{9,18}$/.test(newPayout.accountNumber.trim())) {
+        return Alert.alert('Invalid Account', 'Account number must be 9 to 18 digits.');
+      }
+      if (!/^[A-Z]{4}0[A-Z0-9]{6}$/i.test(newPayout.ifscCode.trim())) {
+        return Alert.alert('Invalid IFSC', 'Please enter a valid 11-digit IFSC code (e.g. SBIN0001234).');
+      }
     } else {
       if (!newPayout.upiId.trim() || !newPayout.upiId.includes('@')) {
         return Alert.alert('Error', 'Please enter a valid UPI ID (e.g. name@bank)');

@@ -56,6 +56,15 @@ export default function ShopNotificationsScreen({ navigation }) {
     }
   };
 
+  const openNotification = (item, isUnread) => {
+    if (isUnread) markAsRead(item._id);
+    if (item.entityType === 'ORDER' && item.entityId) {
+      navigation.navigate('Orders', { screen: 'ShopOrderDetails', params: { orderId: item.entityId }, initial: false });
+    } else if (item.entityType === 'WALLET' || item.entityType === 'PAYOUT') {
+      navigation.navigate('Wallet', { screen: 'ShopWallet' });
+    }
+  };
+
   const markAllAsRead = async () => {
     try {
       await shopService.markAllNotificationsRead();
@@ -74,7 +83,7 @@ export default function ShopNotificationsScreen({ navigation }) {
     return (
       <TouchableOpacity 
         style={[styles.notifCard, isUnread && styles.notifCardUnread]} 
-        onPress={() => isUnread && markAsRead(item._id)}
+        onPress={() => openNotification(item, isUnread)}
       >
         <View style={styles.iconBox}>
           {item.type === 'BROADCAST' ? <Bell size={20} color={theme.colors.primary} /> : <CircleAlert size={20} color={theme.colors.primary} />}

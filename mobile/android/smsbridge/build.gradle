@@ -1,6 +1,7 @@
 // Kwickly SMS Bridge: runs on the phone that receives the payee bank's SMS and
 // forwards bank CREDIT messages to the backend so UPI payments confirm without an admin.
-// Build: gradlew :smsbridge:assembleDebug -PsmsBridgeSecret=<UPI_PROVIDER_WEBHOOK_SECRET>
+// Build: gradlew :smsbridge:assembleDebug (or GitHub > Actions > SMS Bridge build), then type the server's
+// UPI_PROVIDER_WEBHOOK_SECRET into the app. Never pass -PsmsBridgeSecret for an APK that others can download.
 apply plugin: "com.android.application"
 
 def bridgeSecret = (project.findProperty("smsBridgeSecret") ?: "").toString()

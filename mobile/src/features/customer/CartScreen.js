@@ -494,6 +494,13 @@ const CartScreen = ({ route, navigation }) => {
   // Closing the waiting sheet (or its auto-close after success) never cancels anything.
   const handleCloseWaiting = () => {
     setShowWaitingModal(false);
+    if (upiOrderData?.orderId && !finalizedOrderRef.current) {
+      showAlert({
+        type: 'info',
+        title: 'Payment not confirmed yet',
+        message: 'If you already paid, open Wallet and tap "Check this payment" to enter the UTR number.'
+      });
+    }
   };
 
   // Shows the result for the current order exactly once. isPaid is true only when
@@ -543,6 +550,21 @@ const CartScreen = ({ route, navigation }) => {
       const data = verifyRes?.data?.data || {};
       if (verifyRes?.data?.status !== 'success') {
         return verifyRes?.data || verifyRes;
+      }
+      if (!data.orderId) {
+        // The order was closed while the customer was paying: the server sends the money to the wallet
+        setShowUpiModal(false);
+        setShowWaitingModal(false);
+        setPendingOrderData(null);
+        if (fetchUser) { try { await fetchUser(); } catch (e) {} }
+        showAlert({
+          type: 'warning',
+          title: 'Order closed',
+          message: data.status === 'COMPLETED'
+            ? 'This order was closed before your payment came in. The money is in your wallet, so you can order again.'
+            : 'This order was closed before your payment came in. The money goes to your wallet once the bank confirms it.'
+        });
+        return { handled: true, verified: false, data };
       }
       lastUtrRef.current = cleanUtr;
       // PAID only when the server matched a bank credit; PENDING_VERIFICATION means

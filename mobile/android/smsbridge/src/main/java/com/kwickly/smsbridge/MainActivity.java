@@ -5,8 +5,10 @@ import android.app.Activity;
 import android.content.pm.PackageManager;
 import android.graphics.Typeface;
 import android.os.Bundle;
+import android.text.InputType;
 import android.view.Gravity;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -41,6 +43,23 @@ public class MainActivity extends Activity {
         status.setTextSize(16);
         status.setPadding(0, 0, 0, pad / 2);
         root.addView(status);
+
+        EditText secret = new EditText(this);
+        secret.setHint("Webhook secret (from Render)");
+        secret.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        root.addView(secret);
+
+        Button save = new Button(this);
+        save.setText("Save secret");
+        save.setOnClickListener(v -> {
+            String typed = secret.getText().toString().trim();
+            if (typed.isEmpty()) return;
+            getSharedPreferences(Forwarder.PREFS, MODE_PRIVATE).edit().putString("secret", typed).apply();
+            secret.setText("");
+            Forwarder.record(this, "Secret saved");
+            refresh();
+        });
+        root.addView(save);
 
         Button allow = new Button(this);
         allow.setText("Allow SMS access");
@@ -80,7 +99,7 @@ public class MainActivity extends Activity {
         status.setText("Testing... (the server may take up to a minute to wake up)");
         new Thread(() -> {
             // Not a credit SMS: the server checks the secret, then ignores it. Nothing is paid or changed.
-            int code = Forwarder.post("Kwickly SMS Bridge connection test");
+            int code = Forwarder.post(this, "Kwickly SMS Bridge connection test");
             String result;
             if (code >= 200 && code < 300) result = "Test OK: server accepted the secret";
             else if (code == 401) result = "Test FAILED: server rejected the secret";
@@ -93,9 +112,9 @@ public class MainActivity extends Activity {
 
     private void refresh() {
         boolean granted = checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED;
-        boolean hasSecret = !BuildConfig.WEBHOOK_SECRET.isEmpty();
+        boolean hasSecret = !Forwarder.secret(this).isEmpty();
         String state;
-        if (!hasSecret) state = "NOT READY: this build has no webhook secret";
+        if (!hasSecret) state = "NOT READY: type the webhook secret and tap \"Save secret\"";
         else if (!granted) state = "NOT READY: tap \"Allow SMS access\"";
         else state = "ACTIVE: bank credit SMS will be forwarded";
         status.setText(state);

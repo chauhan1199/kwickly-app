@@ -49,7 +49,7 @@ const addSubcategorySchema = Joi.object({
 });
 
 const updateSubcategorySchema = Joi.object({
-    name: Joi.string().min(2).max(100).required(),
+    name: Joi.string().min(2).max(100).optional(), // the on/off switch sends only "active"
     minPrice: Joi.number().min(0).optional(),
     platformFee: Joi.number().min(0).optional(),
     suggestedMax: Joi.number().min(0).allow(null).optional(),

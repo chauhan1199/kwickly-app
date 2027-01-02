@@ -11,7 +11,8 @@ const topupSchema = Joi.object({
     razorpayPaymentId: Joi.string().allow(null, '').optional(),
     razorpaySignature: Joi.string().allow(null, '').optional(),
     utrNumber: Joi.string().allow(null, '').optional(),
-    upiTransactionId: Joi.string().allow(null, '').optional()
+    upiTransactionId: Joi.string().allow(null, '').optional(),
+    pendingTxnId: Joi.string().hex().length(24).allow(null, '').optional() // the intent-mode record this UTR pays
 });
 
 const withdrawSchema = Joi.object({

@@ -1,0 +1,46 @@
+# Builds the Kwickly SMS Bridge APK for the phone that receives the bank's SMS. The APK holds no secret:
+# anyone can download files built in a public repository, so the secret is typed into the app instead.
+name: SMS Bridge build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/smsbridge.yml', 'mobile/android/smsbridge/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smsbridge-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: APK for the payee's phone
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: mobile
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci --no-audit --no-fund
+      - run: chmod +x gradlew && ./gradlew :smsbridge:assembleDebug --no-daemon --console=plain
+        working-directory: mobile/android
+      - run: cp android/smsbridge/build/outputs/apk/debug/smsbridge-debug.apk Kwickly-SMS-Bridge.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Kwickly-SMS-Bridge
+          path: mobile/Kwickly-SMS-Bridge.apk
+          if-no-files-found: error

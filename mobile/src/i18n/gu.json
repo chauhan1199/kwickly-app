@@ -4395,5 +4395,18 @@
 "If money was cut from your bank, enter the UTR number to get it in your wallet.":"જો બેંકમાંથી પૈસા કપાયા હોય, તો UTR નંબર નાખો. પૈસા તમારા વૉલેટમાં આવી જશે.",
 "Check this payment":"આ પેમેન્ટ ચેક કરો",
 "I paid this, enter UTR":"મેં પેમેન્ટ કર્યું છે, UTR નાખો",
-"This payment is more than 7 days old. Please contact support with your UTR number.":"આ પેમેન્ટ 7 દિવસથી વધુ જૂનું છે. કૃપા કરીને તમારા UTR નંબર સાથે સપોર્ટનો સંપર્ક કરો."
+"This payment is more than 7 days old. Please contact support with your UTR number.":"આ પેમેન્ટ 7 દિવસથી વધુ જૂનું છે. કૃપા કરીને તમારા UTR નંબર સાથે સપોર્ટનો સંપર્ક કરો.",
+"₹{0} order payment is not finished":"₹{0} નું ઓર્ડર પેમેન્ટ પૂરું થયું નથી",
+"If money was cut from your bank, enter the UTR number to confirm your order.":"જો બેંકમાંથી પૈસા કપાયા હોય, તો ઓર્ડર પાકો કરવા UTR નંબર નાખો.",
+"Order closed":"ઓર્ડર બંધ થઈ ગયો",
+"This order was closed before your payment came in. The money is in your wallet, so you can order again.":"પેમેન્ટ આવે તે પહેલાં આ ઓર્ડર બંધ થઈ ગયો. પૈસા તમારા વૉલેટમાં છે, તમે ફરીથી ઓર્ડર કરી શકો છો.",
+"This order was closed before your payment came in. The money goes to your wallet once the bank confirms it.":"પેમેન્ટ આવે તે પહેલાં આ ઓર્ડર બંધ થઈ ગયો. બેંકની પુષ્ટિ થતાં જ પૈસા તમારા વૉલેટમાં આવી જશે.",
+"Payment not confirmed yet":"પેમેન્ટની પુષ્ટિ હજી થઈ નથી",
+"If you already paid, open Wallet and tap \"Check this payment\" to enter the UTR number.":"જો તમે પેમેન્ટ કરી દીધું હોય, તો વૉલેટ ખોલો અને \"આ પેમેન્ટ ચેક કરો\" દબાવીને UTR નંબર નાખો.",
+"Shop could not confirm your order #{0} in time. Nothing was charged.":"દુકાન તમારો ઓર્ડર #{0} સમયસર પાકો કરી શકી નહીં. કોઈ પૈસા કપાયા નથી.",
+"Order Payment Not Received":"ઓર્ડરનું પેમેન્ટ મળ્યું નથી",
+"Order #{0} was closed because its payment was not confirmed. If money was cut from your bank, open Wallet and enter the UTR number.":"ઓર્ડર #{0} બંધ થઈ ગયો કારણ કે પેમેન્ટની પુષ્ટિ થઈ નહીં. જો બેંકમાંથી પૈસા કપાયા હોય, તો વૉલેટ ખોલીને UTR નંબર નાખો.",
+"Please enter a valid 11-digit IFSC code (e.g. SBIN0001234).":"સાચો 11 અક્ષરનો IFSC કોડ નાખો (જેમ કે SBIN0001234).",
+"+ Upload New KYC Document":"+ નવું KYC ડોક્યુમેન્ટ અપલોડ કરો",
+"\"{0}\" removed from \"{1}\"":"\"{0}\" ને \"{1}\" માંથી હટાવ્યું"
 }

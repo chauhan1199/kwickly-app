@@ -423,6 +423,27 @@ const sweepGhostOrders = async () => {
                     entityId: order._id,
                     targetRole: 'CUSTOMER'
                 });
+            } else if (order.payment?.method !== 'UPI') {
+                notifyUser({
+                    userId: order.customerId,
+                    title: 'Order Cancelled',
+                    message: `Shop could not confirm your order #${order.orderNumber || String(order._id).slice(-6)} in time. Nothing was charged.`,
+                    action: 'ORDER_CANCELLED',
+                    entityType: 'ORDER',
+                    entityId: order._id,
+                    targetRole: 'CUSTOMER'
+                });
+            } else if (await require('../modules/payment/payment.model').exists({ orderId: order._id, status: 'CREATED' })) {
+                // Left the UPI app without an answer: they may have paid
+                notifyUser({
+                    userId: order.customerId,
+                    title: 'Order Payment Not Received',
+                    message: `Order #${order.orderNumber || String(order._id).slice(-6)} was closed because its payment was not confirmed. If money was cut from your bank, open Wallet and enter the UTR number.`,
+                    action: 'ORDER_CANCELLED',
+                    entityType: 'ORDER',
+                    entityId: order._id,
+                    targetRole: 'CUSTOMER'
+                });
             }
             await order.save({ session });
 

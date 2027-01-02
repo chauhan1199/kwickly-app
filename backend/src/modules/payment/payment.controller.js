@@ -293,6 +293,7 @@ exports.verifyPayment = catchAsync(async (req, res) => {
         }
 
         // If linked to an order, update the order to PENDING_VERIFICATION
+        let orderClosed = false;
         const targetOrderId = (payment?.orderId || validOrderId) ? String(payment?.orderId || validOrderId) : null;
         if (targetOrderId && mongoose.Types.ObjectId.isValid(targetOrderId)) {
             const order = await ShopOrder.findById(targetOrderId).session(session);
@@ -307,11 +308,18 @@ exports.verifyPayment = catchAsync(async (req, res) => {
                     if (session) session.endSession();
                     return errorResponse(res, 'Order has already been paid', StatusCodes.CONFLICT);
                 }
-                if (order.status === 'CANCELLED') {
+                // Closed before its UTR came in: the money goes to the wallet, by the same checks as a top-up
+                orderClosed = order.status === 'CANCELLED';
+                if (orderClosed && (order.payment?.status !== 'PENDING' || order.payment?.utrNumber)) {
                     if (useTransaction) await session.abortTransaction();
                     if (session) session.endSession();
                     return errorResponse(res, 'Cannot verify payment for a cancelled order', StatusCodes.BAD_REQUEST);
                 }
+            }
+            if (orderClosed) {
+                payment.metadata = { ...payment.metadata, notes: { ...payment.metadata?.notes, purpose: 'wallet_topup' } };
+                await payment.save(sessOpts);
+            } else if (order) {
                 const wasPending = order.payment?.status === 'PENDING';
                 const orderAmountDue = Number(order.total || order.totalAmount || payment.amount || req.body.amount || 0);
 
@@ -1053,6 +1061,13 @@ exports.cancelPayment = catchAsync(async (req, res) => {
     });
 
     if (!payment) {
+        // Workers and shops pay against a PENDING wallet entry instead of a Payment
+        const closed = mongoose.isValidObjectId(orderRef) && await WalletTxn.findOneAndUpdate(
+            { _id: orderRef, userId: req.user._id, type: 'TOPUP', status: 'PENDING', razorpayPaymentId: { $exists: false } },
+            { $set: { status: 'FAILED', description: `Wallet Top-up Cancelled (${reason || 'Not Paid'})` } },
+            { returnDocument: 'after' }
+        );
+        if (closed) return successResponse(res, { orderId: orderRef, status: 'CANCELLED' }, 'Payment cancelled successfully');
         return errorResponse(res, 'Payment record not found', StatusCodes.NOT_FOUND);
     }
 

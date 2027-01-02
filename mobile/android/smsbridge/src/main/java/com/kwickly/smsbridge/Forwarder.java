@@ -58,13 +58,19 @@ final class Forwarder {
         record(context, "Queued: " + preview(body));
     }
 
-    /** Posts one message. Returns the HTTP status, or -1 when the server could not be reached. */
-    static int post(String message) {
-        // The free Render server can take about a minute to wake up.
-        return post(message, 90_000);
+    /** The webhook secret typed in on this phone, else the one the APK was built with. */
+    static String secret(Context context) {
+        String typed = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("secret", "");
+        return typed.isEmpty() ? BuildConfig.WEBHOOK_SECRET : typed;
     }
 
-    static int post(String message, int timeoutMs) {
+    /** Posts one message. Returns the HTTP status, or -1 when the server could not be reached. */
+    static int post(Context context, String message) {
+        // The free Render server can take about a minute to wake up.
+        return post(context, message, 90_000);
+    }
+
+    static int post(Context context, String message, int timeoutMs) {
         HttpURLConnection conn = null;
         try {
             JSONObject json = new JSONObject();
@@ -73,7 +79,7 @@ final class Forwarder {
             byte[] bytes = json.toString().getBytes(StandardCharsets.UTF_8);
 
             Mac mac = Mac.getInstance("HmacSHA256");
-            mac.init(new SecretKeySpec(BuildConfig.WEBHOOK_SECRET.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            mac.init(new SecretKeySpec(secret(context).getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
             byte[] digest = mac.doFinal(bytes);
             StringBuilder hexSig = new StringBuilder(digest.length * 2);
             for (byte b : digest) {

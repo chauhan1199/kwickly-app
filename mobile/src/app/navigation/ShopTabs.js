@@ -68,6 +68,8 @@ const SettingsStack = () => (
     <Stack.Screen name="ShopDeliveryConfig"  component={ShopDeliveryConfigScreen} />
     <Stack.Screen name="ShopNotifications"   component={ShopNotificationsScreen} />
     <Stack.Screen name="HelpSupport"         component={HelpSupportScreen} />
+    {/* The bell on the shared Help screen opens "Notifications" */}
+    <Stack.Screen name="Notifications"       component={ShopNotificationsScreen} />
   </Stack.Navigator>
 );
 

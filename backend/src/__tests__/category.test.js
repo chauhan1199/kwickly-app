@@ -580,4 +580,19 @@ describe('Category Management — Complete E2E', () => {
             expect(newCat.subcategories.map(s => s.name).sort()).toEqual(['Wedding Photography', 'Birthday Decoration', 'DJ Service'].sort());
         });
     });
+
+    describe('Subcategory switch', () => {
+        it('turns a subcategory off and on without sending its name', async () => {
+            const made = await request(app).post('/api/v1/admin/categories').set('Authorization', `Bearer ${adminToken}`)
+                .send({ name: 'Switch Test', subcategories: [{ name: 'Fan Repair' }] });
+            const sub = made.body.data.subcategories[0];
+            for (const active of [false, true]) {
+                const res = await request(app).patch(`/api/v1/admin/categories/${made.body.data._id}/subcategories/${sub._id}`)
+                    .set('Authorization', `Bearer ${adminToken}`).send({ active });
+                expect(res.status).toBe(200);
+                const saved = (await Category.findById(made.body.data._id)).subcategories.id(sub._id);
+                expect([saved.name, saved.active]).toEqual(['Fan Repair', active]);
+            }
+        });
+    });
 });

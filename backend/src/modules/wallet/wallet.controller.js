@@ -116,19 +116,23 @@ exports.getWallet = catchAsync(async (req, res) => {
         } }
     ]);
 
-    // A top-up the customer left without saying whether they paid (app closed, window dismissed)
+    // A UPI payment the customer left without saying whether they paid (app closed, window dismissed)
     const Payment = require('../payment/payment.model');
     const open = await Payment.findOne({
         userId: req.user._id,
         createdAt: { $gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
-        'metadata.notes.purpose': 'wallet_topup'
-    }).sort('-createdAt').select('razorpayOrderId amount status createdAt').lean();
+        'metadata.notes.purpose': { $in: ['wallet_topup', 'shop_order'] }
+    }).sort('-createdAt').select('razorpayOrderId orderId amount status createdAt').lean();
+
+    const shopOrderOpen = open?.status === 'CREATED' && open.orderId
+        ? Boolean(await require('../shoporder/shoporder.model').exists({ _id: open.orderId, status: { $ne: 'CANCELLED' } }))
+        : false;
 
     return successResponse(res, {
         balance,
         transactions,
         unfinishedTopup: open?.status === 'CREATED'
-            ? { orderId: open.razorpayOrderId, amount: open.amount, createdAt: open.createdAt }
+            ? { orderId: open.razorpayOrderId, forOrder: Boolean(open.orderId), shopOrderOpen, amount: open.amount, createdAt: open.createdAt }
             : null,
         summary: {
             totalCredits: Math.round((agg?.totalCredits || 0) * 100) / 100,
@@ -786,14 +790,16 @@ exports.approvePendingTopup = catchAsync(async (req, res) => {
     const { id } = req.params;
     if (!mongoose.isValidObjectId(id)) return errorResponse(res, 'Transaction not found', StatusCodes.NOT_FOUND);
 
+    // Without a UTR there is no payment to check: it is only an opened payment window
     const txn = await WalletTxn.findOneAndUpdate(
-        { _id: id, type: 'TOPUP', status: 'PENDING' },
+        { _id: id, type: 'TOPUP', status: 'PENDING', razorpayPaymentId: { $exists: true } },
         { $set: { status: 'COMPLETED', verifiedAt: new Date(), description: 'Verified by admin (manual approval)' } },
         { returnDocument: 'after' }
     );
     if (!txn) {
         const existing = await WalletTxn.findById(id).select('status').lean();
         if (!existing) return errorResponse(res, 'Transaction not found', StatusCodes.NOT_FOUND);
+        if (existing.status === 'PENDING') return errorResponse(res, 'This top-up has no UTR yet, so it cannot be approved', StatusCodes.BAD_REQUEST);
         return errorResponse(res, `Transaction is already ${existing.status}`, StatusCodes.BAD_REQUEST);
     }
 

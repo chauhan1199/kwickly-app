@@ -1265,7 +1265,7 @@ textarea.form-control { height: auto; padding: 10px 12px; resize: vertical; min-
 /* --- Buttons (extended for new modules) --- */
 .btn-primary   { display: inline-flex; align-items: center; gap: 6px; padding: 0 20px; height: 38px; border-radius: var(--radius-md); font-family: var(--font); font-size: 13px; font-weight: 700; cursor: pointer; border: none; transition: all 0.15s; white-space: nowrap; background: var(--primary); color: var(--sidebar-bg); }
 .btn-primary:hover   { filter: brightness(1.1); }
-.btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn:disabled, .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
 .btn-secondary { display: inline-flex; align-items: center; gap: 6px; padding: 0 20px; height: 38px; border-radius: var(--radius-md); font-family: var(--font); font-size: 13px; font-weight: 700; cursor: pointer; border: 1.5px solid var(--border); background: var(--bg); color: var(--dark); transition: all 0.15s; white-space: nowrap; }
 .btn-secondary:hover { border-color: var(--border-dark); }
 .btn-danger    { display: inline-flex; align-items: center; gap: 6px; padding: 0 20px; height: 38px; border-radius: var(--radius-md); font-family: var(--font); font-size: 13px; font-weight: 700; cursor: pointer; border: none; background: var(--danger); color: white; transition: all 0.15s; white-space: nowrap; }

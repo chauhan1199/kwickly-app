@@ -44,7 +44,7 @@ public class SmsReceiver extends BroadcastReceiver {
         new Thread(() -> {
             try {
                 for (String text : credits) {
-                    int code = Forwarder.post(text, 8_000);
+                    int code = Forwarder.post(context, text, 8_000);
                     if (code >= 200 && code < 300) Forwarder.record(context, "Sent OK: " + Forwarder.preview(text));
                     else if (code == 401) Forwarder.record(context, "REJECTED (wrong secret): " + Forwarder.preview(text));
                     else Forwarder.enqueue(context, text);

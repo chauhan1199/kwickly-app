@@ -89,6 +89,26 @@ it('a cancelled top-up takes its UTR and sends it for that same payment', async 
   expect(sent(/verify/)[0].body).toMatchObject({ razorpayOrderId: 'upi_ord_9', utrNumber: UTR, amount: 100 });
 });
 
+it('an unfinished shop order payment sends its UTR for that order', async () => {
+  wallet.unfinishedTopup = { orderId: 'upi_ord_5', amount: 212, forOrder: 'o1', shopOrderOpen: true };
+  await open();
+  expect(shows('₹212 order payment is not finished')).toBe(true);
+  await press('Check this payment');
+  await press('Yes, I Completed Payment');
+  const input = tree.root.findAll((n) => n.props.placeholder?.includes('661513309006') && n.props.onChangeText).pop();
+  await ReactTestRenderer.act(async () => { input.props.onChangeText('700212345679'); });
+  await settle(800);
+  expect(sent(/verify/)[0].body).toMatchObject({ razorpayOrderId: 'upi_ord_5', utrNumber: '700212345679' });
+  expect(sent(/cancel/)).toHaveLength(0);
+});
+
+it('a shop order payment whose order was closed can still be claimed for the wallet', async () => {
+  wallet.transactions = [{ _id: 't1', type: 'ORDER_PAYMENT', status: 'FAILED', amount: 212, refId: 'upi_ord_6', description: 'Order payment', createdAt: new Date().toISOString() }];
+  await open();
+  await press('Order payment');
+  expect(shows('I paid this, enter UTR')).toBe(true);
+});
+
 it('a top-up the admin rejected, or a very old one, offers no claim button', async () => {
   const row = { type: 'TOPUP', status: 'FAILED', amount: 100, refId: 'upi_ord_9', createdAt: new Date().toISOString() };
   wallet.transactions = [{ ...row, _id: 't1', description: 'Rejected one', razorpayPaymentId: UTR }, { ...row, _id: 't2', description: 'Old one', createdAt: '2026-01-01' }];

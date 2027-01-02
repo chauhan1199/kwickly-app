@@ -387,13 +387,15 @@ export default function Orders() {
                   <ShieldAlert size={16} /> Direct UPI Payment Verification Required
                 </div>
                 <div style={{ fontSize: 12, color: 'var(--mid)', marginBottom: 12 }}>
-                  Customer submitted 12-digit UTR: <strong style={{ color: '#fff', fontFamily: 'monospace' }}>{detail.payment?.utrNumber || '—'}</strong>. Verify this in your bank account before approving.
+                  {detail.payment?.status === 'PENDING_VERIFICATION'
+                    ? <>Customer submitted 12-digit UTR: <strong style={{ color: '#fff', fontFamily: 'monospace' }}>{detail.payment?.utrNumber || '—'}</strong>. Verify this in your bank account before approving.</>
+                    : 'The customer has not sent a UTR number for this order, so there is nothing to confirm yet.'}
                 </div>
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button
                     className="btn btn-success btn-sm"
                     style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}
-                    disabled={actionId === detail._id}
+                    disabled={actionId === detail._id || detail.payment?.status !== 'PENDING_VERIFICATION'}
                     onClick={() => verifyPayment(detail._id, 'approve')}
                   >
                     <CheckCircle size={14} /> {actionId === detail._id ? 'Verifying…' : 'Confirm Bank Credit'}
@@ -401,7 +403,7 @@ export default function Orders() {
                   <button
                     className="btn btn-danger btn-sm"
                     style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}
-                    disabled={actionId === detail._id}
+                    disabled={actionId === detail._id || detail.payment?.status !== 'PENDING_VERIFICATION'}
                     onClick={() => verifyPayment(detail._id, 'reject', 'Fake / Unreceived UTR in bank')}
                   >
                     <XCircle size={14} /> {actionId === detail._id ? 'Rejecting…' : 'Reject (Fake UTR)'}

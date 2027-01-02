@@ -180,7 +180,7 @@ beforeAll(async () => {
         instance: { dbName: 'kwickly_live_sync', launchTimeout: 60000 },
         binary: { downloadTimeout: 300000 }
     });
-    await mongoose.connect(mongoServer.getUri(), { serverSelectionTimeoutMS: 30000 });
+    await mongoose.connect(mongoServer.getUri(), { serverSelectionTimeoutMS: 30000, runtimeAdapters: { os: require('os') } });
 
     // Real HTTP + real Socket.io wiring, exactly as server.js does it
     server = http.createServer(app);
