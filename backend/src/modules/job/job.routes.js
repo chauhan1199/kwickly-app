@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const jobController = require('./job.controller');
 const jobScheduleController = require('./jobSchedule.controller');
+const { getPriceGuide } = require('./priceGuide.controller');
 const { authMiddleware } = require('../../middleware/auth.middleware');
 const authorize = require('../../middleware/role.middleware');
 
@@ -17,6 +18,7 @@ const upload = require('../../middleware/upload.middleware');
 router.post('/', authorize('CUSTOMER'), validate(createJobSchema), jobController.createJob);
 router.get('/', authorize('CUSTOMER'), jobController.getMyJobs);
 router.get('/my', authorize('CUSTOMER'), jobController.getMyJobs);
+router.get('/price-guide', authorize('CUSTOMER'), getPriceGuide);
 router.post('/:id/pay', authorize('CUSTOMER', 'WORKER'), jobController.payJob); // worker: UPI reference only
 router.post('/:id/request-cash-payment', authorize('CUSTOMER'), jobController.requestCashPayment);
 router.post('/:id/cancel-cash-payment', authorize('CUSTOMER'), jobController.cancelCashPayment);

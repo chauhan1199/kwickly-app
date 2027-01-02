@@ -22,6 +22,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { launchImageLibrary, launchCamera } from 'react-native-image-picker';
 import { useTheme } from '../../context/ThemeContext';
 import { getSafeTopInset } from '../../utils/safeInsets';
+import { SAVE_TO_GALLERY } from '../../utils/helpers';
 import LinearGradient from 'react-native-linear-gradient';
 import { useAuth } from '../../context/AuthContext';
 import { useNotifications } from '../../context/NotificationContext';
@@ -124,6 +125,8 @@ const DescribeJobScreen = ({ route, navigation }) => {
   const [submitError,      setSubmitError]      = useState('');
   const [submitSuccess,    setSubmitSuccess]    = useState(false);
 
+  const [usualPrice,       setUsualPrice]       = useState(null); // { low, high, jobs } near the chosen address
+
   // Media action-sheet modal
   const [showMediaSheet, setShowMediaSheet] = useState(false);
 
@@ -135,6 +138,19 @@ const DescribeJobScreen = ({ route, navigation }) => {
     setAddressEdited(false);
     setPinChecked(false);
   }, [location]);
+
+  // ── What this service usually costs around the chosen address ────────────
+  const categoryLabel = typeof category === 'string' ? category : (category?.name || category?.label || 'Service');
+  React.useEffect(() => {
+    setUsualPrice(null);
+    const pin = locationFromAddress({ location });
+    if (!pin) return undefined;
+    let current = true;
+    jobService.getPriceGuide({ category: categoryLabel, subcategory: subcategory || 'General', lat: pin.coordinates[1], lng: pin.coordinates[0] })
+      .then((res) => { if (current) setUsualPrice(res?.data?.data || null); })
+      .catch(() => {}); // only a hint: the form works without it
+    return () => { current = false; };
+  }, [location, categoryLabel, subcategory]);
 
   // ── Populate address from user profile on mount ──────────────────────────
   React.useEffect(() => {
@@ -254,39 +270,6 @@ const DescribeJobScreen = ({ route, navigation }) => {
     }
   };
 
-  // ── Request storage/media permission at runtime (Android) ────────────
-  const requestStoragePermission = async (needVideo = false) => {
-    if (Platform.OS !== 'android') return true;
-    try {
-      const apiLevel = Platform.Version; // Android API level (number)
-      let permsToRequest = [];
-
-      if (apiLevel >= 33) {
-        // Android 13+ uses granular media permissions
-        permsToRequest = [PermissionsAndroid.PERMISSIONS.READ_MEDIA_IMAGES];
-        if (needVideo) permsToRequest.push(PermissionsAndroid.PERMISSIONS.READ_MEDIA_VIDEO);
-      } else {
-        // Android 12 and below
-        permsToRequest = [PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE];
-      }
-
-      const results = await PermissionsAndroid.requestMultiple(permsToRequest);
-      const allGranted = Object.values(results).every(
-        r => r === PermissionsAndroid.RESULTS.GRANTED
-      );
-      if (allGranted) return true;
-
-      Alert.alert(
-        'Storage Permission Denied',
-        'Please go to Settings → Apps → Kwickly → Permissions and enable Storage/Photos to pick files.',
-        [{ text: 'OK' }]
-      );
-      return false;
-    } catch (e) {
-      return false;
-    }
-  };
-
   // ── Launch camera (photo or video) ────────────────────────────────────
   const handleCamera = async (mediaType = 'photo') => {
     setShowMediaSheet(false);
@@ -306,7 +289,7 @@ const DescribeJobScreen = ({ route, navigation }) => {
         quality: 0.8,
         videoQuality: 'medium',
         durationLimit: 60,
-        saveToPhotos: true,   // Save to gallery so user can see it
+        saveToPhotos: SAVE_TO_GALLERY,
         includeBase64: false,
       });
 
@@ -344,11 +327,7 @@ const DescribeJobScreen = ({ route, navigation }) => {
       return;
     }
 
-    // Request storage/media permission first
-    const needVideo = mediaType === 'video';
-    const hasStorePerm = await requestStoragePermission(needVideo);
-    if (!hasStorePerm) return;
-
+    // The phone's own photo picker: it gives the app only the chosen file, so no permission is asked
     await sheetClosed();
     try {
       const result = await launchImageLibrary({
@@ -494,10 +473,6 @@ const DescribeJobScreen = ({ route, navigation }) => {
 
     setIsSubmitting(true);
     try {
-      const categoryName = typeof category === 'string'
-        ? category
-        : (category?.name || category?.label || 'Service');
-
       // Checked above: the selected address's own pin (or the user's GPS fix)
       const jobLocation = locationFromAddress({ location });
 
@@ -547,7 +522,7 @@ const DescribeJobScreen = ({ route, navigation }) => {
       }
 
       const payload = {
-        category:       categoryName,
+        category:       categoryLabel,
         subcategory:    subcategory || 'General',
         description:    description.trim(),
         budget:         budget.trim() ? Number(budget.trim()) : undefined,
@@ -877,6 +852,16 @@ const DescribeJobScreen = ({ route, navigation }) => {
         <Text style={[styles.label, { marginTop: 14 }]}>
           Estimated Budget (₹) <Text style={styles.optionalBadge}>(Optional)</Text>
         </Text>
+        {usualPrice ? (
+          <View style={styles.usualPrice}>
+            <Text style={styles.usualPriceText}>
+              {usualPrice.low === usualPrice.high
+                ? `This work usually costs about ₹${usualPrice.low} near you`
+                : `This work usually costs ₹${usualPrice.low}–₹${usualPrice.high} near you`}
+            </Text>
+            <Text style={styles.usualPriceSub}>{`From ${usualPrice.jobs} paid jobs. Kwickly's fee is extra.`}</Text>
+          </View>
+        ) : null}
         <View style={styles.budgetRow}>
           <View style={styles.budgetCurrencyBadge}>
             <Text style={styles.budgetCurrencyText}>₹</Text>
@@ -1650,6 +1635,9 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     fontWeight: '600',
     color: theme.colors.textDim,
   },
+  usualPrice: { backgroundColor: PURPLE_SOFT, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 11, marginBottom: 10 },
+  usualPriceText: { fontSize: 14.5, fontWeight: '700', color: theme.colors.text },
+  usualPriceSub: { fontSize: 12.5, color: theme.colors.textDim, marginTop: 2 },
   budgetRow: {
     flexDirection: 'row',
     alignItems: 'center',

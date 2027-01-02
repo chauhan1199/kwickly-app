@@ -2,6 +2,9 @@ const Joi = require('joi');
 const logger = require('../helpers/logger.helper');
 const { errorResponse } = require('../helpers/response.helper');
 
+const version = Joi.string().trim().pattern(/^\d{1,4}(\.\d{1,4}){1,2}$/).allow('')
+    .messages({ 'string.pattern.base': 'Write the version like 1.9.26' });
+
 const updateSettingsSchema = Joi.object({
     feeAmount: Joi.number().min(0),
     feeType: Joi.string().valid('flat', 'percent', 'percentage', 'tiered'),
@@ -26,6 +29,10 @@ const updateSettingsSchema = Joi.object({
     referralServices: Joi.number().integer().min(1).max(10),
     referralMaxOff: Joi.number().min(1).max(5000),
     appLink: Joi.string().trim().uri({ scheme: ['http', 'https'] }).allow(''),
+    latestVersion: version,
+    minVersion: version,
+    updateMessage: Joi.string().trim().max(200).allow(''),
+    iosLink: Joi.string().trim().uri({ scheme: ['http', 'https', 'itms-apps'] }).allow(''),
     maintenanceMode: Joi.boolean(),
     maintenanceMsg: Joi.string().allow(''),
     appName: Joi.string().min(1).max(50),

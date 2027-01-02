@@ -9,6 +9,7 @@ import { NotificationProvider } from './src/context/NotificationContext';
 import OfflineBanner from './src/components/OfflineBanner';
 import TranslatorHost from './src/components/TranslatorHost';
 import ReceiptPdfHost from './src/components/ReceiptPdfHost';
+import UpdateGate from './src/components/UpdateGate';
 import { GlobalAlertModal } from './src/components/ui/GlobalAlert';
 import { initCrashReporting } from './src/utils/crashReporter';
 import { warmUpBackend } from './src/services/api';
@@ -55,6 +56,7 @@ function AppContent() {
       <GlobalAlertModal />
       <TranslatorHost />
       <ReceiptPdfHost />
+      <UpdateGate />
     </>
   );
 }

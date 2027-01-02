@@ -71,6 +71,7 @@ export default function Settings() {
     setSettings(prev => ({ ...prev, [key]: current }))
     try {
       await api.patch('/admin/settings', { [key]: current })
+      setToast(null) // an older error no longer applies
       setSavedMsg('✓ Settings saved and broadcast to all connected clients via Socket.io')
       setTimeout(() => setSavedMsg(''), 3500)
     } catch (e) {
@@ -86,6 +87,7 @@ export default function Settings() {
     { key: 'fees', label: '💰 Fees & Payments' },
     { key: 'wallet', label: '👛 Wallet & Trials' },
     { key: 'refer', label: '🎁 Refer & Earn' },
+    { key: 'update', label: '📲 App Update' },
     { key: 'radius', label: '📍 Search Radius' },
     { key: 'branding', label: '🏷️ Branding' },
     { key: 'legal', label: '📜 Legal & Policies' },
@@ -498,6 +500,90 @@ export default function Settings() {
         )}
 
                 {/* RADIUS */}
+        {activeTab === 'update' && (
+          <div>
+            <div className="settings-section-title">App Update</div>
+            <div className="alert alert-info" style={{ marginBottom: 16 }}>
+              ℹ️ Works from app version 1.9.26. Older apps do not have the update screen.
+            </div>
+            <div className="settings-row">
+              <div>
+                <div className="settings-label">Android download link</div>
+                <div className="settings-hint">The same link as in Refer & Earn. Without it, Android phones get no update screen.</div>
+              </div>
+              <input
+                type="url"
+                className="form-control"
+                style={{ width: 280 }}
+                value={settings.appLink || ''}
+                onChange={e => setLocal('appLink', e.target.value)}
+                onBlur={e => save('appLink', e.target.value.trim())}
+                placeholder="https://"
+              />
+            </div>
+            <div className="settings-row">
+              <div>
+                <div className="settings-label">iPhone download link</div>
+                <div className="settings-hint">Without it, iPhones get no update screen.</div>
+              </div>
+              <input
+                type="url"
+                className="form-control"
+                style={{ width: 280 }}
+                value={settings.iosLink || ''}
+                onChange={e => setLocal('iosLink', e.target.value)}
+                onBlur={e => save('iosLink', e.target.value.trim())}
+                placeholder="https://"
+              />
+            </div>
+            <div className="settings-row">
+              <div>
+                <div className="settings-label">Newest version</div>
+                <div className="settings-hint">Older apps are offered the update once a day. People can choose Later. Leave empty to turn this off.</div>
+              </div>
+              <input
+                type="text"
+                className="form-control"
+                style={{ width: 120 }}
+                value={settings.latestVersion || ''}
+                onChange={e => setLocal('latestVersion', e.target.value)}
+                onBlur={e => save('latestVersion', e.target.value.trim())}
+                placeholder="1.9.26"
+              />
+            </div>
+            <div className="settings-row">
+              <div>
+                <div className="settings-label">Oldest allowed version</div>
+                <div className="settings-hint">Apps older than this stop working until they are updated. Use it only when really needed.</div>
+              </div>
+              <input
+                type="text"
+                className="form-control"
+                style={{ width: 120 }}
+                value={settings.minVersion || ''}
+                onChange={e => setLocal('minVersion', e.target.value)}
+                onBlur={e => save('minVersion', e.target.value.trim())}
+                placeholder="1.9.26"
+              />
+            </div>
+            <div className="settings-row">
+              <div>
+                <div className="settings-label">Message</div>
+                <div className="settings-hint">Optional. Shown on the update screen, for example what is new.</div>
+              </div>
+              <input
+                type="text"
+                className="form-control"
+                style={{ width: 280 }}
+                value={settings.updateMessage || ''}
+                onChange={e => setLocal('updateMessage', e.target.value)}
+                onBlur={e => save('updateMessage', e.target.value.trim())}
+                maxLength={200}
+              />
+            </div>
+          </div>
+        )}
+
         {activeTab === 'radius' && (
           <div>
             <div className="settings-section-title">Expanding Radius Broadcast Configuration</div>

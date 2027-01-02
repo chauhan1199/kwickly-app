@@ -12,6 +12,7 @@ import { View, ActivityIndicator } from 'react-native';
 import Theme from '../../constants/Theme';
 import { watchDeepLinksWhileLoggedOut } from '../../utils/deepLink';
 import { takePendingBooking } from '../../utils/pendingBooking';
+import { setCrashScreen } from '../../utils/crashReporter';
 import { listenForPushTaps, openPush } from '../../utils/pushNotification';
 
 const Stack = createStackNavigator();
@@ -45,6 +46,8 @@ const linking = {
 };
 
 export const navigationRef = createNavigationContainerRef();
+
+const rememberScreen = () => setCrashScreen(navigationRef.getCurrentRoute()?.name);
 
 const RootNavigator = () => {
   const { userToken, userRole, user, isLoading, pendingDeepLink, clearPendingDeepLink } = useAuth();
@@ -102,7 +105,7 @@ const RootNavigator = () => {
   }
 
   return (
-    <NavigationContainer linking={linking} ref={navigationRef}>
+    <NavigationContainer linking={linking} ref={navigationRef} onReady={rememberScreen} onStateChange={rememberScreen}>
       <Stack.Navigator screenOptions={stackOptions}>
         {userToken == null ? (
           <Stack.Screen name="Auth" component={AuthStack} />

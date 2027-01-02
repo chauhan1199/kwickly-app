@@ -29,7 +29,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import { useNotifications } from '../../context/NotificationContext';
 import { shopService } from '../../services/shopService';
-import { getImageUrl, requestCameraPermission } from '../../utils/helpers';
+import { getImageUrl, requestCameraPermission, SAVE_TO_GALLERY } from '../../utils/helpers';
 import { showStoreStatusError } from '../../utils/storeStatus';
 import LeafletMapPicker from '../../components/LeafletMapPicker';
 import { launchImageLibrary, launchCamera } from 'react-native-image-picker';
@@ -331,7 +331,7 @@ const ShopSettingsScreen = ({ navigation }) => {
                 Alert.alert('Permission Denied', 'Camera permission is required to take photos.');
                 return;
               }
-              const r = await launchCamera({ mediaType: 'photo', quality: 0.8, includeBase64: true, saveToPhotos: true, maxWidth: 1024, maxHeight: 1024 });
+              const r = await launchCamera({ mediaType: 'photo', quality: 0.8, includeBase64: true, saveToPhotos: SAVE_TO_GALLERY, maxWidth: 1024, maxHeight: 1024 });
               if (!r.didCancel && r.assets?.length) saveLogo(r.assets[0]);
             } catch (err) {
               Alert.alert('Error', 'Camera unavailable or failed');
@@ -406,7 +406,7 @@ const ShopSettingsScreen = ({ navigation }) => {
                 Alert.alert('Permission Denied', 'Camera permission required.');
                 return;
               }
-              const r = await launchCamera({ mediaType: 'photo', quality: 0.8, includeBase64: true, saveToPhotos: true });
+              const r = await launchCamera({ mediaType: 'photo', quality: 0.8, includeBase64: true, saveToPhotos: SAVE_TO_GALLERY });
               if (!r.didCancel && r.assets?.length) {
                 const a = r.assets[0];
                 setNewDoc(prev => ({ ...prev, type: a.type || 'image/jpeg', uri: a.uri, base64: a.base64 }));

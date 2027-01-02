@@ -7,6 +7,7 @@ const Payout     = require('../payout/payout.model');
 const Dispute    = require('../dispute/dispute.model');
 const Suggestion = require('../suggestion/suggestion.model');
 const Shop       = require('../shop/shop.model');
+const AppCrash   = require('../appCrash/appCrash.model');
 const Product    = require('../product/product.model');
 const ShopOrder  = require('../shoporder/shoporder.model');
 const Notification = require('../notification/notification.model');
@@ -34,18 +35,19 @@ exports.getBadgeCounts = catchAsync(async (req, res) => {
     const cached = await getCache(cacheKey);
     if (cached) return successResponse(res, cached, 'Badges fetched');
 
-    const [kyc, payouts, ticketDisputes, jobDisputes, suggestions, shopKyc] = await Promise.all([
+    const [kyc, payouts, ticketDisputes, jobDisputes, suggestions, shopKyc, crashes] = await Promise.all([
         Customer.countDocuments({ role: 'WORKER', 'kyc.status': 'PENDING' }),
         Payout.countDocuments({ status: 'PENDING' }),
         Dispute.countDocuments({ status: 'OPEN' }),
         // Worker-reported part-payment disputes live on the job itself (status DISPUTED)
         Job.countDocuments({ status: 'DISPUTED' }),
         Suggestion.countDocuments({ status: 'PENDING' }),
-        Shop.countDocuments({ 'kyc.status': 'PENDING' })
+        Shop.countDocuments({ 'kyc.status': 'PENDING' }),
+        AppCrash.countDocuments({ resolved: false })
     ]);
 
     const disputes = ticketDisputes + jobDisputes;
-    const data = { kyc, payouts, disputes, jobDisputes, suggestions, shopKyc };
+    const data = { kyc, payouts, disputes, jobDisputes, suggestions, shopKyc, crashes };
     await setCache(cacheKey, data, BADGE_COUNTS_TTL); // 1 min TTL for real-time feel
     return successResponse(res, data, 'Badges fetched');
 });

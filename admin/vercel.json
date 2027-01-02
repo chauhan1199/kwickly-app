@@ -1,6 +1,14 @@
 {
   "rewrites": [
     {
+      "source": "/privacy-policy",
+      "destination": "https://kwickly-backend-r6zb.onrender.com/privacy-policy"
+    },
+    {
+      "source": "/delete-account",
+      "destination": "https://kwickly-backend-r6zb.onrender.com/delete-account"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

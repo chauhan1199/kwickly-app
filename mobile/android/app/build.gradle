@@ -89,8 +89,8 @@ android {
         applicationId "com.kwicklymobile"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 109
-        versionName "1.9.25"
+        versionCode 110
+        versionName "1.9.26"
         // Google Maps key is injected at build time (never committed). Provide it via the
         // GOOGLE_MAPS_API_KEY env var or ~/.gradle/gradle.properties, and restrict the key in
         // Google Cloud to this package name + signing SHA-1.

@@ -2,6 +2,9 @@ import api from './api';
 import { withErrorHandling } from '../utils/apiHandler';
 
 export const jobService = {
+  /** The usual price near a place: { low, high, jobs }, or null when too few jobs were done there */
+  getPriceGuide: (params) =>
+    withErrorHandling(() => api.get('/jobs/price-guide', { params })),
   createJob: (jobData) =>
     withErrorHandling(() => api.post('/jobs', jobData)),
 

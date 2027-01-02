@@ -34,6 +34,10 @@ const allowedOrigins = [
         .filter(Boolean),
 ];
 
+// Public privacy policy and account deletion pages. Before CORS: a browser sends an Origin with the page's own
+// form ("null", because of our referrer policy), which the API's origin list would refuse.
+app.use(require('./modules/web/web.routes'));
+
 // Enable CORS with wildcard and whitelist support
 app.use(cors({
     origin: (origin, callback) => {
@@ -145,6 +149,7 @@ app.use('/api/v1/promotions',    require('./modules/promotion/promotion.routes')
 app.use('/api/v1/payments',      require('./modules/payment/payment.routes'));
 app.use('/api/v1/admin/admin-wallet', require('./modules/adminWallet/adminWallet.routes'));
 app.use('/api/v1/ledger',             require('./modules/ledger/platformLedger.routes'));
+app.use('/api/v1/app',           require('./modules/appCrash/appCrash.routes'));
 
 // Root & Health check — no auth, no rate limit
 app.get('/', (req, res) => {

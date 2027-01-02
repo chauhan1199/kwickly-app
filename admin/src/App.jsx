@@ -26,6 +26,7 @@ const Settlements    = lazy(() => import('./modules/settlements/Settlements'))
 const Orders         = lazy(() => import('./modules/orders/Orders'))
 const Wallets        = lazy(() => import('./modules/wallets/Wallets'))
 const AdminWallet    = lazy(() => import('./modules/admin-wallet/AdminWallet'))
+const AppCrashes     = lazy(() => import('./modules/crashes/AppCrashes'))
 const SupportChats   = lazy(() => import('./modules/support/SupportChats'))
 import './index.css'
 
@@ -91,6 +92,7 @@ function App() {
             
             {/* System & Analytics */}
             <Route path="reports"      element={<Reports />} />
+            <Route path="crashes"      element={<AppCrashes />} />
             <Route path="admin-users"  element={<AdminUsers />} />
             <Route path="settings"     element={<Settings />} />
             

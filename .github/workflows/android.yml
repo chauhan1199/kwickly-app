@@ -60,6 +60,10 @@ jobs:
           unzip -l Kwickly.apk | grep -q assets/index.android.bundle || { echo "::error::The app code is missing from the APK"; exit 1; }
           "$tools/aapt2" dump resources Kwickly.apk > res.txt
           grep -q string/google_app_id res.txt || { echo "::error::Firebase is missing from the APK"; exit 1; }
+          "$tools/aapt2" dump permissions Kwickly.apk > permissions.txt
+          if grep -E "READ_MEDIA_|EXTERNAL_STORAGE" permissions.txt; then echo "::error::The APK asks for the photo or storage permission, which Google Play refuses"; exit 1; fi
+          echo "::notice::Permissions: $(grep -oE "permission\.[A-Z_]+" permissions.txt | cut -d. -f2 | sort -u | paste -sd' ')"
+          "$tools/aapt2" dump badging Kwickly.apk | grep -oE "versionCode='[0-9]+' versionName='[^']+'" | sed 's/^/::notice::/'
           echo "::notice::APK ready with Firebase, $(du -h Kwickly.apk | cut -f1)"
       - uses: actions/upload-artifact@v7
         with:

@@ -1,6 +1,7 @@
 const AppSettings = require('./settings.model');
+const { StatusCodes } = require('http-status-codes');
 const catchAsync = require('../../helpers/async.helper');
-const { successResponse } = require('../../helpers/response.helper');
+const { successResponse, errorResponse } = require('../../helpers/response.helper');
 const { getCache, setCache, delCache } = require('../../helpers/redis.helper');
 const { triggerDashboardUpdate } = require('../../helpers/socket.helper');
 const { logAdminActivity } = require('../../helpers/adminActivity.helper');
@@ -66,6 +67,13 @@ const DEFAULT_SUBSCRIPTION_PLANS = [
     }
 ];
 
+/** "1.9.9" is older than "1.10" */
+const isOlder = (a, b) => {
+    const [x, y] = [a, b].map((v) => String(v).split('.').map(Number));
+    const i = [0, 1, 2].find((n) => (x[n] || 0) !== (y[n] || 0));
+    return i !== undefined && (x[i] || 0) < (y[i] || 0);
+};
+
 // Helper to check if FAQs are valid or just empty/dummy placeholder
 const isFaqListValid = (faqs) => {
     if (!Array.isArray(faqs) || faqs.length === 0) return false;
@@ -89,6 +97,10 @@ const flattenSettings = (s) => ({
     referralServices: s.referral?.services ?? 2,
     referralMaxOff: s.referral?.maxOff ?? 100,
     appLink: s.referral?.appLink || '',
+    latestVersion: s.appUpdate?.latest || '',
+    minVersion: s.appUpdate?.min || '',
+    updateMessage: s.appUpdate?.message || '',
+    iosLink: s.appUpdate?.iosLink || '',
     maintenanceMode: s.maintenance?.mode || false,
     maintenanceMsg: s.maintenance?.message || '',
     appName: s.branding?.appName || 'Kwickly',
@@ -126,6 +138,10 @@ const mapFlatToNested = (body) => {
         referralServices: 'referral.services',
         referralMaxOff: 'referral.maxOff',
         appLink: 'referral.appLink',
+        latestVersion: 'appUpdate.latest',
+        minVersion: 'appUpdate.min',
+        updateMessage: 'appUpdate.message',
+        iosLink: 'appUpdate.iosLink',
         maintenanceMode: 'maintenance.mode',
         maintenanceMsg: 'maintenance.message',
         appName: 'branding.appName',
@@ -252,6 +268,13 @@ const buildPublicSettings = (settings) => ({
         fixedFee: settings.shopOrderFee?.fixedFee ?? 10,
         gstPercent: settings.shopOrderFee?.gstPercent ?? 18
     },
+    appUpdate: {
+        latest: settings.appUpdate?.latest || '',
+        min: settings.appUpdate?.min || '',
+        message: settings.appUpdate?.message || '',
+        link: settings.referral?.appLink || '',
+        iosLink: settings.appUpdate?.iosLink || ''
+    },
     termsOfService: settings.legal?.termsOfService || DEFAULT_TERMS_OF_SERVICE,
     privacyPolicy: settings.legal?.privacyPolicy || DEFAULT_PRIVACY_POLICY,
     faqs: isFaqListValid(settings.faqs) ? settings.faqs : DEFAULT_FAQS
@@ -259,7 +282,7 @@ const buildPublicSettings = (settings) => ({
 
 exports.getPublicSettings = catchAsync(async (req, res) => {
     const cachedData = await getCache('public_settings');
-    if (cachedData && cachedData.shopOrderFee && cachedData.supportPhone !== undefined && isFaqListValid(cachedData.faqs)) {
+    if (cachedData && cachedData.shopOrderFee && cachedData.appUpdate && cachedData.supportPhone !== undefined && isFaqListValid(cachedData.faqs)) {
         return successResponse(res, cachedData, 'Public settings from cache');
     }
 
@@ -345,7 +368,24 @@ exports.getBranding = catchAsync(async (req, res) => {
     return successResponse(res, branding, 'Branding fetched successfully');
 });
 
+/** A wrong "oldest version" would lock everyone out of the app. Returns what is wrong, or null. */
+const updateProblem = (body, saved) => {
+    const now = {
+        latest: saved?.appUpdate?.latest, min: saved?.appUpdate?.min,
+        link: saved?.referral?.appLink, iosLink: saved?.appUpdate?.iosLink
+    };
+    const { latestVersion: latest = now.latest, minVersion: min = now.min, appLink: link = now.link, iosLink = now.iosLink } = body;
+    if (!min) return null;
+    if (!latest || isOlder(latest, min)) return 'The oldest allowed version cannot be newer than the newest version.';
+    if (!link && !iosLink) return 'Add the download link first. Without it, people could not update and could not use the app.';
+    return null;
+};
+
 exports.updateSettings = catchAsync(async (req, res) => {
+    if (['latestVersion', 'minVersion', 'appLink', 'iosLink'].some((key) => req.body[key] !== undefined)) {
+        const problem = updateProblem(req.body, await AppSettings.findOne({ isSingleton: 'CONFIG' }).select('appUpdate referral').lean());
+        if (problem) return errorResponse(res, problem, StatusCodes.BAD_REQUEST);
+    }
     const updatePaths = mapFlatToNested(req.body);
     
     // Explicitly pass through complex arrays that shouldn't be flattened

@@ -64,6 +64,12 @@ const AppSettingsSchema = new mongoose.Schema({
         maxOff: { type: Number, default: 100 },  // most fee (₹) off one service
         appLink: { type: String, default: '' }   // sent with the invitation
     },
+    appUpdate: {
+        latest: { type: String, default: '' },  // newest app version: older apps are offered the update
+        min: { type: String, default: '' },     // oldest version that may still be used
+        message: { type: String, default: '' },
+        iosLink: { type: String, default: '' }  // Android uses referral.appLink; no link = no update screen on that phone
+    },
     maintenance: {
         mode: { type: Boolean, default: false },
         message: { type: String, default: 'We are currently under maintenance. Please try again later.' }

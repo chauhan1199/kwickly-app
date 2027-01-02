@@ -35,6 +35,7 @@ const pageTitles = {
   '/notifications': 'Push Notifications',
   '/support-chats': 'Support Chats',
   '/reports':       'Reports & Analytics',
+  '/crashes':       'App Crashes',
   '/admin-users':   'Admin Profile & Security',
   '/settings':      'Platform Settings',
 }
@@ -164,6 +165,7 @@ export default function AppLayout({ onLogout }) {
     { label: 'System & Reports', items: [
       { path: '/settings', label: 'Platform Settings & Fees', icon: '⚙️' },
       { path: '/reports', label: 'Reports & Analytics', icon: '📈' },
+      { path: '/crashes', label: 'App Crashes', icon: '🐞', badge: badges.crashes },
       { path: '/notifications', label: 'Push Broadcasts', icon: '📣' },
       { path: '/admin-users', label: 'Admin Profile & Security', icon: '🔐' },
     ]},

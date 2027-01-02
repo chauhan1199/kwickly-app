@@ -29,6 +29,10 @@ export const addressLine = (a) => {
   return [street, area, `${a?.city || ''} ${a?.pincode || ''}`.trim()].filter(Boolean).join(', ');
 };
 
+// A camera photo is also kept in the phone's gallery. Android 9 and older would need the storage permission for it,
+// which the app does not ask for.
+export const SAVE_TO_GALLERY = Platform.OS !== 'android' || Platform.Version > 28;
+
 export const requestCameraPermission = async () => {
   if (Platform.OS === 'android') {
     try {

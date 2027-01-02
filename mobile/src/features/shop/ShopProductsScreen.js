@@ -36,7 +36,7 @@ import {
 } from 'lucide-react-native';
 import { launchImageLibrary, launchCamera } from 'react-native-image-picker';
 import { shopService } from '../../services/shopService';
-import { getImageUrl, requestCameraPermission } from '../../utils/helpers';
+import { getImageUrl, requestCameraPermission, SAVE_TO_GALLERY } from '../../utils/helpers';
 import ProductImage from '../../components/ui/ProductImage';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
@@ -201,7 +201,7 @@ const ShopProductsScreen = ({ navigation }) => {
                 maxWidth: 800,
                 maxHeight: 800,
                 includeBase64: true,
-                saveToPhotos: true,
+                saveToPhotos: SAVE_TO_GALLERY,
               });
               if (!result.didCancel && result.assets?.length > 0) {
                 setFormData(prev => ({ ...prev, image: result.assets[0] }));

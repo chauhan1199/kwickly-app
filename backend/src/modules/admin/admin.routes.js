@@ -9,6 +9,7 @@ const { createShopAdminSchema, updateShopAdminSchema, shopWalletSchema } = requi
 const suggestionController = require('../suggestion/suggestion.controller');
 const disputeController = require('../dispute/dispute.controller');
 const settingsController = require('../settings/settings.controller');
+const appCrashController = require('../appCrash/appCrash.controller');
 const logger = require('../../helpers/logger.helper');
 
 // Middleware to parse stringified JSON from FormData before Joi validation
@@ -54,6 +55,8 @@ router.get('/stats',    adminController.getStats);
 router.get('/badges',   adminController.getBadgeCounts);
 router.get('/health',   adminController.getPlatformHealth);
 router.post('/test-push', validate(testPushSchema), adminController.testPush);
+router.get('/crashes',       appCrashController.list);
+router.patch('/crashes/:id', appCrashController.setResolved);
 router.get('/ledger',   adminController.getLedger);
 
 // User management

@@ -4451,5 +4451,18 @@
 "Your first service is done. Kwickly's fee is off on your next {0} services.":"आपकी पहली सर्विस पूरी हो गई। आपकी अगली {0} सर्विस में Kwickly की फ़ीस की छूट मिलेगी।",
 "{0} finished their first service. Kwickly's fee is off on your next {1} services.":"{0} की पहली सर्विस पूरी हो गई। आपकी अगली {1} सर्विस में Kwickly की फ़ीस की छूट मिलेगी।",
 "Refer & Earn offer unlocked 🎁":"रेफ़र ऑफ़र मिल गया 🎁",
-"Your friend":"आपका दोस्त"
+"Your friend":"आपका दोस्त",
+"Something went wrong":"कुछ गड़बड़ हो गई",
+"This screen stopped working. Please try again.":"यह स्क्रीन रुक गई। कृपया फिर से कोशिश करें।",
+"Try again":"फिर से कोशिश करें",
+"Cannot open the link":"लिंक नहीं खुला",
+"Please try again, or update Kwickly from where you installed it.":"फिर से कोशिश करें, या जहाँ से Kwickly इंस्टॉल किया था वहीं से अपडेट करें।",
+"Please update Kwickly":"कृपया Kwickly अपडेट करें",
+"A new version is here":"नया वर्शन आ गया है",
+"This version no longer works. Update the app to continue.":"यह वर्शन अब काम नहीं करता। आगे बढ़ने के लिए ऐप अपडेट करें।",
+"Update Kwickly to get the latest features and fixes.":"नए फ़ीचर और सुधार पाने के लिए Kwickly अपडेट करें।",
+"Update now":"अभी अपडेट करें",
+"This work usually costs about ₹{0} near you":"आपके आसपास यह काम आम तौर पर लगभग ₹{0} में होता है",
+"This work usually costs ₹{0}–₹{1} near you":"आपके आसपास यह काम आम तौर पर ₹{0}–₹{1} में होता है",
+"From {0} paid jobs. Kwickly's fee is extra.":"{0} पूरे हुए कामों से। Kwickly की फ़ीस अलग है।"
 }
