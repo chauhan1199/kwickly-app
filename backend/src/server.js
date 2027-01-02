@@ -33,6 +33,7 @@ initSocketHandlers();
 initRedis();
 
 const seedData = require('./helpers/seeder.helper');
+const { correctReferralFaq } = require('./helpers/referral.helper');
 
 // Initialize DB and start server
 const startServer = async () => {
@@ -44,6 +45,8 @@ const startServer = async () => {
         if (process.env.NODE_ENV !== 'production') {
             await seedData();
         }
+
+        await correctReferralFaq().catch((err) => logger.error('[Referral] Help answer not updated:', err.message));
 
         // Start Background Cron Engine
         startCronEngine();

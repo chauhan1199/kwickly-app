@@ -81,8 +81,9 @@ export const jobService = {
   withdrawQuote: (id) =>
     withErrorHandling(() => api.patch(`/quotes/${id}/withdraw`)),
 
-  acceptQuote: (id) =>
-    withErrorHandling(() => api.patch(`/quotes/${id}/accept`)),
+  /** payable: the total shown to the customer; the server refuses when it has changed */
+  acceptQuote: (id, payable) =>
+    withErrorHandling(() => api.patch(`/quotes/${id}/accept`, payable ? { payable } : undefined)),
 
   cancelJob: (id) =>
     withErrorHandling(() => api.patch(`/jobs/${id}/cancel`)),

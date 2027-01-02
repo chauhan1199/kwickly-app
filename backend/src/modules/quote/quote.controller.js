@@ -10,6 +10,7 @@ const { notifyUser } = require('../../helpers/notifyUser.helper');
 const mongoose = require('mongoose');
 const crypto = require('crypto');
 const { supportsTransactions } = require('../../helpers/transaction.helper');
+const { feeOffFor } = require('../../helpers/referral.helper');
 const { haversineDistance, calculateETA } = require('../../helpers/geo.helper');
 const { OTP_MIN, OTP_MAX, FREE_TRIAL_DAYS_DEFAULT } = require('../../constants/business');
 
@@ -176,6 +177,7 @@ exports.getQuotesForJob = catchAsync(async (req, res) => {
     const { calculateJobFee } = require('../../helpers/feeCalculator.helper');
     // Same config acceptQuote charges with, so the listed total is what the customer pays
     const feeConfig = settings?.serviceJobFee || settings?.fees || {};
+    const maxFeeOff = await feeOffFor(job, settings);
 
     const jobLat = job.location?.coordinates?.[1];
     const jobLon = job.location?.coordinates?.[0];
@@ -191,7 +193,7 @@ exports.getQuotesForJob = catchAsync(async (req, res) => {
 
         // --- UNIFIED PRICING MODEL ---
         // Worker quote is their exact payout. Platform fee and GST added on top dynamically.
-        const feeBreakdown = calculateJobFee(quote.amount, feeConfig);
+        const feeBreakdown = calculateJobFee(quote.amount, feeConfig, maxFeeOff);
 
         if (quote.workerId && typeof quote.workerId === 'object') {
             quote.workerId = { ...quote.workerId, completedJobs: completedByWorker.get(String(quote.workerId._id)) || 0 };
@@ -201,6 +203,7 @@ exports.getQuotesForJob = catchAsync(async (req, res) => {
             ...quote,
             distanceKm,
             platformFee: feeBreakdown.platformFee,
+            feeOff: feeBreakdown.feeOff,
             gst: feeBreakdown.gstAmount,
             customerPayable: feeBreakdown.customerTotal
         };
@@ -259,6 +262,9 @@ exports.acceptQuote = catchAsync(async (req, res) => {
         return errorResponse(res, 'Job is currently being allocated. Please try again.', StatusCodes.CONFLICT);
     }
 
+    // Two jobs hired at the same moment must not both use the customer's last fee-off service
+    let customerLock = null;
+    const customerLockKey = `refer_offer_${job.customerId}`;
     try {
         // Guard: Verify worker subscription is still valid at acceptance time — same helper as placeQuote
         const worker = await Customer.findById(quote.workerId).lean();
@@ -281,7 +287,18 @@ exports.acceptQuote = catchAsync(async (req, res) => {
         const { calculateJobFee } = require('../../helpers/feeCalculator.helper');
         const feeConfig = settings?.serviceJobFee || settings?.fees || { mode: 'TIERED', minFee: 50, threshold: 500, percentAboveThreshold: 12, gstPercent: 18 };
         
-        const feeBreakdown = calculateJobFee(quote.amount, feeConfig);
+        const maxFeeOff = await feeOffFor({ _id: job._id, customerId: job.customerId }, settings);
+        if (maxFeeOff > 0) {
+            customerLock = await acquireLock(customerLockKey, 10);
+            if (!customerLock) return errorResponse(res, 'Another job is being booked right now. Please try again.', StatusCodes.CONFLICT);
+        }
+        // Counted again inside the lock
+        const feeBreakdown = calculateJobFee(quote.amount, feeConfig,
+            maxFeeOff > 0 ? await feeOffFor({ _id: job._id, customerId: job.customerId }, settings) : 0);
+        // The app sends the total it showed; never charge another one without asking
+        if (req.body?.payable !== undefined && Math.abs(Number(req.body.payable) - feeBreakdown.customerTotal) > 0.01) {
+            return errorResponse(res, `The total for this quote is now ₹${feeBreakdown.customerTotal}. Please check it and accept again.`, StatusCodes.CONFLICT);
+        }
         const workerPayout = feeBreakdown.workerServiceAmount; // 100% to Worker (₹550)
         const platformFee = feeBreakdown.platformFee;          // Kwickly SaaS/Fee (₹66)
         const gst = feeBreakdown.gstAmount;                    // GST on Fee (₹11.88)
@@ -317,6 +334,7 @@ exports.acceptQuote = catchAsync(async (req, res) => {
                 'payment.quotedAmount':      workerPayout,
                 'payment.workerPayout':      workerPayout,
                 'payment.platformFee':       platformFee,
+                'payment.feeOff':            feeBreakdown.feeOff,
                 'payment.gst':               gst,
                 'payment.gstAmount':         gst,
                 'payment.escrowStatus':      'LOCKED'
@@ -433,6 +451,7 @@ exports.acceptQuote = catchAsync(async (req, res) => {
         }
         return successResponse(res, { job: jobForCustomer, quote }, 'Quote accepted, worker assigned');
     } finally {
+        if (customerLock) await releaseLock(customerLockKey, customerLock);
         await releaseLock(lockKey, lockHolderId);
     }
 });

@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
+  Alert,
   View,
   StyleSheet,
   KeyboardAvoidingView,
@@ -119,8 +120,10 @@ const OTPVerifyScreen = ({ navigation, route }) => {
         code: otpCode,
         role,
         name: fullName,
+        referralCode: route?.params?.referralCode,
       });
-      const { token, isNew, user } = response.data.data;
+      const { token, isNew, user, referralProblem } = response.data.data;
+      if (referralProblem) Alert.alert('Referral code not added', referralProblem);
       if (isNew) {
         navigation.navigate('SetMpin', {
           phone, role, token, user,

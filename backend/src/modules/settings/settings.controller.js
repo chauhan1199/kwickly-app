@@ -1,7 +1,7 @@
 const AppSettings = require('./settings.model');
 const catchAsync = require('../../helpers/async.helper');
 const { successResponse } = require('../../helpers/response.helper');
-const { getCache, setCache, delCache, fetchWithCache } = require('../../helpers/redis.helper');
+const { getCache, setCache, delCache } = require('../../helpers/redis.helper');
 const { triggerDashboardUpdate } = require('../../helpers/socket.helper');
 const { logAdminActivity } = require('../../helpers/adminActivity.helper');
 const Notification = require('../notification/notification.model');
@@ -85,6 +85,10 @@ const flattenSettings = (s) => ({
     topupPresets: (s.wallet?.topupPresets || [50, 100, 200, 500]).join(','),
     maxRadius: s.radius?.maxKm || 25,
     expansionIntervalMinutes: s.radius?.expansionIntervalMinutes || 1,
+    referralEnabled: s.referral?.enabled !== false,
+    referralServices: s.referral?.services ?? 2,
+    referralMaxOff: s.referral?.maxOff ?? 100,
+    appLink: s.referral?.appLink || '',
     maintenanceMode: s.maintenance?.mode || false,
     maintenanceMsg: s.maintenance?.message || '',
     appName: s.branding?.appName || 'Kwickly',
@@ -118,6 +122,10 @@ const mapFlatToNested = (body) => {
         topupPresets: 'wallet.topupPresets',
         maxRadius: 'radius.maxKm',
         expansionIntervalMinutes: 'radius.expansionIntervalMinutes',
+        referralEnabled: 'referral.enabled',
+        referralServices: 'referral.services',
+        referralMaxOff: 'referral.maxOff',
+        appLink: 'referral.appLink',
         maintenanceMode: 'maintenance.mode',
         maintenanceMsg: 'maintenance.message',
         appName: 'branding.appName',
@@ -135,9 +143,10 @@ const mapFlatToNested = (body) => {
 
     const numericFields = [
         'feeAmount', 'feeMinAmount', 'feeThreshold', 'feePercentage', 'gstPercentage', 'walletMinimum',
-        'monthlyPlan', 'semiPlan', 'annualPlan', 'maxRadius', 'freeTrialDays', 'expansionIntervalMinutes'
+        'monthlyPlan', 'semiPlan', 'annualPlan', 'maxRadius', 'freeTrialDays', 'expansionIntervalMinutes',
+        'referralServices', 'referralMaxOff'
     ];
-    const booleanFields = ['maintenanceMode'];
+    const booleanFields = ['maintenanceMode', 'referralEnabled'];
 
     Object.keys(body).forEach(key => {
         let val = body[key];
@@ -185,32 +194,30 @@ const mapFlatToNested = (body) => {
 };
 
 exports.getSettings = catchAsync(async (req, res) => {
-    const flat = await fetchWithCache(CACHE_KEY, 86400, async () => {
-        let settings = await AppSettings.findOne({ isSingleton: 'CONFIG' });
-        if (!settings) {
-            settings = await AppSettings.create({ 
-                isSingleton: 'CONFIG', 
-                subscriptionPlans: DEFAULT_SUBSCRIPTION_PLANS,
-                faqs: DEFAULT_FAQS
-            });
-        } else {
-            let modified = false;
-            if (!settings.subscriptionPlans || settings.subscriptionPlans.length === 0) {
-                settings.subscriptionPlans = DEFAULT_SUBSCRIPTION_PLANS;
-                modified = true;
-            }
-            if (!isFaqListValid(settings.faqs)) {
-                settings.faqs = DEFAULT_FAQS;
-                modified = true;
-            }
-            if (modified) {
-                await settings.save();
-            }
+    // Not from the cache: 'app_settings' holds the plain document there, without the flat fields this page shows
+    let settings = await AppSettings.findOne({ isSingleton: 'CONFIG' });
+    if (!settings) {
+        settings = await AppSettings.create({ 
+            isSingleton: 'CONFIG', 
+            subscriptionPlans: DEFAULT_SUBSCRIPTION_PLANS,
+            faqs: DEFAULT_FAQS
+        });
+    } else {
+        let modified = false;
+        if (!settings.subscriptionPlans || settings.subscriptionPlans.length === 0) {
+            settings.subscriptionPlans = DEFAULT_SUBSCRIPTION_PLANS;
+            modified = true;
         }
-        return flattenSettings(settings);
-    });
+        if (!isFaqListValid(settings.faqs)) {
+            settings.faqs = DEFAULT_FAQS;
+            modified = true;
+        }
+        if (modified) {
+            await settings.save();
+        }
+    }
 
-    return successResponse(res, flat, 'Settings fetched successfully');
+    return successResponse(res, flattenSettings(settings), 'Settings fetched successfully');
 });
 
 // Settings the mobile app may read without logging in. Built in one place so the

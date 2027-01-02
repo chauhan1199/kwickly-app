@@ -13,7 +13,7 @@ import { Text } from '../../components/ui/Text';
 import { formatMinutes } from '../../utils/helpers';
 import IsoIcon from '../../components/iso/IsoIcon';
 import { TouchableOpacity } from '../../components/ui/Touchable';
-import { ChevronLeft, MessageCircle, Phone, RefreshCw } from 'lucide-react-native';
+import { ChevronLeft, MessageCircle, Phone, RefreshCw, Share2 } from 'lucide-react-native';
 import MapWebView from '../../components/map/MapWebView';
 import { buildTrackingMapHtml } from '../../components/map/mapHtml';
 import Button from '../../components/ui/Button';
@@ -23,7 +23,8 @@ import { useAuth } from '../../context/AuthContext';
 import useSocket from '../../hooks/useSocket';
 import { jobService } from '../../services/jobService';
 import { distanceKm, estimateEtaMinutes, formatDistance, getRealRating } from '../../utils/geo';
-import { callNumber } from '../../utils/openLink';
+import { callNumber, shareOnWhatsApp } from '../../utils/openLink';
+import { trLines } from '../../i18n';
 import { isForLater, jobTimeText } from '../../utils/jobTime';
 import RescheduleCard from '../../components/RescheduleCard';
 import WorkPhotos from '../../components/WorkPhotos';
@@ -204,6 +205,18 @@ const LiveTrackingScreen = ({ route, navigation }) => {
     }
   };
 
+  // For the family of someone who is alone at home: who is coming, for what and where
+  const handleTellFamily = () => shareOnWhatsApp(trLines([
+    'I have booked a service on Kwickly. These are the details:',
+    `Worker: ${workerName}`,
+    workerRating ? `Rating: ${workerRating.toFixed(1)} / 5` : null,
+    `Service: ${[job?.category, job?.subcategory].filter(Boolean).join(' - ') || 'Service'}`,
+    `Time: ${jobTimeText(job?.preferredDate || job?.createdAt, job?.timeSlot)}`,
+    job?.addressDetails?.fullAddress ? `Address: ${job.addressDetails.fullAddress}` : null,
+    /^https:/.test(w.profileImage || '') ? `Photo: ${w.profileImage}` : null,
+    job?._id ? `Job ID: #${String(job._id).slice(-6)}` : null,
+  ].filter(Boolean).join('\n')));
+
   const handleChat = () => {
     if (w._id) {
       navigation.navigate('Chat', {
@@ -280,6 +293,16 @@ const LiveTrackingScreen = ({ route, navigation }) => {
               <MessageCircle size={18} color={theme.colors.primary} />
             </TouchableOpacity>
           </View>
+          {(isEnRoute || isInProgress) && (
+            <TouchableOpacity style={styles.familyBtn} onPress={handleTellFamily} accessibilityRole="button">
+              <IsoIcon name="shield" size={26} />
+              <View style={{ flex: 1, marginLeft: 10 }}>
+                <Text style={styles.familyTitle}>Tell your family</Text>
+                <Text style={styles.cardSub}>Send the worker's name, photo and job details on WhatsApp</Text>
+              </View>
+              <Share2 size={18} color="#128C7E" />
+            </TouchableOpacity>
+          )}
         </View>
 
         <RescheduleCard job={job} role="CUSTOMER" onChanged={(patch) => setCurrentJob((prev) => ({ ...(prev || job), ...patch }))} />
@@ -551,6 +574,17 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
     padding: 16,
     marginBottom: 16,
   },
+  familyBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 14,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(37, 211, 102, 0.45)',
+    backgroundColor: 'rgba(37, 211, 102, 0.08)',
+  },
+  familyTitle: { fontSize: 14, fontWeight: '700', color: theme.colors.text },
   workerAvatar: {
     width: 40,
     height: 40,

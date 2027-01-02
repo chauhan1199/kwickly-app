@@ -353,6 +353,7 @@ export default function Jobs() {
     const d = formatJob(j)
     d.amount = `₹${j.payment?.amount || 0}`
     d.fee = `₹${j.payment?.platformFee || 0}`
+    d.feeOff = j.payment?.feeOff > 0 ? `₹${j.payment.feeOff}` : ''
     d.workerPayout = `₹${j.payment?.workerPayout || 0}`
     d.paymentStatus = j.payment?.status || 'PENDING'
     d.gst = `₹${j.payment?.gst ?? j.payment?.gstAmount ?? 0}`
@@ -473,6 +474,7 @@ export default function Jobs() {
                   <div className="detail-row"><span>Time Slot</span><strong>{fd.timeSlot}</strong></div>
                   <div className="detail-row"><span>Amount</span><strong>{fd.amount}</strong></div>
                   <div className="detail-row"><span>Platform Fee</span><strong style={{ color: 'var(--success)' }}>{fd.fee}</strong></div>
+                  {fd.feeOff && <div className="detail-row"><span>Fee off (refer offer)</span><strong>{fd.feeOff}</strong></div>}
                   <div className="detail-row"><span>Worker Payout</span><strong>{fd.workerPayout}</strong></div>
                   <div className="detail-row"><span>GST</span><strong>{fd.gst}</strong></div>
                   <div className="detail-row"><span>Payment Status</span><strong>{fd.paymentStatus}</strong></div>

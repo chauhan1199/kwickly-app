@@ -96,6 +96,13 @@ const CustomerSchema = new mongoose.Schema({
     },
     // Workers this customer saved, to book them again
     favouriteWorkers: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Customer' }], default: undefined },
+    // Refer & Earn (helpers/referral.helper.js)
+    referral: {
+        code: { type: String },
+        referredBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Customer' },
+        rewardedAt: { type: Date },   // this customer's first paid service gave both the offer
+        services: { type: Number }    // services with Kwickly's fee off earned so far
+    },
     isSuspended: { type: Boolean, default: false },
     isDeleted: { type: Boolean, default: false },
     deletedAt: { type: Date }
@@ -115,6 +122,8 @@ CustomerSchema.index({ role: 1, isOnline: 1, city: 1 });
 
 CustomerSchema.index({ 'services.category': 1, role: 1, isOnline: 1, activeLocation: '2dsphere' });
 CustomerSchema.index({ isDeleted: 1 });
+CustomerSchema.index({ 'referral.code': 1 }, { unique: true, partialFilterExpression: { 'referral.code': { $type: 'string' } } });
+CustomerSchema.index({ 'referral.referredBy': 1 }, { sparse: true });
 CustomerSchema.index({ fcmToken: 1 }, { sparse: true });
 CustomerSchema.index({ role: 1, isVerified: 1, isOnline: 1, 'kyc.status': 1, 'wallet.balance': 1, activeLocation: '2dsphere' });
 

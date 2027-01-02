@@ -106,6 +106,10 @@ In accordance with the Information Technology Act, 2000 and the Digital Personal
 Grievance Officer: legal@kwickly.com / support@kwickly.com
 Kwickly Technologies Private Limited`;
 
+const REFERRAL_ANSWER = 'Open "Refer & Earn" in your profile and share your code. When your friend signs up with it and their first service is paid, Kwickly\'s fee comes off the next services of both of you. The screen shows the current offer and how many you have left.';
+// Saved with the settings before the refer offer existed; it promised wallet cash
+const OLD_REFERRAL_ANSWER = 'Share your unique referral code or link with friends and family from the "Refer & Earn" screen. When they sign up and complete their first verified booking or order, both of you receive bonus wallet cash.';
+
 const DEFAULT_FAQS = [
     // ── CUSTOMER FAQS ──
     {
@@ -236,7 +240,7 @@ const DEFAULT_FAQS = [
     // ── GENERAL / ALL USERS FAQS ──
     {
         question: 'How does the Kwickly Referral Program work?',
-        answer: 'Share your unique referral code or link with friends and family from the "Refer & Earn" screen. When they sign up and complete their first verified booking or order, both of you receive bonus wallet cash.',
+        answer: REFERRAL_ANSWER,
         targetRole: 'ALL',
         order: 21
     },
@@ -263,5 +267,7 @@ const DEFAULT_FAQS = [
 module.exports = {
     DEFAULT_TERMS_OF_SERVICE,
     DEFAULT_PRIVACY_POLICY,
-    DEFAULT_FAQS
+    DEFAULT_FAQS,
+    REFERRAL_ANSWER,
+    OLD_REFERRAL_ANSWER
 };

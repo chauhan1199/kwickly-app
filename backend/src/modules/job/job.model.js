@@ -41,6 +41,7 @@ const JobSchema = new mongoose.Schema({
     payment: {
         amount: { type: Number }, // The total amount paid by customer (workerPayout + platformFee + gst)
         platformFee: { type: Number }, // Admin revenue
+        feeOff: { type: Number }, // fee a refer offer took off; platformFee is what is left
         gst: { type: Number }, // GST collected on platform fee
         gstAmount: { type: Number },
         workerPayout: { type: Number }, // Exact amount worker quoted

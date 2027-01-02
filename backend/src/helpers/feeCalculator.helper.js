@@ -3,7 +3,8 @@
  * Implements Admin-configurable Dynamic Tiered, Percentage, and Fixed Fee calculations
  */
 
-const calculateJobFee = (workerQuoteAmount, config = {}) => {
+// maxFeeOff: the most of the fee a refer offer takes off this job (₹, before GST)
+const calculateJobFee = (workerQuoteAmount, config = {}, maxFeeOff = 0) => {
     const quote = Math.max(0, Number(workerQuoteAmount) || 0);
     const rawMode = String(config.mode || config.type || 'TIERED').toUpperCase();
     const mode = (rawMode === 'PERCENT' || rawMode === 'PERCENTAGE') ? 'PERCENTAGE'
@@ -40,6 +41,8 @@ const calculateJobFee = (workerQuoteAmount, config = {}) => {
 
     // Round platform fee to 2 decimal places
     platformFee = Math.round(platformFee * 100) / 100;
+    const feeOff = Math.min(platformFee, Math.max(0, Number(maxFeeOff) || 0));
+    platformFee = Math.round((platformFee - feeOff) * 100) / 100;
 
     // GST on Platform Fee (e.g. 66 * 18% = 11.88)
     const gstAmount = Math.round(((platformFee * gstRate) / 100) * 100) / 100;
@@ -50,6 +53,7 @@ const calculateJobFee = (workerQuoteAmount, config = {}) => {
     return {
         workerServiceAmount: quote,
         platformFee,
+        feeOff,
         gstAmount,
         gstRate,
         customerTotal,

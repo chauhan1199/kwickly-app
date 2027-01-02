@@ -90,6 +90,19 @@ jobs:
           "$adb" shell uiautomator dump /sdcard/ui.xml || true
           "$adb" shell cat /sdcard/ui.xml > ui.xml || true
           echo "::notice::On screen: $(grep -oE '(text|content-desc)="[^"]+"' ui.xml | cut -d'"' -f2 | sort -u | head -20 | paste -sd'|' | cut -c1-600)"
+          # The sign-up form, with the friend's code field open
+          tap() {
+            "$adb" shell uiautomator dump /sdcard/ui.xml > /dev/null; "$adb" shell cat /sdcard/ui.xml > ui.xml
+            at=$(tr '>' '\n' < ui.xml | grep -F "\"$1" | grep -oE 'bounds="[^"]+"' | tail -1 | grep -oE '[0-9]+' | paste -sd' ')
+            [ -n "$at" ] || { echo "::error::Not on screen: $1"; "$adb" exec-out screencap -p > signup.png; exit 1; }
+            set -- $at; "$adb" shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); sleep 6
+          }
+          tap 'Create Account'
+          "$adb" exec-out screencap -p > signup.png
+          tap 'Have a friend'
+          "$adb" exec-out screencap -p > signup-code.png
+          "$adb" shell uiautomator dump /sdcard/ui.xml > /dev/null; "$adb" shell cat /sdcard/ui.xml > ui.xml
+          echo "::notice::Sign-up form: $(tr '>' '\n' < ui.xml | grep -oE ' text="[^"]+".*bounds="[^"]+"' | sed -E 's/ text="([^"]+)".*bounds="([^"]+)"/\1 \2/' | paste -sd'|' | cut -c1-1500)"
           grep -A12 -E "FATAL EXCEPTION|Fatal signal" logcat.txt | head -14 | cut -c1-300 | sed 's/^/::error::/' || true
           [ -n "$("$adb" shell pidof com.kwicklymobile)" ] || { echo "::error::The app closed by itself"; exit 1; }
       - uses: actions/upload-artifact@v7
@@ -98,6 +111,8 @@ jobs:
           name: emulator-screen
           path: |
             mobile/screen.png
+            mobile/signup.png
+            mobile/signup-code.png
             mobile/logcat.txt
           if-no-files-found: ignore
           retention-days: 14

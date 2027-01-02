@@ -12,6 +12,7 @@ const Suggestion = require('../suggestion/suggestion.model');
 const { triggerDashboardUpdate } = require('../../helpers/socket.helper');
 const WalletTxn = require('../wallet/wallet.model');
 const { buildReceiptPdf, jobReceiptData } = require('../../helpers/receiptPdf.helper');
+const { referralSummary, addFriendCode } = require('../../helpers/referral.helper');
 
 // The saved password/MPIN hash must never leave the server
 const withoutPassword = (user) => {
@@ -290,6 +291,17 @@ exports.getWorkerProfile = catchAsync(async (req, res) => {
 
     await setCache(cacheKey, responseData, 120); // 2 min TTL for zero latency
     return successResponse(res, responseData, 'Worker profile fetched');
+});
+
+// ─── Refer & Earn ─────────────────────────────────────────────────────────────
+exports.getReferral = catchAsync(async (req, res) => {
+    return successResponse(res, await referralSummary(req.user._id), 'Referral fetched');
+});
+
+exports.addReferralCode = catchAsync(async (req, res) => {
+    const problem = await addFriendCode(req.user._id, req.body?.code);
+    if (problem) return errorResponse(res, problem, StatusCodes.BAD_REQUEST);
+    return successResponse(res, await referralSummary(req.user._id), 'Referral code added');
 });
 
 // ─── Favourite workers ────────────────────────────────────────────────────────

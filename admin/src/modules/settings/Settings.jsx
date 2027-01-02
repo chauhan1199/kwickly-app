@@ -69,6 +69,7 @@ export default function Settings() {
   const tabs = [
     { key: 'fees', label: '💰 Fees & Payments' },
     { key: 'wallet', label: '👛 Wallet & Trials' },
+    { key: 'refer', label: '🎁 Refer & Earn' },
     { key: 'radius', label: '📍 Search Radius' },
     { key: 'branding', label: '🏷️ Branding' },
     { key: 'legal', label: '📜 Legal & Policies' },
@@ -410,6 +411,71 @@ export default function Settings() {
                 value={settings.topupPresets}
                 onChange={e => set('topupPresets', e.target.value)}
                 placeholder="50,100,200,500"
+              />
+            </div>
+          </div>
+        )}
+
+        {/* REFER & EARN */}
+        {activeTab === 'refer' && (
+          <div>
+            <div className="settings-section-title">Refer & Earn Offer</div>
+            <div className="settings-row">
+              <div>
+                <div className="settings-label">Offer is on</div>
+                <div className="settings-hint">When a friend's first service is paid, both customers get the platform fee off. Services already earned stay valid when this is off.</div>
+              </div>
+              <div
+                className={`toggle ${settings.referralEnabled !== false ? 'on' : ''}`}
+                onClick={() => set('referralEnabled', settings.referralEnabled === false)}
+              />
+            </div>
+            <div className="settings-row">
+              <div>
+                <div className="settings-label">Services with fee off</div>
+                <div className="settings-hint">How many services each of the two friends gets</div>
+              </div>
+              <input
+                type="number"
+                className="form-control"
+                style={{ width: 100 }}
+                value={settings.referralServices ?? 2}
+                onChange={e => setLocal('referralServices', e.target.value)}
+                onBlur={e => save('referralServices', Number(e.target.value))}
+                min="1" max="10"
+              />
+            </div>
+            <div className="settings-row">
+              <div>
+                <div className="settings-label">Most fee off on one service</div>
+                <div className="settings-hint">The worker always gets the full quote. Only the platform fee is reduced, and the GST with it.</div>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span style={{ fontSize: 16 }}>₹</span>
+                <input
+                  type="number"
+                  className="form-control"
+                  style={{ width: 100 }}
+                  value={settings.referralMaxOff ?? 100}
+                  onChange={e => setLocal('referralMaxOff', e.target.value)}
+                  onBlur={e => save('referralMaxOff', Number(e.target.value))}
+                  min="1" max="5000"
+                />
+              </div>
+            </div>
+            <div className="settings-row">
+              <div>
+                <div className="settings-label">App download link</div>
+                <div className="settings-hint">Added to the invitation message. Leave empty until the app has a public link.</div>
+              </div>
+              <input
+                type="url"
+                className="form-control"
+                style={{ width: 280 }}
+                value={settings.appLink || ''}
+                onChange={e => setLocal('appLink', e.target.value)}
+                onBlur={e => save('appLink', e.target.value.trim())}
+                placeholder="https://"
               />
             </div>
           </div>
@@ -800,7 +866,7 @@ In accordance with Information Technology Rules, contact our Grievance Officer a
                         { question: 'Can I manage product inventory, discounts, and out-of-stock items?', answer: 'Yes! From your Merchant Dashboard, you can toggle item availability on/off instantly, update prices, add promotional discounts, and edit inventory with zero delay.', targetRole: 'SHOP', order: 20 },
 
                         // General FAQs (4)
-                        { question: 'How does the Kwickly Referral Program work?', answer: 'Share your unique referral code or link with friends and family from the "Refer & Earn" screen. When they sign up and complete their first verified booking or order, both of you receive bonus wallet cash.', targetRole: 'ALL', order: 21 },
+                        { question: 'How does the Kwickly Referral Program work?', answer: 'Open "Refer & Earn" in your profile and share your code. When your friend signs up with it and their first service is paid, Kwickly\'s fee comes off the next services of both of you. The screen shows the current offer and how many you have left.', targetRole: 'ALL', order: 21 },
                         { question: 'Is my personal information and payment data safe?', answer: 'Absolutely. Kwickly uses bank-grade 256-bit TLS encryption. We adhere strictly to Indian IT laws and the Digital Personal Data Protection Act. We never store your UPI PINs, NetBanking passwords, or card CVVs.', targetRole: 'ALL', order: 22 },
                         { question: 'How do I contact Kwickly Support if I need help with an order or booking?', answer: 'You can reach our 24/7 Customer Care team directly through the in-app "Help & Support" chat, by tapping "Need Help" on any active booking screen, or by emailing support@kwickly.com.', targetRole: 'ALL', order: 23 },
                         { question: 'What should I do if I change my mobile phone number?', answer: 'You can log into your account using your registered number and update your mobile number under Profile Settings. An OTP verification on both your old and new number will ensure secure migration.', targetRole: 'ALL', order: 24 }

@@ -233,7 +233,7 @@ const LiveBidsScreen = ({ route, navigation }) => {
   const handleAccept = async (bid) => {
     setIsAccepting(true);
     try {
-      const res = await jobService.acceptQuote(bid._id);
+      const res = await jobService.acceptQuote(bid._id, bid.customerPayable);
       if (res.data?.status === 'success') {
         const { job, quote } = res.data.data;
         setJobStatus(job?.status || 'ALLOCATED');
@@ -246,6 +246,7 @@ const LiveBidsScreen = ({ route, navigation }) => {
       }
     } catch (e) {
       Alert.alert('Error', e?.message || e?.response?.data?.message || 'Failed to accept quote');
+      loadBids(); // the price or the quote may have changed
     } finally {
       setIsAccepting(false);
     }
@@ -493,6 +494,11 @@ const LiveBidsScreen = ({ route, navigation }) => {
                   {bid.customerPayable && bid.customerPayable !== bid.amount && (
                     <Text style={{ fontSize: 10, color: theme.colors.textDim, marginBottom: 4 }}>
                       incl. ₹{bid.platformFee} fee + GST
+                    </Text>
+                  )}
+                  {bid.feeOff > 0 && (
+                    <Text style={{ fontSize: 10.5, fontWeight: '700', color: '#059669', marginBottom: 4 }}>
+                      Refer offer: ₹{bid.feeOff} fee off
                     </Text>
                   )}
                   {isHired ? (

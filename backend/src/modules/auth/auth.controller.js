@@ -179,6 +179,7 @@ exports.verifyOTP = catchAsync(async (req, res) => {
 
     // P0 FIX: Do NOT silently change user role. Each {phone, role} pair is a separate account.
     let user = await Customer.findOne({ phone, role });
+    let referralProblem; // a wrong friend's code never stops the sign-up; the app says so
 
     if (user) {
         if (user.isDeleted) {
@@ -211,6 +212,11 @@ exports.verifyOTP = catchAsync(async (req, res) => {
         
         user = await Customer.create(payload);
 
+        if (role === 'CUSTOMER' && req.body.referralCode) {
+            const { addFriendCode } = require('../../helpers/referral.helper');
+            referralProblem = await addFriendCode(user._id, req.body.referralCode).catch(() => 'This referral code could not be added. Please try again in Refer & Earn.');
+        }
+
         if (role === 'SHOP') {
             const Shop = require('../shop/shop.model');
             await Shop.getOrCreateForOwner(user._id, user.name);
@@ -238,6 +244,7 @@ exports.verifyOTP = catchAsync(async (req, res) => {
     return successResponse(res, {
         token,
         user: safeUser,
+        ...(referralProblem ? { referralProblem } : {}),
         isNew: !user.password // Prompt MPIN creation if MPIN is not set
     }, AUTH.OTP_VERIFIED);
 });

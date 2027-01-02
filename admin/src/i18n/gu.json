@@ -3745,5 +3745,18 @@
 "Shown on the Help & Support page of the app.":"ઍપના Help & Support પેજ પર દેખાય છે.",
 "Please enter a valid phone number":"કૃપા કરીને સાચો ફોન નંબર નાખો",
 "Enter a valid phone number":"સાચો ફોન નંબર નાખો",
-"The customer has not sent a UTR number for this order, so there is nothing to confirm yet.":"ગ્રાહકે આ ઓર્ડરનો UTR નંબર મોકલ્યો નથી, એટલે હમણાં પાકું કરવા માટે કંઈ નથી."
+"The customer has not sent a UTR number for this order, so there is nothing to confirm yet.":"ગ્રાહકે આ ઓર્ડરનો UTR નંબર મોકલ્યો નથી, એટલે હમણાં પાકું કરવા માટે કંઈ નથી.",
+"Open \"Refer & Earn\" in your profile and share your code. When your friend signs up with it and their first service is paid, Kwickly's fee comes off the next services of both of you. The screen shows the current offer and how many you have left.":"તમારી પ્રોફાઇલમાં \"રેફર કરો અને બચાવો\" ખોલો અને તમારો કોડ શેર કરો. જ્યારે તમારો મિત્ર એ કોડથી એકાઉન્ટ બનાવે અને તેની પહેલી સર્વિસનું પેમેન્ટ થઈ જાય, ત્યારે તમારા બંનેની આગલી સર્વિસમાં Kwickly ની ફી નીકળી જાય છે. હાલની ઑફર અને બાકી રહેલી સર્વિસ એ જ સ્ક્રીન પર દેખાય છે.",
+"🎁 Refer & Earn":"🎁 રેફર કરો અને બચાવો",
+"Refer & Earn Offer":"રેફર ઑફર",
+"Offer is on":"ઑફર ચાલુ છે",
+"When a friend's first service is paid, both customers get the platform fee off. Services already earned stay valid when this is off.":"મિત્રની પહેલી સર્વિસનું પેમેન્ટ થાય ત્યારે બંને ગ્રાહકોને પ્લેટફોર્મ ફીની છૂટ મળે છે. આ બંધ કરો તો પણ પહેલાં મળેલી છૂટ ચાલુ રહે છે.",
+"Services with fee off":"ફીની છૂટવાળી સર્વિસ",
+"How many services each of the two friends gets":"બંને મિત્રોમાંથી દરેકને કેટલી સર્વિસ પર છૂટ મળશે",
+"Most fee off on one service":"એક સર્વિસ પર વધુમાં વધુ ફીની છૂટ",
+"The worker always gets the full quote. Only the platform fee is reduced, and the GST with it.":"વર્કરને હંમેશા પૂરી રકમ મળે છે. ફક્ત પ્લેટફોર્મ ફી અને તેનો GST ઓછો થાય છે.",
+"App download link":"ઍપ ડાઉનલોડ લિંક",
+"Added to the invitation message. Leave empty until the app has a public link.":"આ આમંત્રણના મેસેજમાં ઉમેરાય છે. ઍપની પબ્લિક લિંક ન હોય ત્યાં સુધી ખાલી રાખો.",
+"Fee off (refer offer)":"ફીની છૂટ (રેફર ઑફર)",
+"Refer & Earn offer unlocked 🎁":"રેફર ઑફર મળી ગઈ 🎁"
 }

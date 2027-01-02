@@ -20,6 +20,7 @@ const verifyOTPSchema = Joi.object({
     code: Joi.string().length(4).required(),
     role: Joi.string().valid('CUSTOMER', 'WORKER', 'SHOP').required(),
     name: Joi.string().min(2).optional(),
+    referralCode: Joi.string().trim().max(20).allow('').optional(),
     fcmToken: Joi.string().optional()
 });
 

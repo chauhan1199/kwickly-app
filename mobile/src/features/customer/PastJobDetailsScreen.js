@@ -375,6 +375,11 @@ const PastJobDetailsScreen = ({ route, navigation }) => {
                   <Text style={styles.invoiceMuted}>₹{taxesFees}</Text>
                 </View>
               )}
+              {jobData.payment?.feeOff > 0 && (
+                <View style={styles.invoiceRow}>
+                  <Text style={[styles.invoiceMuted, { color: '#059669' }]}>Refer offer: ₹{jobData.payment.feeOff} fee already taken off</Text>
+                </View>
+              )}
               
               <View style={styles.separator} />
               

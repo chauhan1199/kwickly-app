@@ -58,6 +58,12 @@ const AppSettingsSchema = new mongoose.Schema({
         maxKm: { type: Number, default: 25 },
         expansionIntervalMinutes: { type: Number, default: 1 }
     },
+    referral: {
+        enabled: { type: Boolean, default: true },
+        services: { type: Number, default: 2 },  // services with the fee off for each of the two friends
+        maxOff: { type: Number, default: 100 },  // most fee (₹) off one service
+        appLink: { type: String, default: '' }   // sent with the invitation
+    },
     maintenance: {
         mode: { type: Boolean, default: false },
         message: { type: String, default: 'We are currently under maintenance. Please try again later.' }

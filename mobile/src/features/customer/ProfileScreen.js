@@ -75,7 +75,7 @@ const ProfileScreen = ({ navigation }) => {
     { id: 9, title: 'Favourite Workers', sub: 'Book the same worker again', icon: 'people', color: '#ef4444' },
     { id: 1, title: 'Saved Addresses', sub: `${user?.addresses?.length || 0} saved`, icon: 'location', color: '#ef4444' },
     { id: 2, title: 'Payment Methods', sub: `${pmCount} saved`, icon: 'card', color: '#3b82f6' },
-    { id: 3, title: 'Share App', sub: 'Invite friends & family', icon: 'gift', color: '#f5b300' },
+    { id: 3, title: 'Refer & Earn', sub: 'Invite friends, both save on fees', icon: 'gift', color: '#f5b300' },
     { id: 4, title: 'Help & Support', sub: '24/7 available', icon: 'chat', color: '#ec4899' },
     { id: 5, title: 'T&C / Privacy', sub: '', icon: 'doc', color: '#f97316' },
   ];

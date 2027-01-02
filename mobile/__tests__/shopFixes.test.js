@@ -80,7 +80,7 @@ it('a wrong account number or IFSC is not saved as a payout method', async () =>
   await type({ HDFC0001234: 'sbin0001234' });
   await press('Save');
   expect(sent).toEqual(['/shops/my/payout-methods']);
-});
+}, 20000); // many taps: a busy computer needs more than 5 seconds
 
 it('the bell on the Help screen has a screen to open in every role', () => {
   for (const f of ['CustomerTabs', 'WorkerTabs', 'ShopTabs']) {

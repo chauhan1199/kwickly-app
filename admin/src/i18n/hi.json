@@ -3745,5 +3745,18 @@
 "Shown on the Help & Support page of the app.":"ऐप के Help & Support पेज पर दिखता है।",
 "Please enter a valid phone number":"कृपया सही फ़ोन नंबर डालें",
 "Enter a valid phone number":"सही फ़ोन नंबर डालें",
-"The customer has not sent a UTR number for this order, so there is nothing to confirm yet.":"ग्राहक ने इस ऑर्डर का UTR नंबर नहीं भेजा है, इसलिए अभी पक्का करने के लिए कुछ नहीं है।"
+"The customer has not sent a UTR number for this order, so there is nothing to confirm yet.":"ग्राहक ने इस ऑर्डर का UTR नंबर नहीं भेजा है, इसलिए अभी पक्का करने के लिए कुछ नहीं है।",
+"Open \"Refer & Earn\" in your profile and share your code. When your friend signs up with it and their first service is paid, Kwickly's fee comes off the next services of both of you. The screen shows the current offer and how many you have left.":"अपनी प्रोफ़ाइल में \"रेफ़र करें और बचाएं\" खोलें और अपना कोड शेयर करें। जब आपका दोस्त उस कोड से अकाउंट बनाता है और उसकी पहली सर्विस का पेमेंट हो जाता है, तो आप दोनों की अगली सर्विस में Kwickly की फ़ीस हट जाती है। अभी का ऑफ़र और बची हुई सर्विस उसी स्क्रीन पर दिखती हैं।",
+"🎁 Refer & Earn":"🎁 रेफ़र करें और बचाएं",
+"Refer & Earn Offer":"रेफ़र ऑफ़र",
+"Offer is on":"ऑफ़र चालू है",
+"When a friend's first service is paid, both customers get the platform fee off. Services already earned stay valid when this is off.":"दोस्त की पहली सर्विस का पेमेंट होने पर दोनों ग्राहकों को प्लेटफ़ॉर्म फ़ीस की छूट मिलती है। इसे बंद करने पर भी पहले मिली हुई छूट चलती रहती है।",
+"Services with fee off":"फ़ीस की छूट वाली सर्विस",
+"How many services each of the two friends gets":"दोनों दोस्तों में से हर एक को कितनी सर्विस पर छूट मिलेगी",
+"Most fee off on one service":"एक सर्विस पर ज़्यादा से ज़्यादा फ़ीस की छूट",
+"The worker always gets the full quote. Only the platform fee is reduced, and the GST with it.":"वर्कर को हमेशा पूरी रकम मिलती है। सिर्फ़ प्लेटफ़ॉर्म फ़ीस और उसका GST कम होता है।",
+"App download link":"ऐप डाउनलोड लिंक",
+"Added to the invitation message. Leave empty until the app has a public link.":"यह बुलावे के मैसेज में जुड़ता है। जब तक ऐप का पब्लिक लिंक न हो, खाली रखें।",
+"Fee off (refer offer)":"फ़ीस की छूट (रेफ़र ऑफ़र)",
+"Refer & Earn offer unlocked 🎁":"रेफ़र ऑफ़र मिल गया 🎁"
 }

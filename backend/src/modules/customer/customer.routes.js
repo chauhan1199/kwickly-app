@@ -33,6 +33,10 @@ router.get('/jobs/active', authorize('CUSTOMER'), customerController.getActiveJo
 router.get('/jobs/:id/receipt', authorize('CUSTOMER'), customerController.getJobReceipt);
 router.get('/jobs/:id/receipt-pdf', authorize('CUSTOMER'), customerController.getJobReceiptPdf);
 
+// -- Refer & Earn --
+router.get('/me/referral', authorize('CUSTOMER'), customerController.getReferral);
+router.post('/me/referral', authorize('CUSTOMER'), customerController.addReferralCode);
+
 // -- Favourite Workers --
 router.get('/me/favourites', authorize('CUSTOMER'), customerController.getFavouriteWorkers);
 router.put('/me/favourites/:workerId', authorize('CUSTOMER'), customerController.addFavouriteWorker);

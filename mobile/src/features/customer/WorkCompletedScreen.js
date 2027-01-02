@@ -518,6 +518,12 @@ const WorkCompletedScreen = ({ route, navigation }) => {
             <Text style={styles.invoiceMuted}>₹{platformFee.toFixed(2)}</Text>
           </View>
 
+          {activeJob?.payment?.feeOff > 0 && (
+            <View style={styles.invoiceRow}>
+              <Text style={{ color: '#059669', fontWeight: '600', fontSize: 13.5 }}>Refer offer: ₹{activeJob.payment.feeOff} fee already taken off</Text>
+            </View>
+          )}
+
           {gst > 0 && (
             <View style={styles.invoiceRow}>
               <Text style={styles.invoiceMuted}>GST (18% on platform fee)</Text>

@@ -62,6 +62,7 @@ const RoleSelection = ({ navigation, route }) => {
   const [selectedRole, setSelectedRole] = useState(route?.params?.role || 'CUSTOMER');
   const [phoneNumber, setPhoneNumber] = useState(route?.params?.prefillPhone || '');
   const [fullName, setFullName] = useState('');
+  const [friendCode, setFriendCode] = useState(null); // null: the field is closed
   const [otpMethod, setOtpMethod] = useState('SMS');
   const [focusedInput, setFocusedInput] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -155,6 +156,7 @@ const RoleSelection = ({ navigation, route }) => {
         // What the server really used: it sends an SMS when WhatsApp cannot deliver
         otpMethod: sent.data?.data?.channel || 'SMS',
         fullName: fullName.trim(),
+        referralCode: selectedRole === 'CUSTOMER' ? friendCode?.trim() || undefined : undefined,
       });
     } catch (error) {
       const errMsg = getApiErrorMessage(error, 'Could not send OTP. Please try again.');
@@ -340,6 +342,38 @@ const RoleSelection = ({ navigation, route }) => {
                     </TouchableOpacity>
                   ) : null}
                 </TouchableOpacity>
+
+                {/* A friend's Refer & Earn code: only for customers, and never required */}
+                {selectedRole === 'CUSTOMER' && (friendCode === null ? (
+                  <TouchableOpacity onPress={() => setFriendCode('')} style={{ alignSelf: 'flex-start', paddingVertical: 6 }} accessibilityRole="button">
+                    <Text style={{ color: PURPLE, fontSize: 12.5, fontWeight: '700' }}>Have a friend's code?</Text>
+                  </TouchableOpacity>
+                ) : (
+                  <View
+                    style={[
+                      styles.inputContainer,
+                      isSmallScreen && { height: 40, paddingHorizontal: 10 },
+                      { marginTop: 8, backgroundColor: inputBg, borderColor: focusedInput === 'code' ? PURPLE : inputBorder },
+                    ]}
+                  >
+                    <TextInput
+                      autoFocus
+                      style={[styles.inputText, { color: textMain, fontSize: isSmallScreen ? 13.5 : 15 }]}
+                      placeholder="Friend's code (optional)"
+                      autoCapitalize="characters"
+                      autoCorrect={false}
+                      maxLength={6}
+                      value={friendCode}
+                      onChangeText={(t) => setFriendCode(t.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+                      onFocus={() => setFocusedInput('code')}
+                      onBlur={() => setFocusedInput(null)}
+                      returnKeyType="done"
+                    />
+                    <TouchableOpacity onPress={() => setFriendCode(null)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel="Remove">
+                      <X size={15} color={textSub} />
+                    </TouchableOpacity>
+                  </View>
+                ))}
 
                 {/* OTP Delivery Method Selection */}
                 <Text style={[styles.fieldLabel, { color: textSub, marginTop: isSmallScreen ? 4 : 8, fontSize: isSmallScreen ? 10 : 10.5, marginBottom: isSmallScreen ? 3 : 6 }]}>Receive OTP Via</Text>

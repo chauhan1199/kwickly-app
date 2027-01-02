@@ -33,6 +33,12 @@ export const customerService = {
   getWorkerProfile: (workerId) =>
     withErrorHandling(() => api.get(`/customers/workers/${workerId}/profile`)),
 
+  getReferral: () =>
+    withErrorHandling(() => api.get('/customers/me/referral')),
+
+  addReferralCode: (code) =>
+    withErrorHandling(() => api.post('/customers/me/referral', { code })),
+
   getFavourites: () =>
     withErrorHandling(() => api.get('/customers/me/favourites')),
 

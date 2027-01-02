@@ -10,6 +10,7 @@ const { uploadImage } = require('../../services/cloudinary.service');
 const { validateMediaUrl } = require('../../helpers/uploadValidation.helper');
 const { notifyUser, notifyNewJob } = require('../../helpers/notifyUser.helper');
 const { findEligibleWorkers, chosenRadiusKm } = require('../../helpers/worker.helper');
+const { rewardReferral } = require('../../helpers/referral.helper');
 const { haversineDistance, calculateETA } = require('../../helpers/geo.helper');
 const { MAX_ACTIVE_JOBS, MAX_AVAILABLE_JOBS, GEOFENCE_MAX_METERS, JOB_ELIGIBLE_WORKERS_TTL, OTP_MIN, OTP_MAX } = require('../../constants/business');
 const mongoose = require('mongoose');
@@ -748,6 +749,7 @@ const confirmJobUpiPayment = async ({ jobId, how = 'admin' }) => {
         throw error;
     }
 
+    await rewardReferral(job.customerId);
     logger.info(`[Job] UPI payment for job #${job._id} confirmed (${how}, UTR: ${job.payment?.utrNumber})`);
 
     await delCache(`session:${job.workerId}`);
@@ -1054,6 +1056,7 @@ exports.payJob = catchAsync(async (req, res) => {
         if (useTransaction) await session.commitTransaction();
         if (useTransaction) session.endSession();
 
+        await rewardReferral(job.customerId);
         await delCache(`session:${job.workerId}`);
         emitToRoom(`worker_${job.workerId}`, 'JOB_PAID', { jobId: job._id });
         emitToAll('DASHBOARD_UPDATE', { type: 'JOB_STATUS_CHANGED', jobId: job._id, status: job.status });
@@ -1887,6 +1890,7 @@ exports.confirmCashPayment = catchAsync(async (req, res) => {
         if (useTransaction) await session.commitTransaction();
         if (session) session.endSession();
 
+        await rewardReferral(job.customerId);
         await delCache(`session:${job.workerId}`);
         emitToRoom(`customer_${job.customerId}`, 'JOB_PAID', { jobId: job._id, method: 'CASH', paymentStatus: 'PAID' });
         emitToRoom(`worker_${job.workerId}`, 'JOB_PAID', { jobId: job._id, method: 'CASH', paymentStatus: 'PAID' });
