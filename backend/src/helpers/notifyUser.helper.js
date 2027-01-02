@@ -175,25 +175,27 @@ const getAccessToken = async (account) => {
     return accessToken.value;
 };
 
-/** FCM HTTP v1. A device that no longer has the app is forgotten. */
+const postToFcm = async (account, payload) => fetch(`https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${await getAccessToken(account)}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(PUSH_TIMEOUT_MS)
+});
+
+/** FCM HTTP v1. A device that no longer has the app is forgotten; only then it returns 'UNREGISTERED'. */
 const sendViaServiceAccount = async (account, fcmToken, title, body, data) => {
-    const res = await fetch(`https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${await getAccessToken(account)}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-            message: {
-                token: fcmToken,
-                notification: { title, body },
-                data,
-                android: {
-                    priority: 'HIGH',
-                    ...(data.action === 'NEW_JOB' || data.action === 'DIRECT_JOB_REQUEST' ? { ttl: JOB_PUSH_TTL } : {}),
-                    notification: { sound: 'default', channel_id: 'kwickly_notifications' }
-                },
-                apns: { payload: { aps: { sound: 'default', badge: 1 } } }
-            }
-        }),
-        signal: AbortSignal.timeout(PUSH_TIMEOUT_MS)
+    const res = await postToFcm(account, {
+        message: {
+            token: fcmToken,
+            notification: { title, body },
+            data,
+            android: {
+                priority: 'HIGH',
+                ...(data.action === 'NEW_JOB' || data.action === 'DIRECT_JOB_REQUEST' ? { ttl: JOB_PUSH_TTL } : {}),
+                notification: { sound: 'default', channel_id: 'kwickly_notifications' }
+            },
+            apns: { payload: { aps: { sound: 'default', badge: 1 } } }
+        }
     });
     if (res.ok) return;
 
@@ -202,9 +204,35 @@ const sendViaServiceAccount = async (account, fcmToken, title, body, data) => {
     if ((error.details || []).some(d => d.errorCode === 'UNREGISTERED')) {
         const Customer = require('../modules/customer/customer.model');
         await Customer.updateMany({ fcmToken }, { $unset: { fcmToken: 1 } });
-        return;
+        return 'UNREGISTERED';
     }
     throw new Error(`${res.status} ${error.status || ''} ${error.message || ''}`);
+};
+
+/**
+ * For the admin's test button. Without a phone it only asks Google to accept the key (nothing is sent);
+ * with one it sends a real push. Returns null when it worked, else the reason to show.
+ */
+const testPush = async (fcmToken) => {
+    if (!(process.env.FIREBASE_SERVICE_ACCOUNT || '').trim()) {
+        return 'The Firebase key is not on the server. Add FIREBASE_SERVICE_ACCOUNT in Render and save.';
+    }
+    const account = getServiceAccount();
+    if (!account) return 'The Firebase key on the server is incomplete. Paste the whole JSON file again in Render.';
+    accessToken = { value: null, expiresAt: 0, email: null }; // a key deleted in Firebase must not pass on an old sign-in
+    try {
+        if (fcmToken) {
+            const gone = await sendViaServiceAccount(account, fcmToken, 'Kwickly test', 'Notifications are working on this phone.', { action: 'UPDATE' });
+            return gone ? 'The app is no longer on this phone. Install it, sign in again and retry.' : null;
+        }
+        const res = await postToFcm(account, { validate_only: true, message: { topic: 'kwickly_test', notification: { title: 'Kwickly test', body: 'Test' } } });
+        if (res.ok) return null;
+        const error = (await res.json().catch(() => ({}))).error || {};
+        throw new Error(`${res.status} ${error.status || ''} ${error.message || ''}`);
+    } catch (err) {
+        logger.error('[FCM] Test failed: ' + err.message);
+        return `Firebase did not accept it: ${err.message}`;
+    }
 };
 
 /**
@@ -322,4 +350,4 @@ const getFirebaseAdmin = () => {
     }
 };
 
-module.exports = { notifyUser, notifyNewJob, sendFCMPush };
+module.exports = { notifyUser, notifyNewJob, sendFCMPush, testPush };

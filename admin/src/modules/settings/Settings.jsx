@@ -14,6 +14,9 @@ export default function Settings() {
   const [activeTab, setActiveTab] = useState('fees')
   const [toast, setToast] = useState(null)
   const [confirmMaintenance, setConfirmMaintenance] = useState(false)
+  const [pushPhone, setPushPhone] = useState('')
+  const [pushTesting, setPushTesting] = useState(false)
+  const [pushResult, setPushResult] = useState(null)
 
   const showToast = (msg, type = 'success') => setToast({ msg, type })
 
@@ -29,6 +32,19 @@ export default function Settings() {
         setHealth(resp.data.data)
       }
     } catch (e) { /* ignored */ }
+  }
+
+  const testPush = async () => {
+    setPushTesting(true)
+    setPushResult(null)
+    try {
+      const resp = await api.post('/admin/test-push', { phone: pushPhone.trim() })
+      setPushResult({ ok: true, msg: resp.data.message })
+    } catch (e) {
+      if (!isAbortError(e)) setPushResult({ ok: false, msg: extractErrorMessage(e, 'Could not reach the server. Try again.') })
+    } finally {
+      setPushTesting(false)
+    }
   }
 
   const fetchSettings = async () => {
@@ -1046,6 +1062,31 @@ In accordance with Information Technology Rules, contact our Grievance Officer a
                 </div>
               </>
             )}
+
+            <div style={{ marginTop: 24 }}>
+              <div className="settings-section-title">Phone Notifications</div>
+              <div className="settings-row">
+                <div>
+                  <div className="settings-label">Test notification</div>
+                  <div className="settings-hint">Leave the number empty to check only the Firebase key. Enter a user's number to send a real notification; close the app on that phone first.</div>
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+                  <input
+                    type="tel"
+                    className="form-control"
+                    style={{ width: 170 }}
+                    value={pushPhone}
+                    onChange={e => setPushPhone(e.target.value.replace(/\D/g, ''))}
+                    maxLength={10}
+                    placeholder="10-digit number"
+                  />
+                  <button className="btn btn-primary" onClick={testPush} disabled={pushTesting}>{pushTesting ? 'Testing...' : 'Test notification'}</button>
+                </div>
+              </div>
+              {pushResult && (
+                <div className={`alert ${pushResult.ok ? 'alert-success' : 'alert-danger'}`} role="status" style={{ marginTop: 12 }}>{pushResult.msg}</div>
+              )}
+            </div>
 
             <div style={{ marginTop: 24 }}>
               <div className="settings-section-title">Platform Stats</div>

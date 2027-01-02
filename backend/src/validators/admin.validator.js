@@ -65,6 +65,12 @@ const createUserSchema = Joi.object({
     }).optional()
 });
 
+const testPushSchema = Joi.object({
+    phone: Joi.string().trim().pattern(/^[6-9]\d{9}$/).allow('').optional().messages({
+        'string.pattern.base': 'Enter a valid 10-digit Indian phone number starting with 6-9'
+    })
+});
+
 const updateUserSchema = Joi.object({
     name: Joi.string().min(2).max(100).pattern(/^[a-zA-Z\s.'-]+$/).optional().messages({
         'string.min': 'Name must be at least 2 characters',
@@ -190,6 +196,7 @@ const addKycDocSchema = Joi.object({
 module.exports = {
     createUserSchema,
     updateUserSchema,
+    testPushSchema,
     updateKYCSchema,
     toggleStatusSchema,
     adminCreateJobSchema,

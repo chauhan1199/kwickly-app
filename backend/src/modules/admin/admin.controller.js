@@ -1242,6 +1242,24 @@ exports.getPlatformHealth = catchAsync(async (req, res) => {
     return successResponse(res, health, 'Platform health fetched');
 });
 
+// Checks the Firebase key; with a phone number it also sends a test push to that user's phone
+exports.testPush = catchAsync(async (req, res) => {
+    const { phone } = req.body;
+    let users = [];
+    if (phone) {
+        users = await Customer.find({ phone, isDeleted: { $ne: true } }).select('+fcmToken').sort('-updatedAt').lean();
+        if (!users.length) return errorResponse(res, 'No user has this phone number.', StatusCodes.NOT_FOUND);
+        users = users.filter((u) => u.fcmToken);
+        if (!users.length) {
+            return errorResponse(res, 'This user\'s phone is not registered. Open the new app on it, sign in and allow notifications.', StatusCodes.BAD_REQUEST);
+        }
+    }
+    const { testPush } = require('../../helpers/notifyUser.helper');
+    const problem = await testPush(users[0]?.fcmToken);
+    if (problem) return errorResponse(res, problem, StatusCodes.BAD_REQUEST);
+    return successResponse(res, null, phone ? 'Sent. The notification should be on the phone now.' : 'The Firebase key is working.');
+});
+
 // ─── P1 FIX: Ledger now uses WalletTxn (not legacy Transaction model) ─────────
 exports.getLedger = catchAsync(async (req, res) => {
     const { page = 1, limit = 50, type } = req.query;

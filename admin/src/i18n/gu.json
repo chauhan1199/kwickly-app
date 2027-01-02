@@ -3758,5 +3758,19 @@
 "App download link":"ઍપ ડાઉનલોડ લિંક",
 "Added to the invitation message. Leave empty until the app has a public link.":"આ આમંત્રણના મેસેજમાં ઉમેરાય છે. ઍપની પબ્લિક લિંક ન હોય ત્યાં સુધી ખાલી રાખો.",
 "Fee off (refer offer)":"ફીની છૂટ (રેફર ઑફર)",
-"Refer & Earn offer unlocked 🎁":"રેફર ઑફર મળી ગઈ 🎁"
+"Refer & Earn offer unlocked 🎁":"રેફર ઑફર મળી ગઈ 🎁",
+"Could not reach the server. Try again.":"સર્વરનો સંપર્ક થયો નહીં. ફરી પ્રયાસ કરો.",
+"Phone Notifications":"ફોન નોટિફિકેશન",
+"Test notification":"નોટિફિકેશન ચકાસો",
+"Leave the number empty to check only the Firebase key. Enter a user's number to send a real notification; close the app on that phone first.":"ફક્ત Firebase key ચકાસવા નંબર ખાલી રાખો. સાચું નોટિફિકેશન મોકલવા યુઝરનો નંબર નાખો; પહેલા તે ફોનમાં એપ બંધ કરો.",
+"Testing...":"ચકાસણી ચાલુ છે...",
+"10-digit number":"10 અંકનો નંબર",
+"The Firebase key is not on the server. Add FIREBASE_SERVICE_ACCOUNT in Render and save.":"Firebase key સર્વર પર નથી. Render માં FIREBASE_SERVICE_ACCOUNT ઉમેરીને સેવ કરો.",
+"The Firebase key on the server is incomplete. Paste the whole JSON file again in Render.":"સર્વર પર Firebase key અધૂરી છે. Render માં આખી JSON ફાઇલ ફરી પેસ્ટ કરો.",
+"The app is no longer on this phone. Install it, sign in again and retry.":"આ ફોનમાં હવે એપ નથી. એપ ઇન્સ્ટોલ કરી ફરી સાઇન ઇન કરો અને ફરી ચકાસો.",
+"No user has this phone number.":"આ નંબરનો કોઈ યુઝર નથી.",
+"This user's phone is not registered. Open the new app on it, sign in and allow notifications.":"આ યુઝરનો ફોન રજિસ્ટર નથી. તેમાં નવી એપ ખોલો, સાઇન ઇન કરો અને નોટિફિકેશનની મંજૂરી આપો.",
+"Sent. The notification should be on the phone now.":"મોકલી દીધું. નોટિફિકેશન હવે ફોન પર આવી જવું જોઈએ.",
+"The Firebase key is working.":"Firebase key બરાબર કામ કરે છે.",
+"Firebase did not accept it: {0}":"Firebase એ સ્વીકાર્યું નહીં: {0}"
 }

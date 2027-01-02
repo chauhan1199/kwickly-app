@@ -4,7 +4,7 @@ const adminController = require('./admin.controller');
 const { authMiddleware } = require('../../middleware/auth.middleware');
 const authorize = require('../../middleware/role.middleware');
 const validate = require('../../middleware/validate.middleware');
-const { updateKYCSchema, createUserSchema, updateUserSchema, adminCreateJobSchema, adminUpdateJobSchema, adminCreateOrderSchema, extendSubscriptionSchema, addPayoutMethodSchema, editPayoutMethodSchema, addKycDocSchema } = require('../../validators/admin.validator');
+const { updateKYCSchema, createUserSchema, updateUserSchema, testPushSchema, adminCreateJobSchema, adminUpdateJobSchema, adminCreateOrderSchema, extendSubscriptionSchema, addPayoutMethodSchema, editPayoutMethodSchema, addKycDocSchema } = require('../../validators/admin.validator');
 const { createShopAdminSchema, updateShopAdminSchema, shopWalletSchema } = require('../../validators/shop.validator');
 const suggestionController = require('../suggestion/suggestion.controller');
 const disputeController = require('../dispute/dispute.controller');
@@ -53,6 +53,7 @@ router.post('/upload-image', upload.single('image'), async (req, res) => {
 router.get('/stats',    adminController.getStats);
 router.get('/badges',   adminController.getBadgeCounts);
 router.get('/health',   adminController.getPlatformHealth);
+router.post('/test-push', validate(testPushSchema), adminController.testPush);
 router.get('/ledger',   adminController.getLedger);
 
 // User management
