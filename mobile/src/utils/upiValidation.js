@@ -101,7 +101,7 @@ export const parseBankSms = (text) => {
     // Pattern 1: Targeted UPI Reference / UTR keywords
     // Matches: UPI:661508361033, UPI Ref: 661508361033, Ref No 661508361033, Txn ID 661508361033,
     // UPI/P2A/661508361033, UTR: 661508361033, RRN 661508361033, UPI-RR: 661508361033, etc.
-    const keywordRegex = /(?:upi\s*(?:ref(?:erence)?|txn(?:action)?(?:\s*id)?|rrn|id|no)?[:\s/_-]*|ref\s*(?:no|id|num)?[:\s/_-]*|rrn[:\s/_-]*|utr(?:\s*no)?[:\s/_-]*|urn[:\s/_-]*|imps\s*ref[:\s/_-]*|txn\s*ref[:\s/_-]*|approval\s*ref[:\s/_-]*|upi\/(?:p2a|p2p|cr|dr)?\/?)\D*?(\d{12})/i;
+    const keywordRegex = /(?:upi\s*(?:ref(?:erence)?|txn(?:action)?(?:\s*id)?|rrn|id|no)?[:\s/_-]*|ref\s*(?:no|id|num)?[:\s/_-]*|rrn[:\s/_-]*|utr(?:\s*no)?[:\s/_-]*|urn[:\s/_-]*|imps\s*ref[:\s/_-]*|txn\s*ref[:\s/_-]*|approval\s*ref[:\s/_-]*|upi\/(?:p2a|p2p|cr|dr)?\/?)\D*?(\d{12})(?![\d@])/i; // 12 digits before an @ are a phone-number UPI ID
     const utrMatch = keywordRegex.exec(clean);
     if (utrMatch && isValidUtr(utrMatch[1])) {
         utr = utrMatch[1];
@@ -115,7 +115,7 @@ export const parseBankSms = (text) => {
             if (accMatch[1]) accountNumbers.add(accMatch[1]);
         }
 
-        const standaloneMatches = clean.match(/\b(\d{12})\b/g);
+        const standaloneMatches = clean.match(/\b(\d{12})\b(?!@)/g);
         if (standaloneMatches) {
             for (const candidate of standaloneMatches) {
                 if (!accountNumbers.has(candidate) && isValidUtr(candidate)) {
@@ -131,21 +131,22 @@ export const parseBankSms = (text) => {
     // a) Amount BEFORE verb: "₹282.04 sent to GHANSHYAM" or "Rs. 282 debited"
     // b) Amount AFTER verb: "sent ₹282.04 to GHANSHYAM" or "debited by Rs 282.04"
     let amount = null;
+    const amtText = clean.replace(/(\d),(?=\d)/g, '$1'); // "1,500.00" -> "1500.00"
 
     // Step 2a: Amount before action verb (e.g. "₹282.04 sent to GHANSHYAM", "Rs 282 debited")
     const amtBeforeRegex = /(?:Rs\.?|INR|₹)\s*([0-9]+(?:\.[0-9]{1,2})?)\s*(?:debited|sent|transferred|paid)/i;
-    const beforeMatch = amtBeforeRegex.exec(clean);
+    const beforeMatch = amtBeforeRegex.exec(amtText);
     if (beforeMatch) {
         amount = parseFloat(beforeMatch[1]);
     } else {
         // Step 2b: Amount after action verb (e.g. "debited for Rs 282.04", "paid ₹282.04")
         const amtAfterRegex = /(?:debited\s*(?:by|with|for)?|paid\s*(?:to\s*[^,\n\r]+?)?|sent\s*(?:to\s*[^,\n\r]+?)?|transferred\s*|txn\s*(?:of)?)\s*(?:Rs\.?|INR|₹)?\s*([0-9]+(?:\.[0-9]{1,2})?)/i;
-        const afterMatch = amtAfterRegex.exec(clean);
+        const afterMatch = amtAfterRegex.exec(amtText);
         if (afterMatch) {
             amount = parseFloat(afterMatch[1]);
         } else {
             // Step 2c: General amount search strictly before any "Bal / Balance" substring
-            const preBalancePart = clean.split(/(?:bal(?:ance)?|avl\s*bal|total\s*bal)/i)[0];
+            const preBalancePart = amtText.split(/(?:bal(?:ance)?|avl\s*bal|total\s*bal)/i)[0];
             const generalAmtRegex = /(?:Rs\.?|INR|₹)\s*([0-9]+(?:\.[0-9]{1,2})?)/i;
             const genMatch = generalAmtRegex.exec(preBalancePart);
             if (genMatch) {

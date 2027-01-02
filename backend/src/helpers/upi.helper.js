@@ -125,8 +125,9 @@ const parseBankCreditSms = (text) => {
     if (/\b(debited|sent|withdrawn)\b|\bpaid\s+to\b/i.test(clean)) return null;
     if (/\b(failed|declined|reversed|unsuccessful)\b/i.test(clean)) return null;
     const preBal = clean.split(/(?:avl\.?\s*bal|available\s*bal|\bbal(?:ance)?\b)/i)[0];
-    const amtMatch = preBal.match(/(?:credited\s*(?:by|with)?\s*(?:Rs\.?|INR|₹)?\s*|Rs\.?\s*|INR\s*|₹\s*)([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i);
-    const utrMatch = clean.match(/(?:Ref\s*No\.?|UTR|RRN|UPI\s*Ref(?:\s*No)?\.?|Txn(?:\s*Id)?|UPI\/)\s*[:\-]?\s*([0-9]{12})/i) || clean.match(/\b([0-9]{12})\b/);
+    const amtMatch = preBal.match(/(?:credited\s*(?:by|with)?\s*(?:Rs[.:]?|INR|₹)?\s*|Rs[.:]?\s*|INR\s*|₹\s*)([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i);
+    // 12 digits before an @ are a phone-number UPI ID (919876543210@ybl), not the UTR
+    const utrMatch = clean.match(/(?:Ref\s*No\.?|UTR|RRN|UPI\s*Ref(?:\s*No)?\.?|Txn(?:\s*Id)?|UPI\/)\s*[:\-]?\s*([0-9]{12})(?![0-9@])/i) || clean.match(/\b([0-9]{12})\b(?!@)/);
     const amount = amtMatch ? parseSmsNumber(amtMatch[1]) : null;
     if (!amount || isNaN(amount) || amount <= 0) return null;
     return { amount, utr: utrMatch ? utrMatch[1] : null };

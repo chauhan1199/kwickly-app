@@ -88,7 +88,7 @@ const seedData = async () => {
             wallet: { minimumBalance: 200, topupPresets: [100, 200, 500, 1000] },
             trialDurationDays: 90,
             radius: { 
-                maxKm: 15,
+                maxKm: 25,
                 rounds: [
                     { waitMinutes: 5, radiusKm: 5 },
                     { waitMinutes: 10, radiusKm: 15 }

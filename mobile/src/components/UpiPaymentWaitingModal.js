@@ -25,7 +25,7 @@ const deviceUsedUtrs = new Set();
  * UpiPaymentWaitingModal
  * Professional 2-stage UPI confirmation & instant verification modal:
  * - Step 1: "Did you complete the payment?"
- *   - "✕ No, Cancelled": Closes immediately, cancels order, returns to wallet with ZERO waiting!
+ *   - "✕ No, Cancelled": Asks once more whether the bank cut the money, then cancels and closes.
  *   - "✓ Yes, I Paid": Transitions to UTR verification.
  * - Step 2: "Enter 12-Digit Bank UPI Ref (UTR)"
  *   - 1-tap Auto-Paste from Clipboard / SMS with strict amount validation
@@ -54,7 +54,7 @@ const UpiPaymentWaitingModal = ({
 }) => {
   const { theme, isDarkMode } = useTheme();
 
-  const [step, setStep] = useState(initialStep); // 'CONFIRM_PAID' | 'ENTER_UTR' | 'SUCCESS'
+  const [step, setStep] = useState(initialStep); // 'CONFIRM_PAID' | 'CONFIRM_CANCEL' | 'ENTER_UTR' | 'SUCCESS'
   const [utrInput, setUtrInput] = useState('');
   const [submittingUtr, setSubmittingUtr] = useState(false);
   const [statusNote, setStatusNote] = useState('');
@@ -457,7 +457,7 @@ const UpiPaymentWaitingModal = ({
     }
   };
 
-  // User explicitly cancels by saying "No, I Cancelled / Didn't Pay" in Step 1
+  // User confirmed in the second question that no money left the bank
   const handleExplicitCancel = async () => {
     if (orderId) {
       try {
@@ -544,13 +544,34 @@ const UpiPaymentWaitingModal = ({
                   <Text style={styles.primaryBtnText}>✓ Yes, I Completed Payment</Text>
                 </TouchableOpacity>
 
-                {/* NO, CANCELLED PAYMENT BUTTON - ZERO DELAY, CLOSES IMMEDIATELY */}
+                {/* NO, CANCELLED PAYMENT BUTTON - asks about the bank first (UPI apps can report "cancelled" for a paid payment) */}
                 <TouchableOpacity
                   style={styles.cancelBtn}
-                  onPress={handleExplicitCancel}
+                  onPress={() => setStep('CONFIRM_CANCEL')}
                   activeOpacity={0.85}
                 >
                   <Text style={styles.cancelBtnText}>✕ No, I Cancelled / Didn't Pay</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+
+          {/* STEP 1B: DID THE BANK CUT THE MONEY? */}
+          {step === 'CONFIRM_CANCEL' && (
+            <View style={styles.confirmContainer}>
+              <View style={styles.promptIconCircle}>
+                <AlertCircle size={40} color="#DC2626" />
+              </View>
+              <Text style={styles.promptTitle}>Was money cut from your bank?</Text>
+              <Text style={styles.promptSub}>
+                Check your bank SMS or UPI app history once. If ₹{amount} was cut, do not cancel.
+              </Text>
+              <View style={styles.actionColumn}>
+                <TouchableOpacity style={styles.primaryBtn} onPress={handleUserConfirmedPaid} activeOpacity={0.85}>
+                  <Text style={styles.primaryBtnText}>Yes, money was cut</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.cancelBtn} onPress={handleExplicitCancel} activeOpacity={0.85}>
+                  <Text style={styles.cancelBtnText}>No money cut, cancel payment</Text>
                 </TouchableOpacity>
               </View>
             </View>

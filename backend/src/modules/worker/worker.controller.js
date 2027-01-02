@@ -271,7 +271,10 @@ exports.updateLocation = catchAsync(async (req, res) => {
         return errorResponse(res, 'Service radius must be between 1 and 100 km', StatusCodes.BAD_REQUEST);
     }
     const updateData = {};
-    if (radius !== undefined) updateData.serviceRadius = Number(radius);
+    if (radius !== undefined) {
+        updateData.serviceRadius = Number(radius);
+        updateData.serviceRadiusSet = true;
+    }
     if (city || pincode || area) {
         updateData['activeLocation.addressDetails'] = { city, pincode, area };
     }

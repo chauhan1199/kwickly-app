@@ -9,7 +9,7 @@ const { setCache, delCache } = require('../../helpers/redis.helper');
 const { uploadImage } = require('../../services/cloudinary.service');
 const { validateMediaUrl } = require('../../helpers/uploadValidation.helper');
 const { notifyUser, notifyNewJob } = require('../../helpers/notifyUser.helper');
-const { findEligibleWorkers } = require('../../helpers/worker.helper');
+const { findEligibleWorkers, chosenRadiusKm } = require('../../helpers/worker.helper');
 const { haversineDistance, calculateETA } = require('../../helpers/geo.helper');
 const { MAX_ACTIVE_JOBS, MAX_AVAILABLE_JOBS, GEOFENCE_MAX_METERS, JOB_ELIGIBLE_WORKERS_TTL, OTP_MIN, OTP_MAX } = require('../../constants/business');
 const mongoose = require('mongoose');
@@ -408,7 +408,9 @@ exports.getAvailableJobs = catchAsync(async (req, res) => {
     }
 
     // ─── Criteria 8: Worker's own serviceRadius + location check ──────────────────
-    const workerRadiusKm = worker.serviceRadius || (settings?.radius?.maxKm || 15);
+    const ownRadiusKm = chosenRadiusKm(worker);
+    const roundKm = settings?.radius?.maxKm || 25;
+    const workerRadiusKm = ownRadiusKm || 3 * roundKm;
     const workerCoords = worker.activeLocation?.coordinates;
 
     if (!workerCoords || workerCoords.length !== 2) {
@@ -419,7 +421,15 @@ exports.getAvailableJobs = catchAsync(async (req, res) => {
         );
     }
 
-    const workerRadiusRadians = workerRadiusKm / 6371;
+    const within = (km) => ({ $geoWithin: { $centerSphere: [workerCoords, km / 6371] } });
+    // No own limit: a job shows once its search round (25/50/75 km) reaches the worker
+    const reach = ownRadiusKm
+        ? [{ location: within(ownRadiusKm) }]
+        : [
+            { 'broadcast.round': { $not: { $gte: 2 } }, location: within(roundKm) },
+            { 'broadcast.round': 2, location: within(2 * roundKm) },
+            { 'broadcast.round': { $gte: 3 }, location: within(3 * roundKm) }
+        ];
 
     // ─── Exclude jobs this worker has a live quote on ────────────────────────────
     // A withdrawn quote frees the job again so the worker can re-quote (placeQuote allows it)
@@ -431,16 +441,13 @@ exports.getAvailableJobs = catchAsync(async (req, res) => {
         status: { $in: ['BROADCASTING', 'QUOTES_RECEIVED'] },
         category: { $in: activeCategoryNames },        // Criteria 7: category match
         _id: { $nin: quotedJobIds },               // Exclude already-quoted
-        location: {                                     // Criteria 8: worker's radius
-            $geoWithin: {
-                $centerSphere: [workerCoords, workerRadiusRadians]
-            }
-        }
+        $and: [{ $or: reach }]                     // Criteria 8: worker's radius
     };
 
     if (worker.city) {
         const escapedCity = worker.city.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         query.$or = [
+            { 'broadcast.round': { $gte: 2 } },    // past round 1 the search covers other towns
             { 'addressDetails.city': { $exists: false } },
             { 'addressDetails.city': null },
             { 'addressDetails.city': '' },

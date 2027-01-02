@@ -67,6 +67,7 @@ const CustomerSchema = new mongoose.Schema({
         validate: [arr => arr.length <= 10, 'Maximum 10 addresses']
     },
     serviceRadius: { type: Number, default: 10 }, // in km
+    serviceRadiusSet: { type: Boolean }, // the worker picked it (10 is also the default)
     services: {
         type: [{
             category: { type: mongoose.Schema.Types.ObjectId, ref: 'Category' },

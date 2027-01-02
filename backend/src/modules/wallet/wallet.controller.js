@@ -116,9 +116,20 @@ exports.getWallet = catchAsync(async (req, res) => {
         } }
     ]);
 
+    // A top-up the customer left without saying whether they paid (app closed, window dismissed)
+    const Payment = require('../payment/payment.model');
+    const open = await Payment.findOne({
+        userId: req.user._id,
+        createdAt: { $gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+        'metadata.notes.purpose': 'wallet_topup'
+    }).sort('-createdAt').select('razorpayOrderId amount status createdAt').lean();
+
     return successResponse(res, {
         balance,
         transactions,
+        unfinishedTopup: open?.status === 'CREATED'
+            ? { orderId: open.razorpayOrderId, amount: open.amount, createdAt: open.createdAt }
+            : null,
         summary: {
             totalCredits: Math.round((agg?.totalCredits || 0) * 100) / 100,
             totalDebits: Math.round((agg?.totalDebits || 0) * 100) / 100
@@ -367,6 +378,18 @@ exports.topupWallet = catchAsync(async (req, res) => {
                         ? `Subscription Plan Purchase: ${plan.label || planId} (Direct UPI Verified)`
                         : `Wallet Top-up via Direct UPI (Verified)`
                 });
+
+                // The money is in the admin's bank: book it like the webhook and admin-approval paths do
+                const { creditAdminTreasury } = require('../../helpers/webhookHandlers.helper');
+                await creditAdminTreasury({
+                    amount: Number(amount),
+                    description: `${plan ? `Plan "${planId}" purchase` : 'Wallet topup'} via Direct UPI — ${user.role} ${user.name || user._id} (UTR: ${utrNumber})`,
+                    referenceId: txn._id,
+                    referenceModel: 'WalletTxn',
+                    type: plan ? 'PLATFORM_FEE_COLLECTED' : 'TOPUP'
+                });
+                await delCache(`session:${user._id}`);
+                await delCache('admin_dashboard_stats');
 
                 // Close the intent-mode placeholder so it can't be approved again later
                 if (reuseTxnId) {

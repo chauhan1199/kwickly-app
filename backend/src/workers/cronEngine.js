@@ -290,11 +290,11 @@ const sweepGhostQuotes = async () => {
             targetRole: 'CUSTOMER'
         });
 
-        // B4 FIX: Notify all workers who submitted quotes and update quote status to EXPIRED
+        // B4 FIX: Notify all workers who submitted quotes and close their quotes
         try {
             const quotes = await Quote.find({ jobId: job._id, status: 'PENDING' });
             for (const q of quotes) {
-                q.status = 'EXPIRED';
+                q.status = 'REJECTED'; // the Quote schema has no EXPIRED: saving that threw and nobody was told
                 await q.save();
 
                 emitToRoom(`worker_${q.workerId}`, 'JOB_STATUS_CHANGED', {

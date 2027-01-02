@@ -160,6 +160,11 @@ exports.createOrder = catchAsync(async (req, res) => {
     }, 'Direct UPI payment order created successfully', StatusCodes.CREATED);
 });
 
+const LATE_UTR_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** The history row cancelPayment wrote: reused when the customer did pay after all. */
+const cancelledRowOf = (orderRef) => ({ refId: orderRef, status: 'FAILED', razorpayPaymentId: { $exists: false } });
+
 /**
  * POST /api/v1/payments/verify
  * Verifies payment after Direct UPI checkout submission (12-digit UTR)
@@ -481,11 +486,12 @@ exports.verifyPayment = catchAsync(async (req, res) => {
                     );
                 }
 
-                // Check session freshness: reject orders older than 30 minutes
-                if (payment.createdAt && (Date.now() - new Date(payment.createdAt).getTime()) > 30 * 60 * 1000) {
+                // A late UTR only waits for the bank SMS or an admin, so it is safe to take for a
+                // few days: people notice a missing top-up long after leaving the payment screen
+                if (payment.createdAt && (Date.now() - new Date(payment.createdAt).getTime()) > LATE_UTR_WINDOW_MS) {
                     if (useTransaction) await session.commitTransaction();
                     if (useTransaction) session.endSession();
-                    return errorResponse(res, 'This payment session has expired (exceeded 30 minutes). Please initiate a fresh top-up.', StatusCodes.BAD_REQUEST);
+                    return errorResponse(res, 'This payment is more than 7 days old. Please contact support with your UTR number.', StatusCodes.BAD_REQUEST);
                 }
 
                 // A pasted SMS or UPI-app intent response comes from the client and can be
@@ -500,10 +506,13 @@ exports.verifyPayment = catchAsync(async (req, res) => {
                 let pendingTxn = await WalletTxn.findOne({
                     userId: req.user._id,
                     type: 'TOPUP',
-                    $or: [{ _id: payment._id }, { razorpayOrderId: orderRef }, { razorpayPaymentId: finalPaymentId }]
+                    $or: [{ _id: payment._id }, cancelledRowOf(orderRef), { razorpayPaymentId: finalPaymentId }]
                 }).session(session);
 
                 if (pendingTxn) {
+                    if (!pendingTxn.razorpayPaymentId) {
+                        pendingTxn.description = `Wallet Top-up via Direct UPI (UTR: ${finalPaymentId} - Pending Verification)`;
+                    }
                     pendingTxn.razorpayPaymentId = finalPaymentId;
                     pendingTxn.status = 'PENDING';
                     await pendingTxn.save(sessOpts);
@@ -569,11 +578,12 @@ exports.verifyPayment = catchAsync(async (req, res) => {
             let walletTxn = await WalletTxn.findOne({
                 userId: req.user._id,
                 type: 'TOPUP',
-                $or: [{ _id: payment._id }, { razorpayOrderId: orderRef }]
+                $or: [{ _id: payment._id }, cancelledRowOf(orderRef)]
             }).session(session);
 
             if (walletTxn) {
                 walletTxn.status = 'COMPLETED';
+                walletTxn.amount = creditAmount;
                 walletTxn.razorpayPaymentId = finalPaymentId;
                 walletTxn.balance = newBalance;
                 walletTxn.verifiedAt = new Date();

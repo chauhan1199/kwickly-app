@@ -72,6 +72,74 @@ describe('Direct-UPI payment fixes', () => {
         });
     });
 
+    describe('a top-up marked cancelled that was paid after all', () => {
+        const UTR = '700212345678';
+        const call = (path, body, token = customerToken) => request(app).post(`/api/v1/${path}`).set('Authorization', `Bearer ${token}`).send(body);
+        const cancelled = async (ageMs) => {
+            const p = await Payment.create({ userId: customer._id, amount: 100, status: 'CREATED', razorpayOrderId: 'upi_ord_late', metadata: { notes: { purpose: 'wallet_topup' } } });
+            expect((await call('payments/cancel', { razorpayOrderId: 'upi_ord_late' })).status).toBe(200);
+            await Payment.collection.updateOne({ _id: p._id }, { $set: { createdAt: new Date(Date.now() - ageMs) } });
+        };
+        const verify = (token) => call('payments/verify', { razorpayOrderId: 'upi_ord_late', utrNumber: UTR, purpose: 'wallet_topup', amount: 100 }, token);
+        const rows = () => WalletTxn.find({ userId: customer._id }).lean();
+
+        it('a UTR hours later reuses the cancelled row, and only the bank SMS credits it, once', async () => {
+            await cancelled(5 * 60 * 60 * 1000);
+            const res = await verify();
+            expect(res.status).toBe(200);
+            expect(res.body.data.status).toBe('PENDING_VERIFICATION');
+            expect(await rows()).toEqual([expect.objectContaining({ status: 'PENDING', razorpayPaymentId: UTR, refId: 'upi_ord_late' })]);
+            expect(await balanceOf(customer._id)).toBe(100);
+
+            await handleWalletTopupWebhook({ amount: 100, utr: UTR }, UTR);
+            await handleWalletTopupWebhook({ amount: 100, utr: UTR }, UTR);
+            expect(await rows()).toEqual([expect.objectContaining({ status: 'COMPLETED' })]);
+            expect(await balanceOf(customer._id)).toBe(200);
+        });
+
+        it('with the bank SMS already here, the UTR credits at once into the same row', async () => {
+            await cancelled(60 * 1000);
+            await BankCredit.create({ utr: UTR, amount: 100, source: 'BANK_SMS' });
+            expect((await verify()).body.data.status).toBe('COMPLETED');
+            expect(await rows()).toEqual([expect.objectContaining({ status: 'COMPLETED', amount: 100, balance: 200 })]);
+        });
+
+        it('is refused after 7 days and for another user', async () => {
+            await cancelled(8 * 24 * 60 * 60 * 1000);
+            expect((await verify(generateToken(worker))).status).toBe(403);
+            expect((await verify()).status).toBe(400);
+            expect(await balanceOf(customer._id)).toBe(100);
+        });
+
+        it('the wallet names a top-up left unfinished, until it is cancelled', async () => {
+            await Payment.create({ userId: customer._id, amount: 150, status: 'CREATED', razorpayOrderId: 'upi_ord_open', metadata: { notes: { purpose: 'wallet_topup' } } });
+            const wallet = async () => (await request(app).get('/api/v1/wallet/balance').set('Authorization', `Bearer ${customerToken}`)).body.data.unfinishedTopup;
+            expect(await wallet()).toMatchObject({ orderId: 'upi_ord_open', amount: 150 });
+            await call('payments/cancel', { razorpayOrderId: 'upi_ord_open' });
+            expect(await wallet()).toBeNull();
+        });
+    });
+
+    it('a worker or shop top-up matched to a bank SMS is booked in the admin wallet too', async () => {
+        const { AdminWallet, AdminWalletTxn } = require('../modules/adminWallet/adminWallet.model');
+        const before = (await AdminWallet.findOne().lean())?.balance || 0;
+        await BankCredit.create({ utr: '700298761234', amount: 200, source: 'BANK_SMS' });
+        const res = await request(app).post('/api/v1/wallet/topup').set('Authorization', `Bearer ${shopToken}`).send({ amount: 200, utrNumber: '700298761234' });
+        expect(res.body.data.status).toBe('COMPLETED');
+        expect((await AdminWallet.findOne().lean()).balance).toBe(before + 200);
+        expect(await AdminWalletTxn.countDocuments({ referenceId: res.body.data.txnId, type: 'TOPUP', amount: 200 })).toBe(1);
+    });
+
+    it.each([
+        ['HDFC, paid from a phone-number UPI ID', 'Credit Alert! Rs.100.00 credited to HDFC Bank A/c XX1234 on 02-01-27 from VPA 919876543210@ybl (UPI 700212345678)'],
+        ['SBI', 'Dear SBI User, your A/c X1234-credited by Rs.100 on 02Jan27 transfer from RAHUL K Ref No 700212345678 -SBI'],
+        ['Kotak', 'Received Rs.100.00 in your Kotak Bank AC X1234 from 919876543210@ybl on 02-01-27.UPI Ref:700212345678.'],
+        ['Axis', 'INR 100.00 credited\nA/c no. XX1234\n02-01-27, 10:10:10 IST\nUPI/P2A/700212345678/RAHUL/SBI - Axis Bank'],
+        ['Union', 'A/c *1234 Credited for Rs:100.00 on 02-01-2027 10:10:10 by Mob Bk ref no 700212345678 Avl Bal Rs:5000.50.-Union Bank of India']
+    ])('reads a %s credit SMS', (_, text) => {
+        expect(parseBankCreditSms(text)).toEqual({ amount: 100, utr: '700212345678' });
+    });
+
     describe('#1 no amount-only matching', () => {
         it('does not credit a pending top-up or a CREATED shop_order Payment that only shares the amount', async () => {
             const txn = await WalletTxn.create({ userId: customer._id, type: 'TOPUP', amount: 500, balance: 100, status: 'PENDING', razorpayPaymentId: '412345678901' });

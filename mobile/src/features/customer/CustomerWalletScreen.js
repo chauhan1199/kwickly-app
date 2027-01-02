@@ -54,6 +54,8 @@ const CustomerWalletScreen = ({ navigation }) => {
   const [addMoneyModal, setAddMoneyModal] = useState(false);
   const [upiCheckoutModal, setUpiCheckoutModal] = useState(false);
   const [waitingModalVisible, setWaitingModalVisible] = useState(false);
+  const [waitingStep, setWaitingStep] = useState('CONFIRM_PAID');
+  const [unfinishedTopup, setUnfinishedTopup] = useState(null);
   const [copiedUpi, setCopiedUpi] = useState(false);
   const [upiOrderData, setUpiOrderData] = useState(null);
   const [selectedUpiApp, setSelectedUpiApp] = useState('generic');
@@ -139,6 +141,7 @@ const CustomerWalletScreen = ({ navigation }) => {
         setTransactions(prev => mergePages(prev, latest));
         setTotalTxns(wallet?.total ?? latest.length);
         setSummary(wallet?.summary || null);
+        setUnfinishedTopup(wallet?.unfinishedTopup || null);
       }
     } catch (e) {
       console.warn('[Wallet] fetch error:', e?.message);
@@ -300,8 +303,9 @@ const CustomerWalletScreen = ({ navigation }) => {
 
       // 2. User returned from UPI app without intent UTR:
       // Open confirmation modal ("Did you complete the payment?"):
-      // - "✕ No, I Cancelled / Didn't Pay": Closes immediately with zero delay & cancels order
+      // - "✕ No, I Cancelled / Didn't Pay": Asks if the bank cut the money, then cancels the order
       // - "✓ Yes, I Completed Payment": Allows entering / pasting the fresh 12-digit UTR
+      setWaitingStep('CONFIRM_PAID');
       setWaitingModalVisible(true);
     } catch (err) {
       console.warn('[UPI] App launch notice:', err?.message);
@@ -363,6 +367,16 @@ const CustomerWalletScreen = ({ navigation }) => {
     } catch (e) {}
   };
 
+
+  // Back to an earlier top-up: one left unfinished, or one marked cancelled that was paid after all
+  const resumeTopup = (orderId, amount, step) => {
+    setTxnModal(false);
+    setUpiOrderData({ razorpayOrderId: orderId, upiOrderId: orderId, amount });
+    setWaitingStep(step);
+    setWaitingModalVisible(true);
+  };
+  const canStillClaim = (t) => t.type === 'TOPUP' && t.status === 'FAILED' && !t.razorpayPaymentId
+    && String(t.refId || '').startsWith('upi_ord_') && Date.now() - new Date(t.createdAt).getTime() < 7 * 24 * 60 * 60 * 1000;
 
   const openTxn = (t) => { setSelectedTxn(t); setTxnModal(true); };
 
@@ -510,6 +524,20 @@ const CustomerWalletScreen = ({ navigation }) => {
             <Text style={styles.addBtnText}>Add Money</Text>
           </TouchableOpacity>
         </View>
+
+        {unfinishedTopup ? (
+          <View style={styles.unfinishedCard}>
+            <Text style={styles.unfinishedTitle}>₹{unfinishedTopup.amount} top-up is not finished</Text>
+            <Text style={styles.unfinishedText}>If money was cut from your bank, enter the UTR number to get it in your wallet.</Text>
+            <TouchableOpacity
+              style={styles.unfinishedBtn}
+              onPress={() => resumeTopup(unfinishedTopup.orderId, unfinishedTopup.amount, 'CONFIRM_PAID')}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.unfinishedBtnText}>Check this payment</Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
 
         {/* Stats Row */}
         <View style={styles.statsRow}>
@@ -773,6 +801,19 @@ const CustomerWalletScreen = ({ navigation }) => {
                     </View>
                   </View>
 
+                  {canStillClaim(selectedTxn) ? (
+                    <View style={styles.unfinishedCard}>
+                      <Text style={styles.unfinishedText}>If money was cut from your bank, enter the UTR number to get it in your wallet.</Text>
+                      <TouchableOpacity
+                        style={styles.unfinishedBtn}
+                        onPress={() => resumeTopup(selectedTxn.refId, selectedTxn.amount, 'ENTER_UTR')}
+                        activeOpacity={0.85}
+                      >
+                        <Text style={styles.unfinishedBtnText}>I paid this, enter UTR</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ) : null}
+
                   {/* Actions */}
                   <View style={styles.receiptActionRow}>
                     <TouchableOpacity
@@ -808,7 +849,8 @@ const CustomerWalletScreen = ({ navigation }) => {
       {waitingModalVisible && (
         <UpiPaymentWaitingModal
           visible={waitingModalVisible}
-          onClose={() => setWaitingModalVisible(false)}
+          onClose={() => { setWaitingModalVisible(false); fetchWallet(); }}
+          initialStep={waitingStep}
           onSuccess={handlePaymentSuccess}
           amount={upiOrderData?.amount || 0}
           orderId={upiOrderData?.razorpayOrderId}
@@ -832,6 +874,11 @@ const createStyles = (theme, isDarkMode) => StyleSheet.create({
   balanceAmount:  { fontSize: 40, fontWeight: '900', color: theme.colors.text, marginBottom: 20, letterSpacing: -1 },
   addBtn:         { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: theme.colors.primary, paddingHorizontal: 22, paddingVertical: 14, borderRadius: 16 },
   addBtnText:     { fontSize: 15, fontWeight: '800', color: '#fff' },
+  unfinishedCard: { backgroundColor: isDarkMode ? 'rgba(245, 158, 11, 0.12)' : '#fffbeb', borderRadius: 16, borderWidth: 1, borderColor: isDarkMode ? 'rgba(245, 158, 11, 0.35)' : '#fde68a', padding: 16, marginBottom: 20 },
+  unfinishedTitle:{ fontSize: 15, fontWeight: '800', color: theme.colors.text, marginBottom: 4 },
+  unfinishedText: { fontSize: 13, lineHeight: 19, color: theme.colors.textDim },
+  unfinishedBtn:  { marginTop: 12, backgroundColor: theme.colors.primary, borderRadius: 12, paddingVertical: 12, alignItems: 'center' },
+  unfinishedBtnText:{ fontSize: 14, fontWeight: '800', color: '#fff' },
   statsRow:       { flexDirection: 'row', backgroundColor: theme.colors.surface, borderRadius: 24, borderWidth: 1, borderColor: theme.colors.border, marginBottom: 32, paddingVertical: 4, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 8, elevation: 2 },
   statBox:        { flex: 1, alignItems: 'center', paddingVertical: 16, gap: 8 },
   statNum:        { fontSize: 17, fontWeight: '900', color: theme.colors.text },

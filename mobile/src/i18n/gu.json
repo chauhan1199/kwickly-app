@@ -4386,5 +4386,14 @@
 "Your {0} job starts at {1} today.":"તમારું {0} કામ આજે {1} વાગ્યે શરૂ થશે.",
 "The {0} job could not be moved to {1}. It stays on {2}.":"{0} કામનો સમય {1} કરી શકાયો નહીં. સમય {2} જ રહેશે.",
 "Your account has been deactivated. Please contact support.":"તમારું એકાઉન્ટ બંધ કરવામાં આવ્યું છે. કૃપા કરીને સપોર્ટનો સંપર્ક કરો.",
-"Write to us at support@kwickly.com":"અમને support@kwickly.com પર લખો"
+"Write to us at support@kwickly.com":"અમને support@kwickly.com પર લખો",
+"Was money cut from your bank?":"શું તમારી બેંકમાંથી પૈસા કપાયા?",
+"Check your bank SMS or UPI app history once. If ₹{0} was cut, do not cancel.":"એક વાર તમારો બેંક SMS અથવા UPI ઍપની હિસ્ટ્રી જોઈ લો. જો ₹{0} કપાયા હોય તો રદ ન કરો.",
+"Yes, money was cut":"હા, પૈસા કપાયા છે",
+"No money cut, cancel payment":"પૈસા નથી કપાયા, પેમેન્ટ રદ કરો",
+"₹{0} top-up is not finished":"₹{0} નું ટોપ-અપ પૂરું થયું નથી",
+"If money was cut from your bank, enter the UTR number to get it in your wallet.":"જો બેંકમાંથી પૈસા કપાયા હોય, તો UTR નંબર નાખો. પૈસા તમારા વૉલેટમાં આવી જશે.",
+"Check this payment":"આ પેમેન્ટ ચેક કરો",
+"I paid this, enter UTR":"મેં પેમેન્ટ કર્યું છે, UTR નાખો",
+"This payment is more than 7 days old. Please contact support with your UTR number.":"આ પેમેન્ટ 7 દિવસથી વધુ જૂનું છે. કૃપા કરીને તમારા UTR નંબર સાથે સપોર્ટનો સંપર્ક કરો."
 }
