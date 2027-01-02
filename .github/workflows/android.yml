@@ -1,0 +1,103 @@
+# Builds the Kwickly Android APK and opens it once on an emulator. It is signed with the checked-in
+# debug.keystore: fine for installing by hand, not for the Play Store (see docs/DEPLOYMENT.md).
+name: Android build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/android.yml', 'mobile/android/app/google-services.json']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: APK for Android phones
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    defaults:
+      run:
+        working-directory: mobile
+        shell: bash
+    env:
+      KWICKLY_RELEASE_STORE_FILE: debug.keystore
+      KWICKLY_RELEASE_STORE_PASSWORD: android
+      KWICKLY_RELEASE_KEY_ALIAS: androiddebugkey
+      KWICKLY_RELEASE_KEY_PASSWORD: android
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci --no-audit --no-fund
+
+      - name: Build
+        working-directory: mobile/android
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleRelease --no-daemon --console=plain > ../build.log 2>&1 || {
+            grep -E "^e: |error:|What went wrong|^> |Exception:" ../build.log | grep -v "^> Task" | sort -u | head -8 | cut -c1-600 | sed 's/^/::error::/'
+            tail -80 ../build.log; exit 1; }
+          cd app/build/outputs/apk/release && ls -la
+          cp app-universal-release.apk "$GITHUB_WORKSPACE/mobile/Kwickly.apk"
+          cp app-arm64-v8a-release.apk "$GITHUB_WORKSPACE/mobile/test.apk"
+
+      - name: Check the APK
+        run: |
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify Kwickly.apk
+          unzip -l Kwickly.apk | grep -q assets/index.android.bundle || { echo "::error::The app code is missing from the APK"; exit 1; }
+          "$tools/aapt2" dump resources Kwickly.apk > res.txt
+          grep -q string/google_app_id res.txt || { echo "::error::Firebase is missing from the APK"; exit 1; }
+          echo "::notice::APK ready with Firebase, $(du -h Kwickly.apk | cut -f1)"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Kwickly-Android
+          path: mobile/Kwickly.apk
+          if-no-files-found: error
+
+      - name: Start the app and read its screen
+        timeout-minutes: 20
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          bin=$ANDROID_HOME/cmdline-tools/latest/bin; adb=$ANDROID_HOME/platform-tools/adb
+          image='system-images;android-34;google_apis;x86_64'
+          (yes || true) | "$bin/sdkmanager" --install emulator platform-tools "$image" > sdk.log 2>&1 || { tail -20 sdk.log; exit 1; }
+          export ANDROID_AVD_HOME=$RUNNER_TEMP/avd; mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$bin/avdmanager" create avd -n test -k "$image" -d pixel_6
+          nohup "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu swiftshader_indirect -memory 4096 > emulator.log 2>&1 &
+          timeout 420 "$adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -20 emulator.log; echo "::error::The emulator did not start"; exit 1; }
+          sleep 15
+          "$adb" install -r test.apk
+          "$adb" logcat -c
+          "$adb" shell am start -W -n com.kwicklymobile/.MainActivity
+          sleep 60
+          "$adb" exec-out screencap -p > screen.png
+          "$adb" logcat -d > logcat.txt
+          "$adb" shell uiautomator dump /sdcard/ui.xml || true
+          "$adb" shell cat /sdcard/ui.xml > ui.xml || true
+          echo "::notice::On screen: $(grep -oE '(text|content-desc)="[^"]+"' ui.xml | cut -d'"' -f2 | sort -u | head -20 | paste -sd'|' | cut -c1-600)"
+          grep -A12 -E "FATAL EXCEPTION|Fatal signal" logcat.txt | head -14 | cut -c1-300 | sed 's/^/::error::/' || true
+          [ -n "$("$adb" shell pidof com.kwicklymobile)" ] || { echo "::error::The app closed by itself"; exit 1; }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: emulator-screen
+          path: |
+            mobile/screen.png
+            mobile/logcat.txt
+          if-no-files-found: ignore
+          retention-days: 14

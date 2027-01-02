@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "533840649845",
+    "project_id": "kwickly-cd314",
+    "storage_bucket": "kwickly-cd314.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:533840649845:android:3ff007ffde33cde420223c",
+        "android_client_info": {
+          "package_name": "com.kwicklymobile"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDY792v1CAaOExaL1E6HP89UvOZfxUW-6g"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
